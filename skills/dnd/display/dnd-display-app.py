@@ -1316,6 +1316,11 @@ def _load_stats() -> None:
     try:
         with open(STATS_FILE, encoding="utf-8") as f:
             data = json.load(f)
+        # A map saved before the v2 cleaning is cleaned on load. At import
+        # _clean_map isn't defined yet; the pass after it covers that case.
+        cleaner = globals().get("_clean_map")
+        if cleaner and "map" in data:
+            data["map"] = cleaner(data["map"])
         with _stats_lock:
             _current_stats.update(data)
         # Initialise expected player count from persisted stats so solo-mode
@@ -1831,11 +1836,72 @@ def chunk():
         pass
 
     _log_append(log_entry, payload)
+    # Battle-map effects for this block (moves, a spell area, attacks) go to
+    # the screens live only: never into the log, so a replay or reconnect
+    # never plays them again (battle map D12, D17, AC11).
+    fx = _clean_map_fx(data.get("map_fx"))
+    if fx:
+        payload["map_fx"] = fx
 
     _persist_log()
     _persist_tail()
     _broadcast(payload)
     return "", 204
+
+
+def _fx_square(p, limit=200):
+    if (isinstance(p, (list, tuple)) and len(p) == 2
+            and all(type(c) is int and -1 < c < limit for c in p)):
+        return [p[0], p[1]]
+    return None
+
+
+def _clean_map_fx(fx):
+    """Whitelist a block's battle-map effects: {"moves": [{"name","x","y",
+    "path"?,"hp_state"?}], "area": {"squares","shape","label"?}, "attacks":
+    [{"from"?,"to","kind","hit"}]}, ints only, sizes capped. None if empty."""
+    if not isinstance(fx, dict):
+        return None
+    out = {}
+    moves = []
+    for mv in fx.get("moves")[:20] if isinstance(fx.get("moves"), list) else []:
+        if not isinstance(mv, dict) or not isinstance(mv.get("name"), str) or not mv["name"]:
+            continue
+        sq = _fx_square([mv.get("x"), mv.get("y")])
+        if sq is None:
+            continue
+        d = {"name": mv["name"][:40], "x": sq[0], "y": sq[1]}
+        if isinstance(mv.get("path"), list):
+            path = [q for q in (_fx_square(p) for p in mv["path"][:60]) if q]
+            if path:
+                d["path"] = path
+        if mv.get("hp_state") in _HP_STATES:
+            d["hp_state"] = mv["hp_state"]
+        moves.append(d)
+    if moves:
+        out["moves"] = moves
+    a = fx.get("area")
+    if isinstance(a, dict) and isinstance(a.get("squares"), list):
+        squares = [q for q in (_fx_square(p) for p in a["squares"][:600]) if q]
+        if squares:
+            area = {"squares": squares}
+            if a.get("shape") in ("sphere", "cylinder", "cube", "cone", "line"):
+                area["shape"] = a["shape"]
+            if isinstance(a.get("label"), str) and a["label"].strip():
+                area["label"] = a["label"].strip()[:40]
+            out["area"] = area
+    attacks = []
+    for at in fx.get("attacks")[:8] if isinstance(fx.get("attacks"), list) else []:
+        if (not isinstance(at, dict) or not isinstance(at.get("to"), str) or not at["to"]
+                or at.get("kind") not in ("melee", "ranged", "spell") or not isinstance(at.get("hit"), bool)):
+            continue
+        e = {"to": at["to"][:40], "kind": at["kind"], "hit": at["hit"]}
+        if isinstance(at.get("from"), str) and at["from"]:
+            e["from"] = at["from"][:40]
+        attacks.append(e)
+    if attacks:
+        out["attacks"] = attacks
+    return out or None
 
 
 @app.route("/stats", methods=["POST"])
@@ -2325,15 +2391,78 @@ def _clean_map(m):
                    "size": max(1, min(4, int(t.get("size", 1))))}
         except (KeyError, TypeError, ValueError):
             continue
-        if isinstance(t.get("hp"), (list, dict)):
-            tok["hp"] = t["hp"]
+        if t.get("hidden"):
+            continue          # D10: a hidden token never reaches a screen
+        hp = t.get("hp")
+        if tok["kind"] == "pc":
+            if isinstance(hp, (list, dict)):
+                tok["hp"] = hp
+        else:
+            # D8: a monster's numbers never reach a screen, only a rough state.
+            state = None
+            if hp is not None:      # numbers, when sent, decide the state
+                try:
+                    cur, mx = (hp[0], hp[1]) if isinstance(hp, list) else (hp.get("current"), hp.get("max"))
+                    state = _bm_hp_state(cur, mx)
+                except (TypeError, IndexError, KeyError, AttributeError):
+                    state = None
+            if state is None and t.get("hp_state") in _HP_STATES:
+                state = t["hp_state"]
+            if state:
+                tok["hp_state"] = state
         if isinstance(t.get("conditions"), list):
             tok["conditions"] = [str(c)[:24] for c in t["conditions"][:6]]
+        if _map_asset_ok(t.get("portrait")):
+            tok["portrait"] = t["portrait"]
         tokens.append(tok)
     image = m.get("image")
     image = str(image) if isinstance(image, str) and re.fullmatch(r"[\w\-./ ]{1,120}", image) else None
     return {"grid": {"w": w, "h": h, "ft": 5}, "cells": cells, "image": image,
-            "round": int(m.get("round") or 1), "tokens": tokens}
+            "round": int(m.get("round") or 1), "fog": _clean_fog(m.get("fog"), w, h),
+            "tokens": tokens}
+
+
+_HP_STATES = ("healthy", "bloodied", "near_death")
+
+
+def _bm_hp_state(cur, mx):
+    from battlemap import hp_state
+    return hp_state(cur, mx)
+
+
+def _map_asset_ok(path) -> bool:
+    """A picture path inside the campaign's maps/ folder (served by /map-image)."""
+    return (isinstance(path, str) and ".." not in path and not path.startswith("/")
+            and re.fullmatch(r"[\w\-./ ]{1,120}", path) is not None
+            and path.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")))
+
+
+def _clean_fog(f, w, h) -> dict:
+    """Fog squares as [x, y] int pairs on the grid; at most w*h per list."""
+    out = {"trail": [], "show": [], "hide": []}
+    if not isinstance(f, dict):
+        return out
+    for k in out:
+        seen = set()
+        items = f.get(k) if isinstance(f.get(k), list) else []
+        for p in items[: w * h * 2]:
+            if not (isinstance(p, (list, tuple)) and len(p) == 2):
+                continue
+            x, y = p
+            if type(x) is not int or type(y) is not int or not (0 <= x < w and 0 <= y < h):
+                continue
+            if (x, y) not in seen:
+                seen.add((x, y))
+                out[k].append([x, y])
+    return out
+
+
+# stats.json is loaded at import, before _clean_map exists: a map saved
+# before the v2 cleaning (exact monster HP, hidden tokens) is cleaned here,
+# before anything can replay it.
+with _stats_lock:
+    if "map" in _current_stats:
+        _current_stats["map"] = _clean_map(_current_stats["map"])
 
 
 @app.route("/map-image/<path:name>")
@@ -3684,6 +3813,9 @@ def rewind_turn():
     _persist_tail()
     with _stats_lock:
         _current_stats = state.get("stats") or {}
+        # A snapshot from before the v2 map cleaning holds the raw map.
+        if "map" in _current_stats:
+            _current_stats["map"] = _clean_map(_current_stats["map"])
     _persist_stats()
     # Moves and rolls sent for the undone turn go with it.
     with _queue_file_lock:

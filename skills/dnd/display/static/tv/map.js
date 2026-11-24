@@ -1,147 +1,166 @@
-// The battle map on the TV (display foundation spec D10, AC13). A port of the
-// old page's _bmRender/_bmDrawCells (index.html:8499-8624) with three
-// changes: the canvas is backed at devicePixelRatio so it stays sharp at 4K,
-// token labels are sized in rem, and it draws into whichever container holds
-// it — the combat column or a Tactical side panel.
+// The battle map on the TV: the adapter between the page and the shared
+// board (static/map/board.js). It picks the container (the combat column or
+// a Tactical side panel), works out what the table may see, and hands the
+// board the tokens to draw.
 //
-// canvasSize() is pure so node can test it; draw() needs a DOM.
+// canvasSize() is pure so node can test it (foundation S8); draw() needs a DOM.
 (function (root) {
   'use strict';
 
   // The cell size that fits a cols×rows grid into a cssW×cssH box (never
-  // under 8 px, as before), and the canvas backing size at that pixel ratio.
+  // under 8 px), and the canvas backing size at that pixel ratio.
   function canvasSize(cssW, cssH, cols, rows, dpr) {
     const r = typeof dpr === 'number' && isFinite(dpr) && dpr > 0 ? dpr : 1;
     const cell = Math.max(8, Math.floor(Math.min(cssW / cols, cssH / rows)));
     return { width: Math.round(cols * cell * r), height: Math.round(rows * cell * r), cell };
   }
 
-  function cssVar(name, fallback) {
-    try {
-      const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-      return v || fallback;
-    } catch (_) { return fallback; }
+  function board() { return root.TV && root.TV.board; }
+
+  // The square a sliding token has reached `frac` of the way along `path`.
+  function alongPath(path, frac) {
+    if (!Array.isArray(path) || !path.length) return null;
+    const f = Math.max(0, Math.min(1, Number(frac) || 0));
+    const p = path[Math.min(path.length - 1, Math.floor(f * (path.length - 1) + 1e-9))];
+    return [p[0], p[1]];
   }
 
-  function drawCells(canvas, m, cs, dpr) {
-    const ctx = canvas.getContext('2d');
-    const W = m.grid.w, H = m.grid.h;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W * cs, H * cs);
-    const img = !!m.image;
-    const floor = cssVar('--map-floor', '#201914'), wall = cssVar('--map-wall', '#0a0705');
-    for (let y = 0; y < H; y++) {
-      const row = (m.cells && m.cells[y]) || '';
-      for (let x = 0; x < W; x++) {
-        const c = row[x] || ' ';
-        let fill = null;
-        if (c === '#') fill = img ? 'rgba(20,14,8,.55)' : '#2a2118';
-        else if (c === ' ') fill = img ? null : wall;
-        else if (c === 'T') fill = img ? 'rgba(90,60,30,.45)' : '#5a4128';
-        else if (c === '~') fill = img ? 'rgba(60,90,120,.30)' : '#2f3f4a';
-        else if (!img) fill = c === 'D' ? '#6b4a22' : floor;
-        if (fill) { ctx.fillStyle = fill; ctx.fillRect(x * cs, y * cs, cs, cs); }
+  // When each slide began (by its key), so fog can follow a sliding PC
+  // square by square instead of jumping to where it ends.
+  const slideStarts = new Map();
+  const SLIDE_MS = 600;
+  let fogTimer = null;
+  function los() { return root.TV && root.TV.los; }
+
+  // Per box: the layout it shows (a stable cells array, so line of sight is
+  // memoised across payloads), the dim "seen earlier" squares, and how much
+  // of fog.trail they already include.
+  let boxes = new WeakMap();
+  let lastCells = null;
+
+  // What the table may see of `m` with tokens at `tokens` (D9): the fog and
+  // the tokens to draw. `seen` is rebuilt from fog.trail when a map loads
+  // (first draw, reconnect, a new layout: D18), then grows with what the PCs
+  // see; `absorbTrail` adds squares seen from trail squares that arrived
+  // since (false while a move is still to play, so dim squares never run
+  // ahead of the story).
+  function sight(box, m, tokens, absorbTrail) {
+    const L = los();
+    if (!L) return { fog: null, tokens };
+    const ck = JSON.stringify([m.grid, m.cells]);
+    let st = boxes.get(box);
+    if (!st || st.ck !== ck) { st = { ck, cells: m.cells, seen: null, trailN: 0 }; boxes.set(box, st); }
+    const mm = Object.assign({}, m, { cells: st.cells });
+    lastCells = st.cells;
+    const trail = (m.fog && Array.isArray(m.fog.trail)) ? m.fog.trail : [];
+    if (st.seen && absorbTrail && trail.length > st.trailN) {
+      for (const p of trail.slice(st.trailN)) {
+        if (Array.isArray(p) && p.length === 2) for (const k of L.visibleFrom(st.cells, p[0], p[1])) st.seen.add(k);
       }
     }
-    ctx.strokeStyle = cssVar('--map-line', 'rgba(241,235,225,.08)');
-    ctx.lineWidth = 1 / dpr;
-    const half = 0.5 / dpr;
-    for (let x = 0; x <= W; x++) { ctx.beginPath(); ctx.moveTo(x * cs + half, 0); ctx.lineTo(x * cs + half, H * cs); ctx.stroke(); }
-    for (let y = 0; y <= H; y++) { ctx.beginPath(); ctx.moveTo(0, y * cs + half); ctx.lineTo(W * cs, y * cs + half); ctx.stroke(); }
+    if (!st.seen || absorbTrail) st.trailN = trail.length;
+    const fog = L.fog(mm, tokens, st.seen);
+    st.seen = fog.seen;
+    return { fog, tokens: tokens.filter((t) => L.tokenShown(t, fog)) };
   }
 
-  function hpFrac(t, players) {
-    const p = players[String(t.name).toLowerCase()];
-    const hp = t.hp || (p && p.hp);
-    if (!hp) return null;
-    const cur = Array.isArray(hp) ? hp[0] : hp.current;
-    const max = Array.isArray(hp) ? hp[1] : hp.max;
-    if (typeof cur !== 'number' || !max) return null;
-    return Math.max(0, Math.min(1, cur / max));
+  // The effect timeline (static/map/fx.js): moves and spell areas play when
+  // their narration block starts (D12, D14), skipped blocks snap (D17).
+  let fx = null, lastMap, onChange = null, drawnNames = null;
+  function timeline() {
+    if (!fx && root.TV && root.TV.fx) {
+      fx = root.TV.fx.makeFx({
+        onChange: () => { if (onChange) { try { onChange(); } catch (_) {} } },
+        // An attack's unseen side doesn't play (fog, D9 + D15): what the
+        // board drew last is what the table can see.
+        isVisible: (name, toks) => visibleAfter(name, toks),
+      });
+    }
+    return fx;
+  }
+  function call(name, a, b) {
+    const t = timeline();
+    if (t) { try { t[name](a, b); } catch (err) { console.error('tv: map ' + name + ' failed', err); } }
+  }
+  // Called by the feed (fire-and-forget; feed.js wraps each call too).
+  function blockArrived(seq, mapFx) { call('arrive', seq, mapFx); }
+  function blockStarted(seq) { call('start', seq); }
+  function blockSkipped(seq) { call('skip', seq); }
+  // Who the table can see with the tokens at `toks` (an attack planned
+  // after its block's moves). Falls back to what the board drew last.
+  let visCache = { toks: null, names: null };
+  function visibleAfter(name, toks) {
+    const L = los();
+    if (!L || !lastMap || !Array.isArray(toks)) return !drawnNames || drawnNames.has(String(name));
+    if (visCache.toks !== toks) {
+      const mm = Object.assign({}, lastMap, { cells: lastCells && lastCells.length === (lastMap.cells || []).length ? lastCells : lastMap.cells });
+      const f = L.fog(mm, toks, new Set());
+      visCache = { toks, names: new Set(toks.filter((t) => L.tokenShown(t, f)).map((t) => String(t.name))) };
+    }
+    return visCache.names.has(String(name));
   }
 
-  function tokenId(name) { return 'tv-tok-' + String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-'); }
+  // A backgrounded tab returns, rewind, clear or a reconnect: jump to now.
+  function flushAll() { call('flushAll'); }
+  // Rewind or a reconnect: the dim squares are rebuilt from fog.trail (D18).
+  function resetSight() { boxes = new WeakMap(); }
+  function setOnChange(cb) { onChange = cb; }
 
-  // Draw stats.map into `box`. Cheap to call again: the grid is redrawn only
-  // when the map or the box size changes; tokens move with a transition.
+  // Draw stats.map into `box`. Cheap to call again: tiles are redrawn only
+  // when the map or the box size changes.
   function draw(box, stats) {
     if (!box) return;
     const m = stats && stats.map;
-    if (!m || !m.grid || !m.grid.w || !m.grid.h) { box.innerHTML = ''; delete box.dataset.key; return; }
-    const W = m.grid.w, H = m.grid.h;
-    if (box.dataset.aspect === 'grid') box.style.aspectRatio = `${W} / ${H}`;
-    const cssW = box.clientWidth, cssH = box.clientHeight;
-    if (!cssW || !cssH) return;
-    const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-    const size = canvasSize(cssW, cssH, W, H, dpr);
-    const cs = size.cell;
-
-    let board = box.querySelector('.map-board');
-    if (!board) { box.innerHTML = '<div class="map-board"></div>'; board = box.firstChild; }
-    const key = JSON.stringify([m.grid, m.cells, m.image, cs, dpr]);
-    if (box.dataset.key !== key) {
-      box.dataset.key = key;
-      board.querySelectorAll('canvas, img.map-bg').forEach((el) => el.remove());
-      board.style.width = W * cs + 'px';
-      board.style.height = H * cs + 'px';
-      if (m.image) {
-        const bg = document.createElement('img');
-        bg.className = 'map-bg'; bg.alt = '';
-        bg.src = '/map-image/' + encodeURI(m.image);
-        board.prepend(bg);
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = size.width; canvas.height = size.height;
-      drawCells(canvas, m, cs, dpr);
-      if (m.image) board.querySelector('img.map-bg').after(canvas); else board.prepend(canvas);
+    const B = board();
+    if (!m || !m.grid || !m.grid.w || !m.grid.h || !B) { box.innerHTML = ''; delete box.dataset.key; return; }
+    if (box.dataset.aspect === 'grid') box.style.aspectRatio = `${m.grid.w} / ${m.grid.h}`;
+    const to = (stats && stats.turn_order) || {};
+    let tokens = Array.isArray(m.tokens) ? m.tokens : [], slides = {}, area = null, attacks = [], settled = true;
+    const t = timeline();
+    if (t) {
+      if (m !== lastMap) { lastMap = m; t.setTarget(m); }
+      const st = t.shownState();
+      tokens = st.tokens; slides = st.slides || {}; area = st.area || null; attacks = st.attacks || [];
+      settled = !t.pendingCount();
     }
-
-    const players = {};
-    for (const p of Array.isArray(stats.players) ? stats.players : []) if (p && p.name) players[String(p.name).toLowerCase()] = p;
-    const to = stats.turn_order || {};
-    const current = String(to.current || '').toLowerCase();
-    const seen = new Set();
-    for (let t of Array.isArray(m.tokens) ? m.tokens : []) {
-      if (!t || t.name == null) continue;
-      const id = tokenId(t.name);
-      seen.add(id);
-      let el = board.querySelector('#' + id);
-      if (!el) {
-        el = document.createElement('div');
-        el.id = id; el.className = 'map-token';
-        el.innerHTML = '<div class="face"></div><div class="label"></div>';
-        board.appendChild(el);
-      }
-      const px = (t.size || 1) * cs;
-      el.classList.toggle('foe', t.kind !== 'pc');
-      el.classList.toggle('now', !!current && String(t.name).toLowerCase() === current);
-      el.style.width = px + 'px'; el.style.height = px + 'px';
-      el.style.left = (t.x || 0) * cs + 'px'; el.style.top = (t.y || 0) * cs + 'px';
-      const frac = hpFrac(t, players);
-      const ring = frac === null ? 'var(--accent)' : frac > 0.5 ? 'var(--hp)' : frac > 0.25 ? '#e0b44a' : 'var(--hp-low)';
-      const deg = frac === null ? 360 : Math.round(frac * 360);
-      el.style.background = `conic-gradient(${ring} ${deg}deg, rgba(40,30,20,.9) ${deg}deg)`;
-      el.classList.toggle('down', frac === 0);
-      const face = el.querySelector('.face');
-      face.textContent = String(t.name).split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase();
-      face.style.fontSize = Math.max(9, Math.floor(px * 0.36)) + 'px';
-      el.querySelector('.label').textContent = cs >= 26 ? t.name : '';
-      const pl = players[String(t.name).toLowerCase()];
-      if ((!t.conditions || !t.conditions.length) && pl && Array.isArray(pl.conditions)) t = Object.assign({}, t, { conditions: pl.conditions });
-      let cond = el.querySelector('.cond');
-      if (t.conditions && t.conditions.length) {
-        if (!cond) { cond = document.createElement('div'); cond.className = 'cond'; el.appendChild(cond); }
-        cond.textContent = t.conditions.length;
-        el.title = t.name + ' — ' + t.conditions.join(', ');
-      } else {
-        if (cond) cond.remove();
-        el.title = t.name;
-      }
+    // Fog follows a sliding PC along its path (D9 + D12): the eyes are
+    // where the token has got to, and the map redraws as it goes.
+    const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    let sliding = false;
+    const eyes = tokens.map((tok) => {
+      const sl = slides[tok.name];
+      if (!sl || tok.kind !== 'pc') return tok;
+      const k = sl.key != null ? sl.key : JSON.stringify(sl.path || sl);
+      if (!slideStarts.has(k)) slideStarts.set(k, nowMs);
+      const frac = (nowMs - slideStarts.get(k)) / SLIDE_MS;
+      if (frac < 1) sliding = true;
+      // the token eases out (board.slide), so the eyes do too
+      const eased = frac >= 1 ? 1 : 1 - Math.pow(1 - Math.max(0, frac), 2.5);
+      const sq = alongPath(sl.path || sl, eased);
+      return sq ? Object.assign({}, tok, { x: sq[0], y: sq[1] }) : tok;
+    });
+    if (slideStarts.size > 50) slideStarts.clear();
+    if (sliding && !fogTimer && onChange) {
+      fogTimer = setTimeout(() => { fogTimer = null; if (onChange) onChange(); }, 90);
     }
-    board.querySelectorAll('.map-token').forEach((el) => { if (!seen.has(el.id)) el.remove(); });
+    const seenAt = sight(box, m, eyes, settled);
+    const shownNames = new Set(seenAt.tokens.map((x) => String(x.name)));
+    const seen = { fog: seenAt.fog, tokens: tokens.filter((x) => shownNames.has(String(x.name))) };
+    drawnNames = new Set(seen.tokens.map((x) => String(x.name)));
+    B.render(box, {
+      map: m,
+      tokens: seen.tokens,
+      fog: seen.fog,
+      slides,
+      area,
+      attacks,
+      players: Array.isArray(stats.players) ? stats.players : [],
+      current: to.current || null,
+      mine: null,
+    });
   }
 
-  const api = { canvasSize, draw };
+  const api = { canvasSize, alongPath, draw, sight, resetSight, blockArrived, blockStarted, blockSkipped, flushAll, setOnChange };
   root.TV = root.TV || {};
   root.TV.map = api;
   if (typeof module !== 'undefined') module.exports = api;
