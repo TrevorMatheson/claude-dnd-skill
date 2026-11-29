@@ -150,7 +150,123 @@
     render();
   }
 
-  const api = { mount };
+  // ── Pure helpers (Pass the mic spec; node-tested) ───────────────────────
+
+  // Hold to talk, swipe up to lock, tap to end (D3). Each call returns the
+  // events it causes: 'start', 'lock', 'stop', 'tooShort'.
+  function makeGesture(o) {
+    const lockPx = (o && o.lockPx) || 60;
+    const minMs = (o && o.minMs) || 300;
+    let mode = 'idle', y0 = 0, t0g = 0;
+    return {
+      down(y, t) {
+        if (mode === 'idle') { mode = 'holding'; y0 = y; t0g = t; return ['start']; }
+        if (mode === 'locked') { mode = 'idle'; return ['stop']; }
+        return [];
+      },
+      move(y) {
+        if (mode === 'holding' && y0 - y >= lockPx) { mode = 'locked'; return ['lock']; }
+        return [];
+      },
+      up(y, t) {
+        if (mode !== 'holding') return [];
+        mode = 'idle';
+        return [t - t0g < minMs ? 'tooShort' : 'stop'];
+      },
+      cancel() {
+        if (mode !== 'holding') return [];
+        mode = 'idle';
+        return ['stop'];
+      },
+      get mode() { return mode; },
+    };
+  }
+
+  function ordinal(n) {
+    const s = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
+    return n + s;
+  }
+
+  function clock(secs) {
+    secs = Math.max(0, Math.floor(Number(secs) || 0));
+    return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  }
+
+  // What the mic button says (D2, D5, D10). Nothing here touches the text
+  // box: typing works in every state (AC1).
+  function buttonView(mic, me, local) {
+    const l = local || {};
+    const v = (label, cls, disabled, note) => ({ label, cls, disabled: !!disabled, note: note || '' });
+    if (!mic || !mic.on) {
+      const reason = String((mic && mic.reason) || 'speech-to-text is loading…');
+      if (/loading/i.test(reason)) return v('Mic starting…', 'loading', true, 'Typing works meanwhile.');
+      return v('Mic off', 'off', true, `Speech is off (${reason}). Type instead.`);
+    }
+    if (!l.secure) return v('Mic needs https', 'insecure', true, micProblem(null, false));
+    if (l.blocked) return v('Mic blocked', 'blocked', false, l.blocked);
+    if (l.sending) return v('Writing it down…', 'sending', true, l.note);
+    if (l.locked) return v(`Locked on · ${clock(l.seconds)} · tap to send`, 'locked', false, l.note);
+    if (l.recording) return v(`Listening · ${clock(l.seconds)}`, 'recording', false, 'Let go to send · swipe up to lock');
+    if (l.waiting) return v('Getting the mic…', 'waiting', false, l.note);
+    const mine = String(me || '').toLowerCase();
+    const holder = String(mic.holder || '');
+    if (holder && holder.toLowerCase() === mine && mine) {
+      if (!mic.talking) return v('Your turn — hold to talk', 'turn', false, l.note);
+    } else if (holder) {
+      const q = (Array.isArray(mic.queue) ? mic.queue : []).map((n) => String(n).toLowerCase());
+      const at = q.indexOf(mine);
+      if (mine && at >= 0) return v(`${holder} is talking · you're ${ordinal(at + 1)}`, 'queued', false, l.note);
+      return v(`${holder} is talking`, 'taken', false, l.note || 'Hold to go next.');
+    }
+    return v('Hold to talk', 'idle', false, l.note);
+  }
+
+  // The few seconds a confident transcript waits before it sends (D4).
+  function makeUndo(o) {
+    const ms = (o && o.ms) || 3000;
+    const st = o.setTimeout, ct = o.clearTimeout;
+    let timer = null, text = '', live = false;
+    function stop() { if (timer != null) ct(timer); timer = null; live = false; }
+    return {
+      show(t) {
+        stop();
+        text = String(t || '');
+        live = true;
+        timer = st(() => { timer = null; if (!live) return; live = false; if (o.send) o.send(text); }, ms);
+      },
+      edit() { if (!live) return; stop(); if (o.onText) o.onText(text); },
+      cancel() { if (!live) return; stop(); },
+      get live() { return live; },
+    };
+  }
+
+  const TYPE_IT = "Couldn't hear that — type it instead";
+
+  // What to do with /stt's answer (D4, D10): send after the undo card, put it
+  // in the box to check, or fall back to typing with a one-line message.
+  function outcome(status, body) {
+    const b = body || {};
+    const text = String(b.text || '').trim();
+    if (b.fallback === 'slow') return { kind: 'fallback', text, message: b.message || TYPE_IT };
+    if (status !== 200) return { kind: 'fallback', text: '', message: b.message || TYPE_IT };
+    if (b.confident === true && !b.fallback && text) return { kind: 'undo', text, message: '' };
+    return { kind: 'box', text,
+      message: b.message || (text ? 'Check it and press Send.' : "Didn't hear any words — try again or type it.") };
+  }
+
+  // How to fix a mic the browser won't give us (D10, AC8).
+  function micProblem(err, secure) {
+    if (!secure) return 'The mic needs the secure (https) link to this page. Typing works; ask the DM about https.';
+    if (!err) return '';
+    const name = String(err.name || '');
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      return 'This browser blocked the mic. Allow it in the site settings (the lock icon by the address), then hold again.';
+    }
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No microphone found on this device. Typing still works.';
+    return "Couldn't start the mic. Close other apps using it and hold again, or type instead.";
+  }
+
+  const api = { mount, makeGesture, buttonView, makeUndo, outcome, micProblem };
   if (root) { root.PH = root.PH || {}; root.PH.talk = api; }
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : null);
