@@ -214,14 +214,20 @@
 
   // ── Browser audio ──────────────────────────────────────────────────────
   // /tts returns 24 kHz 16-bit mono PCM. Everything plays through one
-  // GainNode, so volume applies without touching each clip.
+  // GainNode, so volume applies without touching each clip. A second GainNode
+  // after it ducks the narration while a player holds the mic (Pass the mic
+  // D6): it acts on the clip already playing, and the timeline (and so the
+  // typing) never changes.
   function makeWebAudio() {
-    let ctx = null, gain = null, sources = [];
+    let ctx = null, gain = null, ducker = null, sources = [], duckTo = 1;
     function context() {
       if (!ctx || ctx.state === 'closed') {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
         gain = ctx.createGain();
-        gain.connect(ctx.destination);
+        ducker = ctx.createGain();
+        ducker.gain.value = duckTo;
+        gain.connect(ducker);
+        ducker.connect(ctx.destination);
       }
       return ctx;
     }
@@ -254,6 +260,17 @@
         sources.forEach((s) => { try { s.stop(); } catch (_) { /* already ended */ } });
         sources = [];
       },
+      // 0.3 while someone talks, 1 after; a short ramp, no click.
+      duck(level) {
+        const v = Math.max(0, Math.min(1, Number(level)));
+        duckTo = isFinite(v) ? v : 1;
+        if (!ctx || !ducker) return;
+        const g = ducker.gain;
+        if (g.cancelScheduledValues) g.cancelScheduledValues(ctx.currentTime);
+        g.setTargetAtTime(duckTo, ctx.currentTime, 0.08);
+      },
+      // What the speakers get now: the clip's volume times the duck.
+      level() { return (gain ? gain.gain.value : 1) * duckTo; },
     };
   }
 
