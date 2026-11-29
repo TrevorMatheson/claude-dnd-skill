@@ -49,6 +49,8 @@
     token, voice,
     unlockAudio: () => audio.unlock().then(() => { if (audio.isUnlocked()) tapBtn.hidden = true; }),
   });
+  // Pass the mic (D7): who's talking and who's next.
+  const micBadge = TV.mic.mount(document.getElementById('tv-mic'));
   const devices = TV.devices.mount(document.getElementById('tv-devices'), TV.devices.makeDeviceModel(), { token });
   const sceneLabel = document.getElementById('scene-indicator');
 
@@ -90,6 +92,11 @@
       if (!voiceOn) { feed.settle(); tapBtn.hidden = true; }
     }
     if (Array.isArray(p.read_actions)) voice.readActions(p.read_actions);
+    if (p.mic && typeof p.mic === 'object') {
+      try {
+        micBadge.apply(p.mic);
+      } catch (err) { console.error('tv: mic failed', err); }
+    }
     if (p.display && typeof p.display === 'object') {
       config = p.display.config || null;
       if (config && config.voice) voice.setSettings(config.voice);
