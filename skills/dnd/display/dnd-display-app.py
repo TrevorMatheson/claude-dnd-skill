@@ -3725,17 +3725,49 @@ def _stage_action(character: str, text: str, data: dict):
 
 # ─── Pass the mic: one speaker at a time, transcribed on this PC ────────────
 # A phone claims the mic, records, uploads the clip to /stt, and the text comes
-# back into that player's action box to check and send. Only the holder can
-# upload; the mic frees itself after _MIC_HOLD_MAX seconds in case a phone
-# drops mid-sentence.
+# back to that player (Pass the mic spec). Only the holder can upload. Others
+# who hold their button join a line (claim with queue:true); when the mic
+# frees, the head of the line is offered it ("your turn": holder set, talking
+# False) and has _MIC_TURN_WAIT seconds to take it, or it passes on. A held
+# mic frees itself after _MIC_HOLD_MAX seconds in case a phone drops
+# mid-sentence (D5). The mic-tick thread moves these timed steps along and
+# tells every screen once per change (AC6). State is in memory only.
 _mic_lock = threading.Lock()
-_mic = {"holder": "", "device": "", "since": 0.0}
-_MIC_HOLD_MAX = 75.0
+_mic = {"holder": "", "device": "", "since": 0.0, "talking": False, "queue": [], "offered": 0.0}
+_MIC_HOLD_MAX = 60.0
+_MIC_TURN_WAIT = 10.0
+_MIC_RATE = 120             # claims + releases a minute per IP: every press is a claim
 
 
-def _mic_expire_locked() -> None:
-    if _mic["holder"] and _time.time() - _mic["since"] > _MIC_HOLD_MAX:
-        _mic.update(holder="", device="", since=0.0)
+def _mic_offer_next_locked(now: float) -> None:
+    """The mic is free: offer it to the head of the line, or leave it free."""
+    q = _mic["queue"]
+    if q:
+        nxt = q.pop(0)
+        _mic.update(holder=nxt["name"], device=nxt.get("device", ""), since=now,
+                    talking=False, offered=now)
+    else:
+        _mic.update(holder="", device="", since=0.0, talking=False, offered=0.0)
+
+
+def _mic_advance_locked(now: float) -> None:
+    """Every timed move: a held mic past _MIC_HOLD_MAX frees, and an offer
+    not taken within _MIC_TURN_WAIT passes on. The caller holds _mic_lock."""
+    for _ in range(len(_mic["queue"]) + 2):
+        if not _mic["holder"]:
+            if not _mic["queue"]:
+                return
+        elif _mic["talking"]:
+            if now - _mic["since"] <= _MIC_HOLD_MAX:
+                return
+        elif now - (_mic["offered"] or _mic["since"]) <= _MIC_TURN_WAIT:
+            return
+        _mic_offer_next_locked(now)
+
+
+def _mic_advance(now: Optional[float] = None) -> None:
+    with _mic_lock:
+        _mic_advance_locked(_time.time() if now is None else now)
 
 
 def _stt_state() -> dict:
@@ -3746,10 +3778,39 @@ def _stt_state() -> dict:
 
 def _mic_payload() -> dict:
     with _mic_lock:
-        _mic_expire_locked()
-        holder = _mic["holder"]
+        _mic_advance_locked(_time.time())
+        holder, talking = _mic["holder"], bool(_mic["talking"])
+        queue = [q["name"] for q in _mic["queue"]]
     st = _stt_state()
-    return {"holder": holder, "on": bool(st.get("on")), "reason": st.get("reason", "")}
+    return {"holder": holder, "on": bool(st.get("on")), "reason": st.get("reason", ""),
+            "talking": bool(holder) and talking, "queue": queue}
+
+
+_mic_last_sent: dict = {}
+_mic_sent_lock = threading.Lock()
+
+
+def _mic_broadcast() -> None:
+    """Tell every screen about the mic, only when it changed since last time."""
+    global _mic_last_sent
+    p = _mic_payload()
+    with _mic_sent_lock:
+        if p == _mic_last_sent:
+            return
+        _mic_last_sent = p
+    _broadcast({"mic": p})
+
+
+def _mic_tick() -> None:
+    """Free a mic held too long, pass on an offer not taken, and tell the
+    screens within about half a second (AC4, AC6)."""
+    while True:
+        try:
+            _mic_advance()
+            _mic_broadcast()
+        except Exception:
+            pass
+        _time.sleep(0.5)
 
 
 def _mic_request_checks():
@@ -3774,18 +3835,28 @@ def _mic_request_checks():
 
 
 def _mic_release(character: str) -> bool:
+    """Free the mic if `character` holds it (offering it to the next in
+    line) and take them out of the line. True when anything changed."""
+    me = character.lower()
     with _mic_lock:
-        if _mic["holder"] and _mic["holder"].lower() == character.lower():
-            _mic.update(holder="", device="", since=0.0)
-            return True
-    return False
+        before = len(_mic["queue"])
+        _mic["queue"] = [q for q in _mic["queue"] if q["name"].lower() != me]
+        changed = len(_mic["queue"]) != before
+        if _mic["holder"] and _mic["holder"].lower() == me:
+            _mic_offer_next_locked(_time.time())
+            changed = True
+    return changed
 
 
 @app.route("/mic/claim", methods=["POST"])
 def mic_claim():
-    """Take the mic. 200 {"holder"} when it is yours, 409 {"holder"} when
-    someone else is talking, 503 when speech-to-text is off."""
-    if not _rate_ok(request.remote_addr or "?"):
+    """Take the mic. Body {character, queue?}.
+
+    200 {"holder"} when it is yours (free, or offered to you). 409 {"holder"}
+    when someone else has it; with queue:true the caller also joins the line
+    and gets {"holder", "queue", "position"}. 503 when speech-to-text is off.
+    """
+    if not _rate_ok("mic:" + (request.remote_addr or "?"), _MIC_RATE):
         return "Too Many Requests", 429
     character, device_id, err = _mic_request_checks()
     if err:
@@ -3793,23 +3864,40 @@ def mic_claim():
     st = _stt_state()
     if not st.get("on"):
         return jsonify({"error": st.get("reason", "speech-to-text is off")}), 503
+    data = request.get_json(force=True, silent=True) or {}
+    join = isinstance(data, dict) and data.get("queue") is True
+    me = character.lower()
+    body = None
     with _mic_lock:
-        _mic_expire_locked()
+        now = _time.time()
+        _mic_advance_locked(now)
         holder = _mic["holder"]
-        if holder and holder.lower() != character.lower():
-            return jsonify({"holder": holder}), 409
-        _mic.update(holder=character, device=device_id, since=_time.time())
-    _broadcast({"mic": _mic_payload()})
+        if holder and holder.lower() != me:
+            if not join:
+                return jsonify({"holder": holder}), 409
+            if not any(q["name"].lower() == me for q in _mic["queue"]):
+                _mic["queue"].append({"name": character, "device": device_id, "since": now})
+            names = [q["name"] for q in _mic["queue"]]
+            body = {"holder": holder, "queue": names,
+                    "position": 1 + [n.lower() for n in names].index(me)}
+        else:
+            _mic["queue"] = [q for q in _mic["queue"] if q["name"].lower() != me]
+            _mic.update(holder=character, device=device_id, since=now, talking=True, offered=0.0)
+    _mic_broadcast()
+    if body is not None:
+        return jsonify(body), 409
     return jsonify({"holder": character}), 200
 
 
 @app.route("/mic/release", methods=["POST"])
 def mic_release():
+    if not _rate_ok("mic:" + (request.remote_addr or "?"), _MIC_RATE):
+        return "Too Many Requests", 429
     character, _device, err = _mic_request_checks()
     if err:
         return err
     if _mic_release(character):
-        _broadcast({"mic": _mic_payload()})
+        _mic_broadcast()
     return "", 204
 
 
@@ -3833,7 +3921,7 @@ def stt_transcribe():
     if err:
         return err
     with _mic_lock:
-        _mic_expire_locked()
+        _mic_advance_locked(_time.time())
         holder = _mic["holder"]
     if not holder or holder.lower() != character.lower():
         return jsonify({"error": "you don't have the mic", "holder": holder}), 409
@@ -3857,14 +3945,14 @@ def stt_transcribe():
         return jsonify({"text": said}), 200
     finally:
         if _mic_release(character):
-            _broadcast({"mic": _mic_payload()})
+            _mic_broadcast()
 
 
 def _stt_start() -> None:
     """Load the speech model in the background, then tell every phone."""
     if _stt is not None:
         _stt.load()
-    _broadcast({"mic": _mic_payload()})
+    _mic_broadcast()
 
 
 @app.route("/player-input/ready", methods=["POST"])
@@ -4237,6 +4325,7 @@ if __name__ == "__main__":
     threading.Thread(target=_tts_key_watch, daemon=True, name="tts-key-watch").start()
     threading.Thread(target=_kokoro_supervise, daemon=True, name="kokoro").start()
     threading.Thread(target=_stt_start, daemon=True, name="stt-load").start()
+    threading.Thread(target=_mic_tick, daemon=True, name="mic-tick").start()
 
     # 127.0.0.1, not "localhost": say exactly which address is bound (the
     # scripts connect there; see display_url.py).
