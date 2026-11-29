@@ -3790,12 +3790,13 @@ _mic_last_sent: dict = {}
 _mic_sent_lock = threading.Lock()
 
 
-def _mic_broadcast() -> None:
-    """Tell every screen about the mic, only when it changed since last time."""
+def _mic_broadcast(force: bool = False) -> None:
+    """Tell every screen about the mic. The ticker sends only when it changed
+    since last time; a route that just changed the mic sends (force)."""
     global _mic_last_sent
     p = _mic_payload()
     with _mic_sent_lock:
-        if p == _mic_last_sent:
+        if p == _mic_last_sent and not force:
             return
         _mic_last_sent = p
     _broadcast({"mic": p})
@@ -3883,7 +3884,7 @@ def mic_claim():
         else:
             _mic["queue"] = [q for q in _mic["queue"] if q["name"].lower() != me]
             _mic.update(holder=character, device=device_id, since=now, talking=True, offered=0.0)
-    _mic_broadcast()
+    _mic_broadcast(force=True)
     if body is not None:
         return jsonify(body), 409
     return jsonify({"holder": character}), 200
@@ -3897,7 +3898,7 @@ def mic_release():
     if err:
         return err
     if _mic_release(character):
-        _mic_broadcast()
+        _mic_broadcast(force=True)
     return "", 204
 
 
@@ -3916,7 +3917,16 @@ def _stt_hint_words() -> list:
 @app.route("/stt", methods=["POST"])
 def stt_transcribe():
     """Transcribe the mic holder's clip. Form: audio=<file>, character=<name>.
-    Returns {"text": "..."} and frees the mic."""
+
+    The mic is freed as soon as the clip arrives, before Whisper runs, so the
+    TV comes back to full volume and the next player can start (D6). Answers:
+      200 {text, confident, fallback: "", message}
+      200 {text, confident: false, fallback: "slow", message}  over the budget
+      503 {error, fallback: "off", message}                      speech is off
+      422 {error, fallback: "failed", message}                   bad clip
+    Only a confident text may send itself on the phone (D4); "slow" carries
+    whatever was heard so the phone can put it in the box (D10).
+    """
     character, _device, err = _mic_request_checks()
     if err:
         return err
@@ -3927,25 +3937,43 @@ def stt_transcribe():
         return jsonify({"error": "you don't have the mic", "holder": holder}), 409
     try:
         if (request.content_length or 0) > (_stt.MAX_CLIP_BYTES if _stt else 0) + 64 * 1024:
-            return jsonify({"error": "that recording is too long"}), 413
+            return jsonify({"error": "that recording is too long", "fallback": "failed",
+                            "message": _STT_TYPE_IT}), 413
         f = request.files.get("audio")
         audio = f.read() if f else b""
-        if not audio:
-            return jsonify({"error": "no audio arrived"}), 400
-        try:
-            text = _stt.transcribe(audio, _stt_hint_words())
-        except RuntimeError as e:
-            return jsonify({"error": str(e)}), 503
-        except Exception as e:
-            return jsonify({"error": f"couldn't understand that recording ({type(e).__name__})"}), 422
-        said = _sanitize_input(text)
-        if said.strip():
-            with _stt_said_lock:
-                _stt_said[character.lower()] = (said.strip(), _time.time())
-        return jsonify({"text": said}), 200
     finally:
         if _mic_release(character):
-            _mic_broadcast()
+            _mic_broadcast(force=True)
+    if not audio:
+        return jsonify({"error": "no audio arrived", "fallback": "failed", "message": _STT_TYPE_IT}), 400
+    try:
+        if hasattr(_stt, "transcribe_full"):
+            r = _stt.transcribe_full(audio, _stt_hint_words(), budget=getattr(_stt, "BUDGET_S", 8.0))
+        else:                                   # a stand-in with only transcribe()
+            t = _stt.transcribe(audio, _stt_hint_words())
+            r = {"text": t, "confident": bool(str(t or "").strip()), "timed_out": False}
+    except RuntimeError as e:
+        return jsonify({"error": str(e), "fallback": "off", "message": _STT_TYPE_IT}), 503
+    except Exception as e:
+        return jsonify({"error": f"couldn't understand that recording ({type(e).__name__})",
+                        "fallback": "failed", "message": _STT_TYPE_IT}), 422
+    said = _sanitize_input(str(r.get("text") or ""))
+    if said.strip():
+        with _stt_said_lock:
+            _stt_said[character.lower()] = (said.strip(), _time.time())
+    slow = bool(r.get("timed_out"))
+    sure = bool(r.get("confident")) and not slow and bool(said.strip())
+    if slow:
+        message = _STT_TYPE_IT
+    elif not sure:
+        message = "Check it and press Send." if said.strip() else "Didn't hear any words — try again or type it."
+    else:
+        message = ""
+    return jsonify({"text": said, "confident": sure, "fallback": "slow" if slow else "",
+                    "message": message}), 200
+
+
+_STT_TYPE_IT = "Couldn't hear that — type it instead"
 
 
 def _stt_start() -> None:
