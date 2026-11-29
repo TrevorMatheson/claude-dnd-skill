@@ -92,7 +92,7 @@ at `/old` (phones keep it via `?char=`).
 | Page | Open it on | What it is |
 |---|---|---|
 | `/tv` | the TV | Story feed with narration typed in step with its voice, two side panels (party, turn order, battle map, quests, world clock), combat layouts with the map and a turn bar, reconnect catch-up |
-| `/phone?char=<name>` | each player's phone or laptop | The new player page: **Play** (Send, Talk, the "Waiting on …" banner, the DM's roll requests, dice), **Sheet** (the character sheet, kept up to date from the character file; tap a skill, save or attack to roll; Cast and Use go to the DM; a small pencil edits HP, slots, hit dice, items, gold, conditions and notes) and, in combat, **Map**. A narrow touch screen gets tabs, a wider one gets Play and Sheet side by side; the "Desktop / Phone version" switch overrides it per device. A write that can't reach the server shows **Not sent** with Retry and is never sent later on its own. |
+| `/phone?char=<name>` | each player's phone or laptop | The new player page: **Play** (Send, hold-to-talk mic, the "Waiting on …" banner, the DM's roll requests, dice), **Sheet** (the character sheet, kept up to date from the character file; tap a skill, save or attack to roll; Cast and Use go to the DM; a small pencil edits HP, slots, hit dice, items, gold, conditions and notes) and, in combat, **Map**. A narrow touch screen gets tabs, a wider one gets Play and Sheet side by side; the "Desktop / Phone version" switch overrides it per device. A write that can't reach the server shows **Not sent** with Retry and is never sent later on its own. |
 | `/layout` | this laptop (localhost only) | Layout presets and panels, the combat/story override, and **Voices**: narrator, NPC engine (Kokoro only, or Gemini falling back to Kokoro), volume, speed, "Read player actions aloud", the Gemini quota note, and the cast list |
 
 Settings are saved per campaign in `<campaign>/display.json`. Voices live
@@ -108,6 +108,36 @@ python $DISPLAY/cast.py set -c <campaign> --npc "Name" bf_emma
 python $DISPLAY/cast.py set -c <campaign> --pc  "Name" am_liam
 ```
 
+## Pass the mic (speaking from a phone)
+
+On `/phone`, the button under the Send box is the mic. **Hold it and talk, let
+go to send.** Swipe up while holding to lock it on for a long speech, then tap
+to end. What you said shows for about 3 seconds with **Edit** and **Cancel**,
+then goes to Claude like a typed action; if the speech model wasn't sure (or
+heard nothing), the words wait in the box for you to check and press Send.
+One person talks at a time: while Mira has the mic, everyone else's button says
+"Mira is talking", holding it anyway puts you next in line, and your phone
+buzzes when it's your turn (Android; iPhones don't buzz from a web page). A
+mic held over 60 seconds is released. On `/tv` a "🎙 Mira" badge shows who's
+talking and who's next, and the narration drops to about 30% volume until she
+lets go. Typing works in every state.
+
+- **Install:** `pip install faster-whisper` (once). Without it the phones say
+  speech is off and everyone types. The first start downloads the model
+  (small.en, about 480 MB).
+- **Phones need https for the mic.** Browsers only let a page use the
+  microphone over a secure link. On plain `http://<LAN IP>` the button says
+  so and typing still works. Start the display with `--tls`
+  (`start-display.sh`; see `setup_tls.py`) to use the mic from phones.
+- **Speed:** a 5-second sentence should come back in about 2 seconds. With
+  `DND_STT_DEVICE` unset it starts on the CPU and moves to the GPU once Kokoro
+  shows CUDA works; if clips stay slow it drops from small.en to base.en once.
+  `DND_STT_DEVICE=cpu|cuda` and `DND_STT_MODEL=base.en|small.en|…` override it.
+  A clip that takes over 8 seconds falls back to typing with what was heard.
+- **Check the speed on your PC:** `python stt_timing.py` (reads a sentence with
+  the local Kokoro voice) or `python stt_timing.py --clip my-sentence.m4a`.
+  A running display also reports its last clips in `/health` under `stt`.
+
 ## How it works
 
 | Component | Role |
@@ -121,7 +151,7 @@ python $DISPLAY/cast.py set -c <campaign> --pc  "Name" am_liam
 | `audio.py` | Scans narration for SFX triggers; serves synthesized WAV files to browsers |
 | `index.html` | Typewriter rendering, sky canvas, particle system, CSS gradient crossfades |
 | `templates/tv.html`, `static/tv/` | The new TV page (`/tv`) |
-| `templates/phone.html`, `static/phone/` | The new player page (`/phone`); `talk.js` is the Talk button alone |
+| `templates/phone.html`, `static/phone/` | The new player page (`/phone`); `talk.js` is Pass the mic (hold to talk) alone; `stt.py` is speech-to-text, `stt_timing.py` times it |
 | `sheet.py` | Reads a character file into sections for `/phone`, and applies resource changes to it as differences |
 | `sheet_notes.py` | Players' hand edits, read to the DM before the next input (`[Sheet] Havoc: −7 HP (12→5)`) |
 | `templates/layout.html`, `static/layout/` | The laptop's layout and voices page (`/layout`) |

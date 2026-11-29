@@ -27,6 +27,15 @@ From the first live table test (see `docs/ROADMAP.md`).
 - Tap a skill, save or attack to roll it; it answers the DM's request when it matches. Cast and Use send the action to Claude. A spell's name shows its rules text.
 - A roll, action or edit that can't reach the server shows Not sent with Retry and is never sent later on its own.
 
+**Pass the mic (speaking from `/phone`)**
+- Hold the mic button on `/phone` and talk; let go to send. Swipe up to lock it on for a long speech, tap to end. This replaces the phone sheet's Talk button; the old phone page is unchanged.
+- A confident transcript shows for about 3 s with Edit and Cancel, then sends itself as an action; an unsure or empty one waits in the box. Typing works in every mic state.
+- One speaker at a time: others see "Mira is talking", holding queues them ("you're 2nd"), and their phone buzzes when the mic is theirs. A mic held over 60 s is released.
+- The TV shows "🎙 Mira" with the line beneath it, and narration drops to about 30% while someone talks (the text keeps typing).
+- Speech off, slow (over about 8 s) or blocked (no permission, not on https): one line on the phone says so and the box takes over with whatever was heard.
+- Speech-to-text follows Kokoro onto the GPU when it can, and drops from small.en to base.en once if it's too slow. `stt_timing.py` times a sentence on your PC.
+- Claude treats a player's question to the DM ("wait, how far is the door?") as a question, answering it without moving the story on.
+
 **Table safety**
 - The test suite runs in a sandbox and can no longer overwrite the live TV's party, or post to a running display.
 - plugin.json / marketplace.json / SKILL.md versions match VERSION again (they said 2.4.0), with a test.
