@@ -1,8 +1,9 @@
 """Speech-to-text for "pass the mic", on this PC with faster-whisper.
 
-A player taps the mic on their phone, speaks, and taps again; the phone
-uploads the clip to /stt and this module turns it into text, which lands in
-the player's action box for them to check and send. Nothing leaves the PC.
+A player holds the mic button on their phone, speaks and lets go; the phone
+uploads the clip to /stt and this module turns it into text, with a verdict
+on whether it may send itself (confident) or should wait in the player's
+box. Nothing leaves the PC.
 
 Like the narration voice, it works fully or stays off: if faster-whisper is
 not installed or the model will not load, `state()` says so in plain words
@@ -13,7 +14,8 @@ Setup: `pip install faster-whisper`. The first load downloads the model
 
 Settings (environment variables):
   DND_STT_MODEL   tiny.en | base.en | small.en (default) | medium.en | …
-  DND_STT_DEVICE  cpu (default) | cuda | auto
+                  Unset, small.en drops to base.en once if clips are slow.
+  DND_STT_DEVICE  cpu | cuda | auto (unset = auto: the GPU when Kokoro runs on it)
 """
 
 from __future__ import annotations
@@ -37,37 +39,148 @@ _timings: list = []               # last clips: {seconds, audio_seconds, timed_o
 _timings_lock = threading.Lock()
 
 
+_device = "cpu"                     # where the loaded model runs
+_active = ""                        # model loaded now ("" = not yet)
+_switched = False                   # small.en → base.en happens once
+
+
 def model_name() -> str:
-    return (os.environ.get("DND_STT_MODEL") or DEFAULT_MODEL).strip()
+    """The model in use: DND_STT_MODEL when set, else what is loaded (small.en,
+    or base.en after the slow-model switch)."""
+    return (os.environ.get("DND_STT_MODEL") or _active or DEFAULT_MODEL).strip()
 
 
 def state() -> dict:
     return dict(_state)
 
 
-def load() -> dict:
+def info() -> dict:
+    """For /health: {model, device, timings (last clips)}."""
+    with _timings_lock:
+        timings = [dict(t) for t in _timings]
+    return {"model": model_name(), "device": _device, "timings": timings}
+
+
+def pick_device(env, kokoro_provider) -> str:
+    """D11: DND_STT_DEVICE=cpu|cuda wins; unset or auto follows Kokoro — the
+    GPU when Kokoro runs on CUDA, else the CPU."""
+    e = str(env or "").strip().lower()
+    if e in ("cpu", "cuda"):
+        return e
+    return "cuda" if str(kokoro_provider or "").strip().lower() == "cuda" else "cpu"
+
+
+def _ctype(device: str) -> str:
+    return "float16" if device == "cuda" else "int8"
+
+
+def load(device: Optional[str] = None) -> dict:
     """Load the model once. Safe to call from a background thread at start.
 
-    Returns the resulting state ({"on": bool, "reason": str}).
+    `device` None follows DND_STT_DEVICE (cuda/auto try the GPU first, then
+    the CPU); the display passes "cpu" and swaps in a GPU model later with
+    upgrade(). Returns the resulting state ({"on": bool, "reason": str}).
     """
-    global _model
+    global _model, _device, _active
     try:
         from faster_whisper import WhisperModel  # type: ignore
     except Exception:
         _state.update(on=False, reason="speech-to-text isn't installed (pip install faster-whisper)")
         return state()
-    device = (os.environ.get("DND_STT_DEVICE") or "cpu").strip().lower()
-    tries = [("cuda", "float16"), ("cpu", "int8")] if device in ("cuda", "auto") else [("cpu", "int8")]
+    if device is None:
+        env = (os.environ.get("DND_STT_DEVICE") or "cpu").strip().lower()
+        tries = ["cuda", "cpu"] if env in ("cuda", "auto") else ["cpu"]
+    else:
+        tries = [device] if device == "cpu" else [device, "cpu"]
+    name = model_name()
     last = ""
-    for dev, ctype in tries:
+    for dev in tries:
         try:
-            _model = WhisperModel(model_name(), device=dev, compute_type=ctype)
+            m = WhisperModel(name, device=dev, compute_type=_ctype(dev))
+            with _lock:
+                _model, _device, _active = m, dev, name
             _state.update(on=True, reason="")
             return state()
         except Exception as e:  # missing CUDA libraries, no disk space, no network on first run
             last = f"{type(e).__name__}: {str(e)[:120]}"
     _state.update(on=False, reason=f"the speech model didn't load ({last})")
     return state()
+
+
+def _warm_up(model) -> None:
+    """Transcribe a second of silence, consuming the segments: a GPU model
+    with missing cuDNN DLLs loads fine and fails here."""
+    try:
+        import numpy as np
+        silence = np.zeros(SAMPLE_RATE, dtype=np.float32)
+    except Exception:
+        silence = [0.0] * SAMPLE_RATE
+    segments, _info = model.transcribe(silence, beam_size=1, vad_filter=False,
+                                       condition_on_previous_text=False)
+    for _seg in segments:
+        pass
+
+
+def _swap(name: str, device: str) -> bool:
+    """Load `name` on `device`, warm it up, and swap it in only if that worked."""
+    global _model, _device, _active
+    try:
+        from faster_whisper import WhisperModel  # type: ignore
+        m = WhisperModel(name, device=device, compute_type=_ctype(device))
+        _warm_up(m)
+    except Exception:
+        return False
+    with _lock:
+        _model, _device, _active = m, device, name
+    _state.update(on=True, reason="")
+    return True
+
+
+def upgrade(device: str) -> bool:
+    """Move the loaded model to `device` (the GPU, once Kokoro shows it works).
+    Synchronous; the display runs it on a thread. True when swapped in; on any
+    failure the current model stays."""
+    if _model is None or not _state["on"] or device == _device:
+        return False
+    return _swap(model_name(), device)
+
+
+def too_slow(timings) -> bool:
+    """True when clips are too slow for the table: after 3+ clips the median
+    time per 5-second sentence is over 3 s, or 2 clips ran out of time."""
+    ts = [t for t in (timings or []) if isinstance(t, dict)]
+    if sum(1 for t in ts if t.get("timed_out")) >= 2:
+        return True
+    per5 = sorted(float(t.get("seconds") or 0) * 5 / float(t["audio_seconds"])
+                  for t in ts if float(t.get("audio_seconds") or 0) > 0)
+    if len(per5) < 3:
+        return False
+    n = len(per5)
+    median = per5[n // 2] if n % 2 else (per5[n // 2 - 1] + per5[n // 2]) / 2
+    return median > SLOW_PER_5S
+
+
+SLOW_PER_5S = 3.0
+FALLBACK_MODEL = "base.en"
+
+
+def _maybe_fall_back() -> None:
+    """Swap small.en for base.en once when clips are too slow, unless the
+    user chose a model with DND_STT_MODEL."""
+    global _switched
+    if _switched or os.environ.get("DND_STT_MODEL") or model_name() != DEFAULT_MODEL:
+        return
+    with _timings_lock:
+        timings = list(_timings)
+    if not too_slow(timings):
+        return
+    _switched = True
+
+    def go():
+        if _swap(FALLBACK_MODEL, _device):
+            with _timings_lock:
+                _timings.clear()
+    threading.Thread(target=go, name="stt-fallback", daemon=True).start()
 
 
 SAMPLE_RATE = 16000
@@ -232,6 +345,7 @@ def _record(result: dict) -> None:
     with _timings_lock:
         _timings.append({k: result[k] for k in ("seconds", "audio_seconds", "timed_out")})
         del _timings[:-TIMINGS_KEPT]
+    _maybe_fall_back()
 
 
 def transcribe(audio: bytes, hint_words: Optional[Iterable[str]] = None) -> str:

@@ -1702,6 +1702,7 @@ def health():
         "voice_reason": _voice_payload()["reason"],
         "kokoro": {"on": _kokoro_ok, "provider": _kokoro_info.get("provider", "")},
         "mic": _mic_payload(),
+        "stt": _stt_info(),
     }, 200
 
 
@@ -2480,6 +2481,8 @@ def _voice_set(on: bool, reason: str = "", recheck_in: float = 0.0) -> None:
 def _kokoro_set(ok: bool, info: Optional[dict] = None) -> None:
     global _kokoro_ok, _kokoro_info
     _kokoro_info = dict(info or {})
+    if ok and _kokoro_info.get("provider") == "cuda":
+        _stt_maybe_upgrade("cuda")
     if ok != _kokoro_ok:
         _kokoro_ok = ok
         _voice_publish()
@@ -3776,6 +3779,16 @@ def _stt_state() -> dict:
     return _stt.state()
 
 
+def _stt_info() -> dict:
+    """Which speech model runs where, and the last clips' timings (/health, AC9)."""
+    try:
+        if _stt is not None and hasattr(_stt, "info"):
+            return _stt.info()
+    except Exception:
+        pass
+    return {"model": "", "device": "", "timings": []}
+
+
 def _mic_payload() -> dict:
     with _mic_lock:
         _mic_advance_locked(_time.time())
@@ -3977,10 +3990,45 @@ _STT_TYPE_IT = "Couldn't hear that — type it instead"
 
 
 def _stt_start() -> None:
-    """Load the speech model in the background, then tell every phone."""
+    """Load the speech model in the background, then tell every phone.
+
+    D11: with DND_STT_DEVICE unset (or auto) it starts on the CPU, so speech
+    is ready quickly; _kokoro_set moves it to the GPU once Kokoro shows CUDA
+    works on this PC. An explicit cpu or cuda is used as given."""
     if _stt is not None:
-        _stt.load()
+        env = (os.environ.get("DND_STT_DEVICE") or "").strip().lower()
+        if hasattr(_stt, "pick_device"):
+            _stt.load(device=env if env in ("cpu", "cuda") else "cpu")
+        else:
+            _stt.load()
     _mic_broadcast()
+
+
+_stt_upgrade_started = False
+
+
+def _stt_maybe_upgrade(provider: str) -> None:
+    """Kokoro runs on CUDA: move speech-to-text to the GPU too (once), unless
+    DND_STT_DEVICE says otherwise. Waits for the CPU model to finish loading."""
+    global _stt_upgrade_started
+    if _stt is None or not hasattr(_stt, "upgrade") or not hasattr(_stt, "pick_device"):
+        return
+    if _stt_upgrade_started or _stt.pick_device(os.environ.get("DND_STT_DEVICE"), provider) != "cuda":
+        return
+    _stt_upgrade_started = True
+
+    def go():
+        for _ in range(1200):                       # up to 10 minutes for the first load
+            if _stt.state().get("on"):
+                break
+            _time.sleep(0.5)
+        else:
+            return
+        try:
+            _stt.upgrade("cuda")
+        except Exception:
+            pass
+    threading.Thread(target=go, daemon=True, name="stt-upgrade").start()
 
 
 @app.route("/player-input/ready", methods=["POST"])
