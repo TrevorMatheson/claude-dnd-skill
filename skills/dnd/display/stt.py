@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import threading
+import time
 from typing import Iterable, Optional
 
 DEFAULT_MODEL = "small.en"
@@ -30,6 +32,9 @@ MAX_SECONDS = 60
 _lock = threading.Lock()             # one transcription at a time (one mic)
 _model = None
 _state = {"on": False, "reason": "speech-to-text is loading…"}
+TIMINGS_KEPT = 20
+_timings: list = []               # last clips: {seconds, audio_seconds, timed_out}
+_timings_lock = threading.Lock()
 
 
 def model_name() -> str:
@@ -94,36 +99,151 @@ def _decode(audio: bytes):
     return np.concatenate(chunks).astype(np.float32) / 32768.0
 
 
+# ── Is this transcript safe to send by itself? (D4, AC3) ─────────────────
+# Whisper scores each segment. A spoken action only sends by itself when the
+# words are real and Whisper was sure of them; anything else waits in the box.
+MIN_AVG_LOGPROB = -0.8        # duration-weighted mean over the clip
+MAX_NO_SPEECH = 0.6           # any segment more likely silence than speech
+MAX_COMPRESSION = 2.4         # "the the the the …": Whisper looping
+FILLERS = {"thank you", "thanks", "thanks for watching", "thank you for watching",
+           "you", "bye", "bye bye"}   # what Whisper "hears" in near silence
+
+BUDGET_S = 8.0                # a clip slower than this falls back to typing (D10)
+
+
+def _num(seg, name):
+    v = getattr(seg, name, None)
+    return v if isinstance(v, (int, float)) else None
+
+
+def confident(text: str, segments) -> bool:
+    """True when `text` may send itself; False for empty, unsure or filler.
+
+    `segments` are faster-whisper segments; any score field may be missing,
+    and a missing one counts as fine.
+    """
+    t = (text or "").strip()
+    if not t or not any(c.isalpha() for c in t):
+        return False
+    segs = list(segments or [])
+    if not segs:
+        return False
+    if re.sub(r"[^a-z ]", "", t.lower()).strip() in FILLERS:
+        return False
+    total = weighted = 0.0
+    for seg in segs:
+        nsp, comp, lp = _num(seg, "no_speech_prob"), _num(seg, "compression_ratio"), _num(seg, "avg_logprob")
+        if nsp is not None and nsp > MAX_NO_SPEECH:
+            return False
+        if comp is not None and comp > MAX_COMPRESSION:
+            return False
+        if lp is not None:
+            start, end = _num(seg, "start"), _num(seg, "end")
+            w = (end - start) if (start is not None and end is not None and end > start) else 1.0
+            total += w
+            weighted += w * lp
+    if total and weighted / total < MIN_AVG_LOGPROB:
+        return False
+    return True
+
+
+def _hint_prompt(hint_words):
+    words = [w for w in (hint_words or []) if w]
+    if not words:
+        return None
+    return "Names at this table: " + ", ".join(dict.fromkeys(words)) + "."
+
+
+def transcribe_full(audio: bytes, hint_words: Optional[Iterable[str]] = None,
+                    budget: Optional[float] = None) -> dict:
+    """Transcribe one clip within `budget` seconds (default BUDGET_S).
+
+    Returns {text, confident, timed_out, seconds, audio_seconds}. When the
+    budget runs out (including time spent waiting for another clip), the
+    text so far comes back with timed_out True and confident False, and the
+    worker stops at its next segment. Raises RuntimeError when speech-to-text
+    is off; a model error is raised to the caller.
+    """
+    if _model is None or not _state["on"]:
+        raise RuntimeError(_state["reason"] or "speech-to-text is off")
+    budget = BUDGET_S if budget is None else float(budget)
+    t0 = time.monotonic()
+    deadline = t0 + budget
+    samples = _decode(audio) if audio else None
+    n = len(samples) if samples is not None else 0
+    audio_seconds = n / SAMPLE_RATE
+    if not n:
+        return {"text": "", "confident": False, "timed_out": False,
+                "seconds": time.monotonic() - t0, "audio_seconds": audio_seconds}
+    model, prompt = _model, _hint_prompt(hint_words)
+    got, segs = [], []
+    guard = threading.Lock()
+    done, cancel = threading.Event(), threading.Event()
+    err = []
+
+    def work():
+        if not _lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
+            return                                   # still busy with another clip
+        try:
+            if cancel.is_set():
+                return
+            segments, _info = model.transcribe(
+                samples,
+                language="en" if model_name().endswith(".en") else None,
+                beam_size=5,
+                vad_filter=True,                     # drop the silence before and after
+                initial_prompt=prompt,
+                condition_on_previous_text=False,
+            )
+            for seg in segments:
+                if cancel.is_set() or (_num(seg, "start") or 0) > MAX_SECONDS:
+                    break
+                with guard:
+                    segs.append(seg)
+                    got.append(seg.text)
+                if cancel.is_set():
+                    break
+        except BaseException as e:                   # noqa: BLE001 — handed to the caller
+            err.append(e)
+        finally:
+            _lock.release()
+            done.set()
+
+    threading.Thread(target=work, name="stt-clip", daemon=True).start()
+    finished = done.wait(max(0.0, deadline - time.monotonic()))
+    if not finished:
+        cancel.set()
+    if err:
+        raise err[0]
+    with guard:
+        text = " ".join(p.strip() for p in got).strip()
+        seen = list(segs)
+    result = {"text": text,
+              "confident": bool(finished) and confident(text, seen),
+              "timed_out": not finished,
+              "seconds": float(time.monotonic() - t0),
+              "audio_seconds": audio_seconds}
+    _record(result)
+    return result
+
+
+def _record(result: dict) -> None:
+    """Keep the last few clip timings (for /health and the slow-model rule)."""
+    with _timings_lock:
+        _timings.append({k: result[k] for k in ("seconds", "audio_seconds", "timed_out")})
+        del _timings[:-TIMINGS_KEPT]
+
+
 def transcribe(audio: bytes, hint_words: Optional[Iterable[str]] = None) -> str:
     """Turn one recorded clip (webm/opus, mp4/aac, wav, …) into text.
 
     `hint_words` (party and NPC names) go in the prompt so Whisper spells
     "Anony" and "Vac'uum" the table's way rather than as common words.
-    Raises RuntimeError when speech-to-text is off.
+    Raises RuntimeError when speech-to-text is off. A wrapper over
+    transcribe_full that returns only the text.
     """
     if _model is None or not _state["on"]:
         raise RuntimeError(_state["reason"] or "speech-to-text is off")
     if not audio:
         return ""
-    prompt = None
-    words = [w for w in (hint_words or []) if w]
-    if words:
-        prompt = "Names at this table: " + ", ".join(dict.fromkeys(words)) + "."
-    samples = _decode(audio)
-    if samples is None or not len(samples):
-        return ""
-    with _lock:
-        segments, _info = _model.transcribe(
-            samples,
-            language="en" if model_name().endswith(".en") else None,
-            beam_size=5,
-            vad_filter=True,                 # drop the silence before and after
-            initial_prompt=prompt,
-            condition_on_previous_text=False,
-        )
-        parts = []
-        for seg in segments:
-            if seg.start > MAX_SECONDS:
-                break
-            parts.append(seg.text)
-    return " ".join(p.strip() for p in parts).strip()
+    return transcribe_full(audio, hint_words)["text"]
