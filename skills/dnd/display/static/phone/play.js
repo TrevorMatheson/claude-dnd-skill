@@ -266,9 +266,15 @@
       }
     });
 
+    // Pass the mic sits right under the Send box. Spoken text that sends
+    // itself goes through act(), the same PH.net / stage path as typing (a
+    // failed send becomes Not sent + Retry); anything to check lands in the box.
+    const slot = $('talk-slot');
+    if (slot) form.after(slot);
     if (PH().talk && typeof PH().talk.mount === 'function') {
-      PH().talk.mount($('talk-slot'), { character: app.me, headers: () => app.headers(),
-        onText: (t) => { ta.value = (ta.value ? ta.value + ' ' : '') + t; ta.focus(); } });
+      PH().talk.mount(slot, { character: app.me, headers: () => app.headers(),
+        onSend: (t) => act(t),
+        onText: (t) => { if (t) ta.value = (ta.value ? ta.value + ' ' : '') + t; ta.focus(); } });
     }
   }
 

@@ -1,152 +1,337 @@
-// The Talk button (phone sheet spec D15, AC12): today's speech-to-text,
-// unchanged from the old page (templates/index.html, "Pass the mic").
+// Pass the mic on /phone (Pass the mic spec; replaces the phone sheet's Talk
+// button, its D15). Hold the button and talk, let go to send; swipe up while
+// holding to lock it on for a long speech, and tap to end (D3). A confident
+// transcript shows for about 3 s with Edit and Cancel, then sends itself; an
+// unsure or empty one waits in the Send box (D4). One speaker at a time:
+// holding while someone else talks puts you in line, and the phone buzzes when
+// it's your turn (D5). When speech is off, slow or blocked, one line says so
+// and the box takes over (D10). The text box is never touched except to put
+// words in it: typing works in every state (D2).
 //
-// One speaker at a time: Talk claims the mic on the server, records, uploads
-// the clip, and the PC transcribes it (local Whisper); the words land in the
-// Send box to check and send. Hidden when speech-to-text is off.
-//
-// This is the only file on /phone that touches /mic/* or /stt. The Pass the
-// mic spec replaces this file and the #talk-slot it mounts in:
-//   PH.talk.mount(el, {character, headers: () => {...}, onText: (text) => {}})
+// This is the only file on /phone that touches /mic/* or /stt.
+//   PH.talk.mount(el, {character, headers: () => {...},
+//                      onText: (text) => {},   // into the box, to check
+//                      onSend: (text) => {}})  // send as an action
 // The page feeds it the server's `mic` stream payloads through PH.app.on().
+// Pure helpers (makeGesture, buttonView, makeUndo, outcome, micProblem) are
+// exported for node tests.
 (function (root) {
   'use strict';
 
-  const MAX_MS = 45000;
-  let btn = null, opts = null, state = { holder: '', on: false, reason: '' };
-  let rec = null, stream = null, chunks = [], tick = null, t0 = 0, busy = false;
+  const MAX_MS = 55000;          // under the server's 60 s hold (D5)
+
+  let el = null, btn = null, noteEl = null, undoEl = null, opts = null;
+  let mic = null;                // the server's mic payload
+  const local = { secure: false, blocked: '', waiting: false, recording: false, locked: false,
+                  sending: false, seconds: 0, note: '' };
+  let gesture = null, undo = null, perm = '';
+  let rec = null, stream = null, chunks = [], tick = null, t0 = 0;
+  let pressId = 0, priming = false, wasMyTurn = false, keep = false;
 
   function can() {
     const n = root.navigator;
     return !!(n && n.mediaDevices && n.mediaDevices.getUserMedia && root.MediaRecorder);
   }
 
-  function toast(text) {
-    const el = root.document.getElementById('talk-note');
-    if (!el) return;
-    el.textContent = text;
-    el.hidden = !text;
-    clearTimeout(toast.t);
-    if (text) toast.t = setTimeout(() => { el.hidden = true; }, 6000);
-  }
-
   function who() { return (opts && opts.character) || ''; }
-  function mine() { return !!state.holder && state.holder.toLowerCase() === who().toLowerCase(); }
+  function isMe(n) { return !!n && !!who() && String(n).toLowerCase() === who().toLowerCase(); }
+  function fingerDown() { return !!gesture && gesture.mode !== 'idle'; }
 
   function headers(json) {
-    const h = Object.assign({}, opts.headers());
+    const h = Object.assign({}, opts.headers ? opts.headers() : {});
     if (!json) delete h['Content-Type'];
     else h['Content-Type'] = 'application/json';
     return h;
   }
 
+  function say(text, ms) {
+    local.note = text || '';
+    clearTimeout(say.t);
+    if (text) say.t = setTimeout(() => { local.note = ''; render(); }, ms || 6000);
+    render();
+  }
+
   function render() {
     if (!btn) return;
-    btn.hidden = !state.on;
-    btn.classList.remove('recording', 'busy', 'taken');
-    btn.disabled = false;
-    if (rec) {
-      const secs = Math.floor((Date.now() - t0) / 1000);
-      btn.textContent = `Stop · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-      btn.classList.add('recording');
-    } else if (busy) {
-      btn.textContent = 'Writing it down…';
-      btn.classList.add('busy');
-      btn.disabled = true;
-    } else if (state.holder && !mine()) {
-      btn.textContent = `${state.holder} is talking`;
-      btn.classList.add('taken');
-      btn.disabled = true;
-    } else {
-      btn.textContent = 'Talk';
-    }
+    const v = buttonView(mic, who(), local);
+    btn.textContent = v.label;
+    btn.className = 'talk-btn ' + v.cls;
+    btn.disabled = !!v.disabled;
+    btn.setAttribute('aria-label', v.label + (v.note ? '. ' + v.note : ''));
+    noteEl.textContent = v.note;
+    noteEl.hidden = !v.note;
+  }
+
+  function post(path, body) {
+    return root.fetch(path, { method: 'POST', headers: headers(true), body: JSON.stringify(body) });
   }
 
   function releaseQuiet() {
-    root.fetch('/mic/release', { method: 'POST', headers: headers(true),
-      body: JSON.stringify({ character: who() }) }).catch(() => {});
+    post('/mic/release', { character: who() }).catch(() => {});
   }
 
-  async function startTalk() {
-    if (!can()) { toast('The mic needs a secure (https) link to this page. Typing still works.'); return; }
-    if (!who()) { toast('Pick your character first, then tap Talk.'); return; }
-    let res;
+  function dropStream() {
+    if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+  }
+
+  function buzz() {
+    const n = root.navigator;
+    if (n && typeof n.vibrate === 'function') { try { n.vibrate([200, 100, 200]); } catch (_) { /* not allowed */ } }
+  }
+
+  // The first press on a phone that hasn't allowed the mic yet only asks, so
+  // the permission prompt never eats the start of a sentence.
+  async function prime() {
+    priming = true;
     try {
-      res = await root.fetch('/mic/claim', { method: 'POST', headers: headers(true),
-        body: JSON.stringify({ character: who() }) });
-    } catch (_) { toast("Couldn't reach the table to take the mic."); return; }
-    if (res.status === 409) {
-      const d = await res.json().catch(() => ({}));
-      toast(`${d.holder || 'Someone'} has the mic — wait for them to finish.`);
+      const s = await root.navigator.mediaDevices.getUserMedia({ audio: true });
+      s.getTracks().forEach((t) => t.stop());
+      perm = 'granted';
+      local.blocked = '';
+      say('Mic allowed — now hold to talk');
+    } catch (e) {
+      local.blocked = micProblem(e, true);
+      render();
+    } finally {
+      priming = false;
+    }
+  }
+
+  // Pressed: ask for the mic (joining the line if it's taken) and open the
+  // microphone at the same time; record once both are ready and the finger
+  // is still down.
+  async function press() {
+    if (!can() || !local.secure) { render(); return; }
+    if (!who()) { say('Pick your character first, then hold to talk.'); return; }
+    if (perm === 'prompt') { await prime(); return; }
+    const id = ++pressId;
+    local.waiting = true; local.blocked = ''; render();
+    const claim = post('/mic/claim', { character: who(), queue: true })
+      .then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) }))
+      .catch(() => ({ status: 0, body: {} }));
+    const media = root.navigator.mediaDevices
+      .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      .then((s) => ({ s }), (e) => ({ e }));
+    const [c, m] = await Promise.all([claim, media]);
+    if (id !== pressId) {                       // let go before it was ready
+      if (m.s) m.s.getTracks().forEach((t) => t.stop());
+      if (c.status === 200) releaseQuiet();
       return;
     }
-    if (res.status === 202) { toast('This phone is waiting for the DM to approve it.'); return; }
-    if (!res.ok) {
-      const d = await res.json().catch(() => ({}));
-      toast('Mic unavailable: ' + (d.error || ('error ' + res.status)));
+    local.waiting = false;
+    if (m.e) {
+      if (c.status === 200) releaseQuiet();
+      perm = '';
+      local.blocked = micProblem(m.e, true);
+      render();
       return;
     }
-    try {
-      stream = await root.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    } catch (_) {
+    if (c.status !== 200) {
+      m.s.getTracks().forEach((t) => t.stop());
+      const b = c.body || {};
+      if (c.status === 409) {
+        // In line: the button follows the server ("you're 2nd"); the phone
+        // buzzes when the mic is offered (D5).
+        if (b.holder) mic = Object.assign({}, mic, { holder: b.holder, talking: true,
+          queue: b.queue || (mic && mic.queue) || [] });
+        say(`You're in line after ${b.holder || 'them'} — your phone buzzes when it's your turn.`, 4000);
+      } else if (c.status === 202) {
+        say('This phone is waiting for the DM to approve it. Typing still works.');
+      } else if (c.status === 503) {
+        say(`Speech is off (${b.error || 'not available'}). Type instead.`);
+      } else if (c.status === 0) {
+        say("Couldn't reach the table to take the mic. Type instead.");
+      } else {
+        say(`Mic unavailable (${b.error || 'error ' + c.status}). Type instead.`);
+      }
+      return;
+    }
+    if (!fingerDown() && !keep) {                // the press ended while we waited
+      m.s.getTracks().forEach((t) => t.stop());
       releaseQuiet();
-      toast('This browser blocked the microphone. Allow it in the site settings and try again.');
+      say('Hold the button until it says Listening.', 3000);
       return;
     }
+    startRecording(m.s);
+  }
+
+  function startRecording(s) {
+    stream = s;
     const MR = root.MediaRecorder;
     const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
       .find((t) => MR.isTypeSupported && MR.isTypeSupported(t)) || '';
     chunks = [];
-    rec = new MR(stream, mime ? { mimeType: mime } : undefined);
+    try {
+      rec = new MR(stream, mime ? { mimeType: mime } : undefined);
+    } catch (e) {
+      rec = null; dropStream(); releaseQuiet();
+      local.blocked = micProblem(e, true); render();
+      return;
+    }
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-    rec.onstop = send;
+    rec.onstop = finish;
     rec.start(250);
     t0 = Date.now();
-    tick = setInterval(() => { if (Date.now() - t0 >= MAX_MS) stopTalk(); else render(); }, 250);
+    local.recording = true; local.seconds = 0;
+    if (keep || (gesture && gesture.mode === 'locked')) local.locked = true;
+    keep = false;
+    tick = setInterval(() => {
+      local.seconds = Math.floor((Date.now() - t0) / 1000);
+      if (Date.now() - t0 >= MAX_MS) stopRecording(true); else render();
+    }, 250);
     render();
   }
 
-  function stopTalk() {
+  // Let go (or tapped while locked, or hit the cap): stop and upload, unless
+  // `send` is false (a press too short to be speech).
+  function stopRecording(send) {
     clearInterval(tick); tick = null;
-    if (rec && rec.state !== 'inactive') rec.stop();
+    local.recording = false; local.locked = false;
+    if (gesture) gesture.reset();            // the cap (or a tap) ended it
+    if (rec && rec.state !== 'inactive') {
+      rec.discard = !send;
+      rec.stop();
+    } else {
+      rec = null; dropStream();
+    }
+    render();
   }
 
-  async function send() {
+  async function finish() {
     const r = rec;
     rec = null;
-    if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+    dropStream();
     const type = (r && r.mimeType) || 'audio/webm';
     const blob = new Blob(chunks, { type });
     chunks = [];
-    if (!blob.size) { releaseQuiet(); render(); return; }
-    busy = true; render();
+    if ((r && r.discard) || !blob.size) {
+      releaseQuiet();
+      if (r && r.discard) say('Hold the button while you talk.', 3000);
+      render();
+      return;
+    }
+    local.sending = true; render();
+    let status = 0, body = {};
     try {
       const fd = new FormData();
       fd.append('character', who());
       fd.append('audio', blob, 'clip.' + (type.includes('mp4') ? 'mp4' : 'webm'));
       const res = await root.fetch('/stt', { method: 'POST', headers: headers(false), body: fd });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast("Didn't catch that: " + (d.error || ('error ' + res.status))); return; }
-      const said = String(d.text || '').trim();
-      if (!said) { toast("Didn't hear any words — try again a little closer."); return; }
-      if (opts.onText) opts.onText(said);
+      status = res.status;
+      body = await res.json().catch(() => ({}));
     } catch (_) {
-      toast("Couldn't send the recording to the table.");
-    } finally {
-      busy = false; render();
+      status = 0; body = { message: "Couldn't send the recording to the table — type it instead" };
     }
+    local.sending = false;
+    handle(outcome(status, body));
   }
 
-  function mount(el, o) {
-    opts = o || {};
-    el.innerHTML = '<button type="button" id="talk-btn" class="talk-btn" hidden>Talk</button>'
-      + '<div id="talk-note" class="talk-note" hidden role="status"></div>';
-    btn = el.querySelector('#talk-btn');
-    btn.addEventListener('click', () => { if (rec) stopTalk(); else if (!busy) startTalk(); });
-    root.addEventListener('pagehide', () => { if (rec || mine()) releaseQuiet(); });
-    if (root.PH && root.PH.app) {
-      root.PH.app.on((p) => { if (p && p.mic) { state = p.mic; render(); } });
+  function handle(o) {
+    if (o.kind === 'undo') { showUndo(o.text); render(); return; }
+    if (opts.onText) opts.onText(o.text);
+    say(o.message, 8000);
+  }
+
+  // ── The undo card (D4) ──────────────────────────────────────────────────
+  function showUndo(text) {
+    undoEl.querySelector('.talk-said').textContent = `“${text}”`;
+    undoEl.hidden = false;
+    const bar = undoEl.querySelector('.talk-count');
+    bar.classList.remove('run'); void bar.offsetWidth; bar.classList.add('run');
+    undo.show(text);
+  }
+
+  function hideUndo() { undoEl.hidden = true; }
+
+  function sendSpoken(text) {
+    hideUndo();
+    if (opts.onSend) opts.onSend(text);
+    else if (opts.onText) opts.onText(text);
+  }
+
+  // ── Server mic state ────────────────────────────────────────────────────
+  function apply(p) {
+    mic = p;
+    const myTurn = !!p && !!p.on && isMe(p.holder) && !p.talking;
+    if (myTurn && !wasMyTurn) {
+      // The mic was offered to this phone (D5): buzz, show Play, and if the
+      // finger is still on the button, start right away.
+      buzz();
+      if (root.PH && root.PH.app && typeof root.PH.app.setTab === 'function') root.PH.app.setTab('play');
+      if (fingerDown() && !local.waiting && !local.recording) press();
     }
+    wasMyTurn = myTurn;
+    render();
+  }
+
+  // ── Gesture wiring (D3) ─────────────────────────────────────────────────
+  function onEvents(evs) {
+    evs.forEach((ev) => {
+      if (ev === 'start') {
+        if (!priming) press();
+      } else if (ev === 'lock') {
+        if (local.recording) { local.locked = true; render(); } else keep = true;
+      } else if (ev === 'stop' || ev === 'tooShort') {
+        keep = false;
+        if (local.recording) stopRecording(ev === 'stop');
+        else if (local.waiting) { pressId++; local.waiting = false; render(); }
+      }
+    });
+  }
+
+  function mount(target, o) {
+    el = target;
+    opts = o || {};
+    local.secure = !!(root.isSecureContext !== false && can());
+    el.innerHTML = '<button type="button" id="talk-btn" class="talk-btn">Hold to talk</button>'
+      + '<div id="talk-note" class="talk-note" hidden role="status" aria-live="polite"></div>'
+      + '<div id="talk-undo" class="talk-undo" hidden role="status" aria-live="polite">'
+      + '<p class="talk-said"></p><div class="talk-count"></div>'
+      + '<div class="talk-undo-row"><span class="muted">Sending…</span>'
+      + '<button type="button" class="btn talk-edit">Edit</button>'
+      + '<button type="button" class="btn talk-cancel">Cancel</button></div></div>';
+    btn = el.querySelector('#talk-btn');
+    noteEl = el.querySelector('#talk-note');
+    undoEl = el.querySelector('#talk-undo');
+    gesture = makeGesture({ lockPx: 60, minMs: 300 });
+    undo = makeUndo({ ms: 3000, send: sendSpoken,
+      onText: (t) => { hideUndo(); if (opts.onText) opts.onText(t); say('Edit it, then press Send.', 5000); },
+      setTimeout: (f, ms) => root.setTimeout(f, ms), clearTimeout: (t) => root.clearTimeout(t) });
+    undoEl.querySelector('.talk-edit').addEventListener('click', () => undo.edit());
+    undoEl.querySelector('.talk-cancel').addEventListener('click', () => { undo.cancel(); hideUndo(); say('Dropped.', 2000); });
+
+    const now = () => Date.now();
+    btn.addEventListener('pointerdown', (e) => {
+      if (btn.disabled) return;
+      e.preventDefault();
+      try { btn.setPointerCapture(e.pointerId); } catch (_) { /* old browser */ }
+      onEvents(gesture.down(e.clientY, now()));
+    });
+    btn.addEventListener('pointermove', (e) => onEvents(gesture.move(e.clientY, now())));
+    btn.addEventListener('pointerup', (e) => onEvents(gesture.up(e.clientY, now())));
+    btn.addEventListener('pointercancel', () => onEvents(gesture.cancel()));
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Keyboard: Space or Enter starts a locked recording; again ends it.
+    btn.addEventListener('keydown', (e) => {
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (gesture.mode === 'locked') { onEvents(gesture.down(0, now())); return; }
+      onEvents(gesture.down(0, now()));
+      onEvents(gesture.move(-1000, now()));
+    });
+
+    const n = root.navigator;
+    if (local.secure && n.permissions && n.permissions.query) {
+      n.permissions.query({ name: 'microphone' }).then((st) => {
+        perm = st.state;
+        st.onchange = () => { perm = st.state; if (perm === 'granted') { local.blocked = ''; render(); } };
+      }).catch(() => {});
+    }
+    root.addEventListener('pagehide', () => {
+      if (rec || local.waiting || (mic && (isMe(mic.holder) || (mic.queue || []).some(isMe)))) releaseQuiet();
+    });
+    if (root.PH && root.PH.app) root.PH.app.on((p) => { if (p && p.mic) apply(p.mic); });
     render();
   }
 
@@ -178,6 +363,7 @@
         mode = 'idle';
         return ['stop'];
       },
+      reset() { mode = 'idle'; },
       get mode() { return mode; },
     };
   }

@@ -384,5 +384,39 @@ class PhoneHtmlLoadsPlay(unittest.TestCase):
             self.assertRegex(html, rf'id="{el_id}"', el_id)
 
 
+# ── Pass the mic S7: play.js wires hold to talk (D6, AC3) ─────────────────
+
+class PlayWiresTalk(unittest.TestCase):
+    """play.js passes onSend to PH.talk.mount and routes it through act(), so
+    spoken text takes the same PH.net / stage path as typed text; and it moves
+    #talk-slot directly under the Send form (browser check in verify:
+    send-form.nextElementSibling is #talk-slot)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = PLAY_JS.read_text(encoding="utf-8")
+
+    def mount_call(self):
+        i = self.src.find("talk.mount(")
+        self.assertNotEqual(i, -1, "play.js no longer mounts PH.talk")
+        return self.src[i:i + 600]
+
+    def test_on_send_goes_through_act(self):
+        call = self.mount_call()
+        self.assertRegex(call, r"onSend\s*:\s*(act\b|\(?\s*(\w+)\s*\)?\s*=>\s*act\(\s*\2\b)",
+                         "onSend must send through act()")
+
+    def test_on_text_still_fills_the_box(self):
+        self.assertRegex(self.mount_call(), r"onText\s*:")
+
+    def test_talk_slot_moved_under_the_send_form(self):
+        self.assertIn("talk-slot", self.src)
+        moves = (r"\.after\(\s*[^)]*\)"
+                 r"|insertAdjacentElement\(\s*['\"]afterend['\"]"
+                 r"|insertBefore\([^;]*nextSibling"
+                 r"|\.append(Child)?\([^;]*talk")
+        self.assertRegex(self.src, moves, "play.js must place #talk-slot right after #send-form")
+
+
 if __name__ == "__main__":
     unittest.main()
