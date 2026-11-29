@@ -3807,12 +3807,14 @@ def _mic_broadcast(force: bool = False) -> None:
     """Tell every screen about the mic. The ticker sends only when it changed
     since last time; a route that just changed the mic sends (force)."""
     global _mic_last_sent
-    p = _mic_payload()
+    # Built and sent under the lock, so the ticker can't send an older
+    # payload after a route's newer one.
     with _mic_sent_lock:
+        p = _mic_payload()
         if p == _mic_last_sent and not force:
             return
         _mic_last_sent = p
-    _broadcast({"mic": p})
+        _broadcast({"mic": p})
 
 
 def _mic_tick() -> None:

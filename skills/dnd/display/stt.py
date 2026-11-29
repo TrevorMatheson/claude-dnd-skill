@@ -97,6 +97,8 @@ def load(device: Optional[str] = None) -> dict:
     for dev in tries:
         try:
             m = WhisperModel(name, device=dev, compute_type=_ctype(dev))
+            if dev != "cpu":
+                _warm_up(m)  # a GPU with missing CUDA DLLs fails only here
             with _lock:
                 _model, _device, _active = m, dev, name
             _state.update(on=True, reason="")
@@ -121,8 +123,25 @@ def _warm_up(model) -> None:
         pass
 
 
+_swap_lock = threading.Lock()
+
+
 def _swap(name: str, device: str) -> bool:
-    """Load `name` on `device`, warm it up, and swap it in only if that worked."""
+    """Load `name` on `device`, warm it up, and swap it in only if that worked.
+    One swap at a time, so the GPU upgrade and the base.en fallback can't
+    race; each keeps the other's choice (the fallback stays on the device in
+    use, the upgrade keeps the model in use)."""
+    with _swap_lock:
+        if device == "__current__":
+            device = _device or "cpu"
+        if name == "__current__":
+            name = model_name()
+        if name == _active and device == _device and _model is not None:
+            return True
+        return _swap_locked(name, device)
+
+
+def _swap_locked(name: str, device: str) -> bool:
     global _model, _device, _active
     try:
         from faster_whisper import WhisperModel  # type: ignore
@@ -142,17 +161,24 @@ def upgrade(device: str) -> bool:
     failure the current model stays."""
     if _model is None or not _state["on"] or device == _device:
         return False
-    return _swap(model_name(), device)
+    return _swap("__current__", device)
 
 
 def too_slow(timings) -> bool:
     """True when clips are too slow for the table: after 3+ clips the median
-    time per 5-second sentence is over 3 s, or 2 clips ran out of time."""
+    time per 5-second sentence is over 3 s, or 2 clips ran out of time.
+
+    Whisper has about a second of fixed cost per clip, so a clip shorter than
+    5 s is judged by its own time (a 2 s "yes, I attack" back in 1.5 s is
+    fine), and only longer clips are scaled to "per 5 s"."""
     ts = [t for t in (timings or []) if isinstance(t, dict)]
     if sum(1 for t in ts if t.get("timed_out")) >= 2:
         return True
-    per5 = sorted(float(t.get("seconds") or 0) * 5 / float(t["audio_seconds"])
-                  for t in ts if float(t.get("audio_seconds") or 0) > 0)
+
+    def per5(t):
+        secs, audio = float(t.get("seconds") or 0), float(t["audio_seconds"])
+        return secs if audio < 5 else secs * 5 / audio
+    per5 = sorted(per5(t) for t in ts if float(t.get("audio_seconds") or 0) > 0)
     if len(per5) < 3:
         return False
     n = len(per5)
@@ -177,7 +203,7 @@ def _maybe_fall_back() -> None:
     _switched = True
 
     def go():
-        if _swap(FALLBACK_MODEL, _device):
+        if _swap(FALLBACK_MODEL, "__current__"):
             with _timings_lock:
                 _timings.clear()
     threading.Thread(target=go, name="stt-fallback", daemon=True).start()
@@ -294,8 +320,10 @@ def transcribe_full(audio: bytes, hint_words: Optional[Iterable[str]] = None,
     done, cancel = threading.Event(), threading.Event()
     err = []
 
+    lk = _lock                                       # the same lock in and out
+
     def work():
-        if not _lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
+        if not lk.acquire(timeout=max(0.0, deadline - time.monotonic())):
             return                                   # still busy with another clip
         try:
             if cancel.is_set():
@@ -319,7 +347,7 @@ def transcribe_full(audio: bytes, hint_words: Optional[Iterable[str]] = None,
         except BaseException as e:                   # noqa: BLE001 — handed to the caller
             err.append(e)
         finally:
-            _lock.release()
+            lk.release()
             done.set()
 
     threading.Thread(target=work, name="stt-clip", daemon=True).start()

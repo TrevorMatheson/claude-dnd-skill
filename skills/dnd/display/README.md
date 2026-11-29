@@ -132,7 +132,8 @@ lets go. Typing works in every state.
 - **Speed:** a 5-second sentence should come back in about 2 seconds. With
   `DND_STT_DEVICE` unset it starts on the CPU and moves to the GPU once Kokoro
   shows CUDA works; if clips stay slow it drops from small.en to base.en once.
-  `DND_STT_DEVICE=cpu|cuda` and `DND_STT_MODEL=base.en|small.en|…` override it.
+  `DND_STT_DEVICE=cpu|cuda` and `DND_STT_MODEL=base.en|small.en|…` override it;
+  `auto` now means the same as unset (no GPU unless Kokoro runs on CUDA).
   A clip that takes over 8 seconds falls back to typing with what was heard.
 - **Check the speed on your PC:** `python stt_timing.py` (reads a sentence with
   the local Kokoro voice) or `python stt_timing.py --clip my-sentence.m4a`.

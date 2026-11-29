@@ -116,6 +116,10 @@ def main(argv) -> int:
         print(f"Speech-to-text is off: {st.get('reason') or 'it did not load'}")
         print("Install it with: pip install faster-whisper")
         return 0
+    used = getattr(stt, "_device", None) or device
+    if used != device:
+        print(f"The {device.upper()} didn't work here, so this times the {used.upper()} "
+              "(the display does the same).")
 
     full = getattr(stt, "transcribe_full", None)
     times, said = [], ""

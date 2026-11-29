@@ -62,13 +62,19 @@
     noteEl.hidden = !v.note;
   }
 
-  function post(path, body) {
-    return root.fetch(path, { method: 'POST', headers: headers(true), body: JSON.stringify(body) });
+  function post(path, body, extra) {
+    return root.fetch(path, Object.assign({ method: 'POST', headers: headers(true),
+      body: JSON.stringify(body) }, extra || {}));
   }
 
+  // keepalive so the release still arrives when the page is closing.
   function releaseQuiet() {
-    post('/mic/release', { character: who() }).catch(() => {});
+    post('/mic/release', { character: who() }, { keepalive: true }).catch(() => {});
   }
+
+  // Busy with a press, a recording or an upload (a stale press must not
+  // release the mic out from under it).
+  function busy() { return local.waiting || local.recording || local.sending || !!rec; }
 
   function dropStream() {
     if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
@@ -115,12 +121,15 @@
     const [c, m] = await Promise.all([claim, media]);
     if (id !== pressId) {                       // let go before it was ready
       if (m.s) m.s.getTracks().forEach((t) => t.stop());
-      if (c.status === 200) releaseQuiet();
+      if (c.status === 200 && !busy()) releaseQuiet();
       return;
     }
     local.waiting = false;
     if (m.e) {
-      if (c.status === 200) releaseQuiet();
+      // No mic on this phone: give the mic back and leave the line, so the
+      // next speaker isn't kept waiting on an offer this phone can't take.
+      if (c.status === 200 || c.status === 409) releaseQuiet();
+      keep = false;
       perm = '';
       local.blocked = micProblem(m.e, true);
       render();
@@ -131,14 +140,24 @@
       const b = c.body || {};
       if (c.status === 409) {
         // In line: the button follows the server ("you're 2nd"); the phone
-        // buzzes when the mic is offered (D5).
+        // buzzes when the mic is offered (D5). A swipe-to-lock made while
+        // waiting doesn't carry over to a turn that comes later.
+        keep = false;
+        if (gesture && gesture.mode === 'locked') gesture.reset();
+        if (mic && isMe(mic.holder)) {
+          // The stream already offered this phone the mic while the claim
+          // was answered; don't step back to "in line".
+          if (fingerDown() && !busy()) press();
+          render();
+          return;
+        }
         if (b.holder) mic = Object.assign({}, mic, { holder: b.holder, talking: true,
           queue: b.queue || (mic && mic.queue) || [] });
         say(`You're in line after ${b.holder || 'them'} — your phone buzzes when it's your turn.`, 4000);
       } else if (c.status === 202) {
         say('This phone is waiting for the DM to approve it. Typing still works.');
       } else if (c.status === 503) {
-        say(`Speech is off (${b.error || 'not available'}). Type instead.`);
+        say(`Speech is off (${shortReason(b.error) || 'not available'}). Type instead.`);
       } else if (c.status === 0) {
         say("Couldn't reach the table to take the mic. Type instead.");
       } else {
@@ -234,6 +253,7 @@
 
   // ── The undo card (D4) ──────────────────────────────────────────────────
   function showUndo(text) {
+    undo.flush();                // an earlier card still counting down sends now
     undoEl.querySelector('.talk-said').textContent = `“${text}”`;
     undoEl.hidden = false;
     const bar = undoEl.querySelector('.talk-count');
@@ -383,16 +403,18 @@
   function buttonView(mic, me, local) {
     const l = local || {};
     const v = (label, cls, disabled, note) => ({ label, cls, disabled: !!disabled, note: note || '' });
+    // A recording already under way can always be ended, whatever the server
+    // says meanwhile.
+    if (l.locked) return v(`Locked on · ${clock(l.seconds)} · tap to send`, 'locked', false, l.note);
+    if (l.recording) return v(`Listening · ${clock(l.seconds)}`, 'recording', false, 'Let go to send · swipe up to lock');
     if (!mic || !mic.on) {
       const reason = String((mic && mic.reason) || 'speech-to-text is loading…');
       if (/loading/i.test(reason)) return v('Mic starting…', 'loading', true, 'Typing works meanwhile.');
-      return v('Mic off', 'off', true, `Speech is off (${reason}). Type instead.`);
+      return v('Mic off', 'off', true, `Speech is off (${shortReason(reason)}). Type instead.`);
     }
     if (!l.secure) return v('Mic needs https', 'insecure', true, micProblem(null, false));
     if (l.blocked) return v('Mic blocked', 'blocked', false, l.blocked);
     if (l.sending) return v('Writing it down…', 'sending', true, l.note);
-    if (l.locked) return v(`Locked on · ${clock(l.seconds)} · tap to send`, 'locked', false, l.note);
-    if (l.recording) return v(`Listening · ${clock(l.seconds)}`, 'recording', false, 'Let go to send · swipe up to lock');
     if (l.waiting) return v('Getting the mic…', 'waiting', false, l.note);
     const mine = String(me || '').toLowerCase();
     const holder = String(mic.holder || '');
@@ -405,6 +427,15 @@
       return v(`${holder} is talking`, 'taken', false, l.note || 'Hold to go next.');
     }
     return v('Hold to talk', 'idle', false, l.note);
+  }
+
+  // The server's reason, cut to one line for a phone (D10, AC7): the
+  // detail in brackets (an exception, an install command) is for the DM's
+  // /health, not the player.
+  function shortReason(reason) {
+    let r = String(reason || '').replace(/\s*\(.*$/s, '').trim();
+    if (r.length > 60) r = r.slice(0, 57).replace(/\s+\S*$/, '') + '…';
+    return r;
   }
 
   // The few seconds a confident transcript waits before it sends (D4).
@@ -421,6 +452,7 @@
         timer = st(() => { timer = null; if (!live) return; live = false; if (o.send) o.send(text); }, ms);
       },
       edit() { if (!live) return; stop(); if (o.onText) o.onText(text); },
+      flush() { if (!live) return; stop(); if (o.send) o.send(text); },
       cancel() { if (!live) return; stop(); },
       get live() { return live; },
     };
@@ -452,7 +484,7 @@
     return "Couldn't start the mic. Close other apps using it and hold again, or type instead.";
   }
 
-  const api = { mount, makeGesture, buttonView, makeUndo, outcome, micProblem };
+  const api = { mount, makeGesture, buttonView, makeUndo, outcome, micProblem, shortReason };
   if (root) { root.PH = root.PH || {}; root.PH.talk = api; }
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : null);

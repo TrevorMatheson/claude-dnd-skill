@@ -322,7 +322,29 @@ class ButtonView(_Node):
         v = self.view(mic(on=False, reason=reason), "Havoc", OK)
         self.assertEqual(v["cls"], "off")
         self.assertTrue(v["disabled"])
-        self.assertIn(reason, v["note"])
+        self.assertIn("speech-to-text isn't installed", v["note"])
+
+    def test_off_note_is_one_short_line(self):
+        # AC7/D10: QA saw a raw exception wrap to six lines on a 375 px phone.
+        reason = ("the speech model didn't load (ValueError: Invalid model size 'bogus-model', "
+                  "expected one of: tiny.en, tiny, base.en, base, small.en, small, medium.en, medium, lar)")
+        v = self.view(mic(on=False, reason=reason), "Havoc", OK)
+        self.assertIn("didn't load", v["note"])
+        self.assertNotIn("ValueError", v["note"])
+        self.assertLessEqual(len(v["note"]), 80)
+
+    def test_short_reason(self):
+        self.assertEqual(self.call("shortReason", "speech-to-text isn't installed (pip install faster-whisper)"),
+                         "speech-to-text isn't installed")
+        self.assertLessEqual(len(self.call("shortReason", "x " * 80)), 61)
+
+    def test_a_recording_can_still_be_ended_when_speech_goes_off(self):
+        v = self.view(mic(on=False, reason="the speech model didn't load"), "Havoc", loc(recording=True, seconds=4))
+        self.assertEqual(v["cls"], "recording")
+        self.assertFalse(v["disabled"])
+        v = self.view(mic(on=False, reason="x"), "Havoc", loc(recording=True, locked=True, seconds=4))
+        self.assertEqual(v["cls"], "locked")
+        self.assertFalse(v["disabled"])
 
     def test_loading(self):
         v = self.view(mic(on=False, reason="speech-to-text is loading…"), "Havoc", OK)
@@ -433,6 +455,15 @@ console.log(JSON.stringify(ev));
         ev = self.scenario("u.show('I listen'); advance(3000); u.edit(); u.cancel(); advance(5000);")
         self.assertEqual(len(ev["send"]), 1)
         self.assertEqual(ev["text"], [])
+
+    def test_a_second_card_sends_the_first_one_first(self):
+        # Reviewer S3: a new transcript while a card counts down must not drop it.
+        ev = self.scenario("u.show('first'); advance(1000); u.flush(); u.show('second'); advance(3000);")
+        self.assertEqual([x["text"] for x in ev["send"]], ["first", "second"])
+
+    def test_flush_with_nothing_live_does_nothing(self):
+        ev = self.scenario("u.flush(); u.show('a'); advance(3000); u.flush(); advance(5000);")
+        self.assertEqual([x["text"] for x in ev["send"]], ["a"])
 
     def test_uses_the_injected_timers_only(self):
         # A real setTimeout would fire after the script printed: no send at 3 s.
@@ -573,6 +604,17 @@ class TalkSource(unittest.TestCase):
                  r"|if\s*\([^)]*\.vibrate\s*\)"
                  r"|\.vibrate\?\.\(")
         self.assertRegex(self.src, guard, "navigator.vibrate must be guarded (iOS has none)")
+
+    def test_release_survives_the_page_closing(self):
+        # QA defect 1: a plain fetch on pagehide is cancelled; the mic stayed held 60 s.
+        self.assertIn("keepalive: true", self.src)
+
+    def test_a_blocked_mic_leaves_the_line(self):
+        # QA defect 2: a queued phone with no mic must not be offered the turn.
+        self.assertRegex(self.src, r"c\.status === 200 \|\| c\.status === 409\) releaseQuiet\(\)")
+
+    def test_an_earlier_card_is_flushed(self):
+        self.assertIn("undo.flush()", self.src)
 
     def test_clip_cap_is_55_s(self):
         self.assertRegex(self.src, r"\bMAX_MS\s*=\s*55_?000\b")

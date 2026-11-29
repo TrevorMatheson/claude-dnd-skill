@@ -167,6 +167,26 @@ class UpgradeTests(unittest.TestCase):
         self.assertTrue(self.stt.state()["on"])
         self.assertEqual(self.stt.state()["reason"], "")
 
+    def test_load_on_a_gpu_that_fails_warm_up_falls_back_to_the_cpu(self):
+        # cuBLAS missing: the CUDA model builds, then fails on its first clip
+        # (QA: stt_timing.py died here). load() must warm it up and use the CPU.
+        fake = _fake_faster_whisper(cuda_warmup_fails=True)
+        self._with(fake)
+        st = self.stt.load(device="cuda")
+        self.assertTrue(st["on"])
+        self.assertEqual(self.stt.info()["device"], "cpu")
+        self.assertEqual(self.stt._model.device, "cpu")
+
+    def test_swaps_take_turns(self):
+        self.assertTrue(hasattr(self.stt, "_swap_lock"))
+        fake = _fake_faster_whisper()
+        self._with(fake)
+        self.stt.load(device="cpu")
+        # the fallback keeps the device in use; the upgrade keeps the model
+        self.assertTrue(self.stt.upgrade("cuda"))
+        self.assertTrue(self.stt._swap(self.stt.FALLBACK_MODEL, "__current__"))
+        self.assertEqual(self.stt.info(), dict(self.stt.info(), model="base.en", device="cuda"))
+
     def test_a_gpu_model_that_will_not_load_keeps_the_cpu_model(self):
         fake = _fake_faster_whisper(cuda_load_fails=True)
         self._with(fake)
@@ -198,10 +218,18 @@ class TooSlowTests(unittest.TestCase):
         self.assertFalse(self.stt.too_slow([_t(1.0), _t(1.5), _t(2.0)]))
 
     def test_time_is_scaled_to_a_five_second_sentence(self):
-        # 2 s for a 2 s clip is 5 s per 5 s sentence: slow
-        self.assertTrue(self.stt.too_slow([_t(2.0, audio=2.0)] * 3))
+        # 8 s for a 10 s clip is 4 s per 5 s sentence: slow
+        self.assertTrue(self.stt.too_slow([_t(8.0, audio=10.0)] * 3))
         # 4 s for a 10 s clip is 2 s per 5 s sentence: fine
         self.assertFalse(self.stt.too_slow([_t(4.0, audio=10.0)] * 3))
+
+    def test_short_clips_are_judged_by_their_own_time(self):
+        # Whisper's fixed cost: a 2.3 s phrase back in 1.6 s met the target
+        # (QA saw this switch a fast table to base.en).
+        self.assertFalse(self.stt.too_slow([_t(1.6, audio=2.3)] * 3))
+        self.assertFalse(self.stt.too_slow([_t(1.4, audio=1.0), _t(2.1, audio=3.0), _t(1.7, audio=2.0)]))
+        # ...but a short phrase that takes over 3 s is still slow.
+        self.assertTrue(self.stt.too_slow([_t(3.5, audio=2.0)] * 3))
 
     def test_the_median_not_the_worst(self):
         self.assertFalse(self.stt.too_slow([_t(1.0), _t(1.2), _t(9.0)]))
