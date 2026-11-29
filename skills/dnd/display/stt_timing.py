@@ -135,17 +135,26 @@ def main(argv) -> int:
             return 0
         secs = float(r.get("seconds") or (time.monotonic() - t0))
         a = float(r.get("audio_seconds") or 0)
-        per5 = secs * 5 / a if a else secs
+        # Like the display's slow rule: a clip under 5 s counts as it is
+        # (Whisper's fixed cost would make scaling it up look too slow).
+        per5 = secs * 5 / a if a >= 5 else secs
         times.append(per5)
         said = r.get("text", "")
-        extra = f" for {a:.1f} s of speech ≈ {per5:.1f} s per 5 s sentence" if a else ""
+        extra = f" for {a:.1f} s of speech ≈ {per5:.1f} s per 5 s sentence" if a >= 5 else (
+            f" for {a:.1f} s of speech" if a else "")
         print(f"  run {i + 1}: {secs:.2f} s{extra}")
     best = sorted(times)[len(times) // 2]
     print(f'Heard: "{said}"')
     verdict = "PASS" if best <= TARGET_S * 1.25 else "FAIL"
     print(f"{verdict}: median {best:.1f} s per 5 s sentence (target about {TARGET_S:.0f} s)")
     if verdict == "FAIL":
-        print("Try DND_STT_MODEL=base.en (faster, a little less accurate), or a GPU with DND_STT_DEVICE=cuda.")
+        if used == "cuda":
+            print("Try DND_STT_MODEL=base.en (faster, a little less accurate).")
+        elif used != device:
+            print("Try DND_STT_MODEL=base.en (faster, a little less accurate). The GPU needs the "
+                  "CUDA 12 libraries (cuBLAS, cuDNN) installed to help.")
+        else:
+            print("Try DND_STT_MODEL=base.en (faster, a little less accurate), or a GPU with DND_STT_DEVICE=cuda.")
     _display_timings()
     return 0
 

@@ -142,15 +142,16 @@
         // In line: the button follows the server ("you're 2nd"); the phone
         // buzzes when the mic is offered (D5). A swipe-to-lock made while
         // waiting doesn't carry over to a turn that comes later.
-        keep = false;
-        if (gesture && gesture.mode === 'locked') gesture.reset();
-        if (mic && isMe(mic.holder)) {
+        if (mic && isMe(mic.holder) && !mic.talking) {
           // The stream already offered this phone the mic while the claim
-          // was answered; don't step back to "in line".
+          // was answered; don't step back to "in line". (Only an offer:
+          // a stale "me, talking" from a clip just sent must not loop.)
           if (fingerDown() && !busy()) press();
           render();
           return;
         }
+        keep = false;
+        if (gesture && gesture.mode === 'locked') gesture.reset();
         if (b.holder) mic = Object.assign({}, mic, { holder: b.holder, talking: true,
           queue: b.queue || (mic && mic.queue) || [] });
         say(`You're in line after ${b.holder || 'them'} — your phone buzzes when it's your turn.`, 4000);
