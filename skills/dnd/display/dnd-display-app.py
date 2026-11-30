@@ -51,6 +51,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from runtime_paths import rt          # resolves <data-root>/.runtime
 import display_config                 # per-campaign display.json (layout, voice)
+import scene_images                   # place pictures in <campaign>/scenes/ (scene backgrounds)
 LOG_FILE      = rt("text_log.json")
 
 # SRD lookup module — degrades silently if dataset not built
@@ -1495,6 +1496,15 @@ def _display_status() -> dict:
     # window is cleared), it goes.
     if _voice_note["text"] and now < _voice_note["until"] and now < _tts_quota_until:
         status["voice_note"] = _voice_note["text"]
+    # Why places show only the mood layer (scene backgrounds D7): off, no
+    # key, the image quota used up, or a picture that couldn't be made.
+    try:
+        scenes = (_display_config() or {}).get("scenes") or {}
+        note = scene_images.status(bool(scenes.get("generate", True)), _scene_key())
+    except Exception:
+        note = ""
+    if note:
+        status["scene_note"] = note
     return status
 
 
@@ -1530,6 +1540,8 @@ def display_config_get():
         modules=list(display_config.MODULES),
         mode_override=_mode_override,
         status=_display_status(),
+        scene_styles=[{"id": k, "label": v["label"], "prompt": v["prompt"]}
+                      for k, v in display_config.SCENE_STYLES.items()],
     )
 
 
@@ -1548,6 +1560,8 @@ def display_config_post():
         merged["layout"] = data["layout"]
     if isinstance(data.get("voice"), dict):
         merged["voice"] = {**(merged.get("voice") or {}), **data["voice"]}
+    if isinstance(data.get("scenes"), dict):
+        merged["scenes"] = {**(merged.get("scenes") or {}), **data["scenes"]}
     clean = display_config.validate(merged)
     folder = _campaign_dir()
     if folder:
@@ -1575,6 +1589,99 @@ def display_mode_post():
     _mode_override = value
     _broadcast(_display_payload())
     return jsonify(mode_override=_mode_override)
+
+
+@app.route("/scene-image/<path:name>", merge_slashes=False)
+def scene_image(name):
+    """A place's picture from the active campaign's scenes/ folder (scene
+    backgrounds spec D5). Plain file names only; the type comes from the
+    file's bytes, since a generated .png may hold JPEG data."""
+    camp = _active_campaign_name()
+    if not camp:
+        return "Not found", 404
+    try:
+        path = scene_images.resolve_file(_find_campaign(camp), name)
+    except Exception:
+        path = None
+    mimetype = scene_images.sniff_mimetype(path) if path else None
+    if not mimetype:
+        return "Not found", 404
+    return send_from_directory(str(path.parent), path.name, mimetype=mimetype)
+
+
+def _scene_key() -> bool:
+    try:
+        return bool(_tts is not None and _tts._get_api_key())
+    except Exception:
+        return False
+
+
+def _resolve_place(raw, campaign: Optional[str]):
+    """(ok, place, job) for a /stats "place". ok is False for a shape we
+    ignore; place is None for null, else {name, slug, image, pending}; job is
+    the picture to make in the background, or None. The look is never kept:
+    stats reach the phones (it only goes into the image request)."""
+    if raw is None:
+        return True, None, None
+    clean = scene_images.clean_place(raw)
+    if clean is None:
+        return False, None, None
+    s = scene_images.slug(clean["name"])
+    image, source, job = None, None, None
+    camp_dir = None
+    if campaign:
+        try:
+            camp_dir = _find_campaign(campaign)
+            found = scene_images.find_image(camp_dir, s)
+        except Exception:
+            found = None
+        if found:
+            image, source = scene_images.image_url(found[0]), found[1]
+    # Make a picture when there is none, or when Claude asks for a new one of
+    # a picture we made (D5). The user's own picture always wins.
+    wanted = image is None or (clean["renew"] and source == "generated")
+    if camp_dir is not None and wanted:
+        try:
+            scenes = display_config.load(camp_dir).get("scenes") or {}
+        except Exception:
+            scenes = {}
+        style = (display_config.SCENE_STYLES.get(scenes.get("style"))
+                 or next(iter(display_config.SCENE_STYLES.values())))
+        # Never for a campaign folder that isn't there (a mistyped name).
+        if (camp_dir.is_dir() and scenes.get("generate", True) and _scene_key()
+                and not scene_images.quota_out()):
+            job = (camp_dir, s, clean["name"], clean["look"], style["prompt"])
+    place = {"name": clean["name"], "slug": s, "image": image, "pending": job is not None,
+             "_camp": str(camp_dir) if camp_dir is not None else None}
+    return True, place, job
+
+
+_scene_worker = None
+_place_camp: Optional[str] = None      # the campaign folder the current place is in
+
+
+def _scene_submit(job) -> None:
+    global _scene_worker
+    if _scene_worker is None:
+        _scene_worker = scene_images.Worker(_scene_ready)
+    _scene_worker.submit(*job)
+
+
+def _scene_ready(camp_dir, slug: str, url: Optional[str]) -> None:
+    """A picture job ended (url is None when it failed). Show it if the party
+    is still there; it is saved for their return either way (D5)."""
+    with _stats_lock:
+        place = _current_stats.get("place")
+        if (not isinstance(place, dict) or place.get("slug") != slug
+                or _place_camp != str(camp_dir)):
+            return
+        if url:
+            place["image"] = url
+        place["pending"] = False
+        # Broadcast under the lock, so a /stats for the next place can't go
+        # out first and be overtaken by this one (the wrong picture).
+        _broadcast({"place": dict(place)})
+    _persist_stats()
 
 
 @app.route("/icons/<path:filename>")
@@ -1930,8 +2037,25 @@ def stats():
             _check_auto_trigger()
             return "", 204
 
+    # The place's picture is looked up before taking the stats lock (it reads
+    # the campaign's scenes/ folder).
+    _place_ok, _place, _place_job = False, None, None
+    if "place" in data:
+        _place_campaign = (str(data["campaign"]).strip() if data.get("campaign")
+                           else _active_campaign_name())
+        _place_ok, _place, _place_job = _resolve_place(data["place"], _place_campaign)
+        _place_dir = _place.pop("_camp", None) if isinstance(_place, dict) else None
+    _old_campaign = _active_campaign_name() if "campaign" in data else None
+
     _effect_expire_events: list[dict] = []
     with _stats_lock:
+        if _place_ok:
+            global _place_camp
+            _current_stats["place"] = _place
+            _place_camp = _place_dir if _place else None
+            if _place_job:
+                _scene_submit(_place_job)
+
         if "players" in data:
             # replace_players=true wipes the list first — used on campaign load
             if data.get("replace_players"):
@@ -2149,7 +2273,8 @@ def stats():
                 _autorun_cycle = None
         _broadcast({"autorun_waiting": bool(data["autorun_waiting"])})
         if not any(k in data for k in ("players", "turn_order", "world_time", "factions",
-                                        "quests", "replace_players", "sheet", "autorun_cycle")):
+                                        "quests", "replace_players", "sheet", "autorun_cycle",
+                                        "place")):
             return "", 204
 
     if "autorun_cycle" in data:
@@ -2157,7 +2282,7 @@ def stats():
             _autorun_cycle = data["autorun_cycle"]
         _broadcast({"autorun_cycle": data["autorun_cycle"]})
         if not any(k in data for k in ("players", "turn_order", "world_time", "factions",
-                                        "replace_players", "sheet", "autorun_threshold")):
+                                        "replace_players", "sheet", "autorun_threshold", "place")):
             return "", 204
 
     if "autorun_threshold" in data:
@@ -2166,7 +2291,7 @@ def stats():
         _autorun_threshold = int(val) if val is not None else None
         _broadcast({"autorun_threshold": _autorun_threshold})
         if not any(k in data for k in ("players", "turn_order", "world_time", "factions",
-                                        "replace_players", "sheet")):
+                                        "replace_players", "sheet", "place")):
             return "", 204
 
     # Write active campaign name so dm_help.py always reads the current campaign.
@@ -2179,6 +2304,11 @@ def stats():
             _load_tail()
         except Exception:
             pass
+        # A new campaign starts with no place on screen (scene backgrounds).
+        if "place" not in data and _old_campaign != (str(data["campaign"]).strip() or None):
+            with _stats_lock:
+                _current_stats.pop("place", None)
+                current = dict(_current_stats)
         # Open screens switch to the new campaign's layout and voice settings
         # (the cache reloads because the active campaign name changed).
         try:
@@ -2487,7 +2617,8 @@ def map_image(name):
 
 def _active_campaign_name() -> Optional[str]:
     try:
-        return open(CAMP_FILE, encoding="utf-8").read().strip() or None
+        with open(CAMP_FILE, encoding="utf-8") as f:
+            return f.read().strip() or None
     except OSError:
         return None
 

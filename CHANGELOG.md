@@ -26,6 +26,12 @@ From the first live table test (see `docs/ROADMAP.md`).
 - In a `send.py --turn`, moves and spell areas (`"area": {"shape": "sphere", …}`) ride the narration block that describes them and play when it starts; the whole turn is rejected, with the reason, if any move goes through a wall or beyond speed. `combat.py move … --check` dry-runs a player's move and names the limit.
 - Attack sprites (milestone 2): an `attack` on a narration block plays a sword swing, an arrow or a magic bolt when the block starts; a hit flashes the target, a miss whiffs or glances off. Several attacks play back to back for at most 2 s, and a TV that falls behind skips them.
 
+**Scene backgrounds (on `/tv`)**
+- Every scene type has its own animated mood layer (fog banks, embers, rain, light shafts, firelight flicker, glowing motes, …), crossfading when the scene changes.
+- A turn can name the place (`"location": {"name", "look"}` in `send.py --turn`); `/tv` shows a picture of it under the mood layer, darkened and softened behind the narration so body text keeps at least 4.5:1 contrast (measured, with automatic dimming). In combat the map's area stays plain and the picture shows only behind the narration.
+- Pictures come from `<campaign>/scenes/` (yours always win) or are made by Gemini's image model in the background on the voice's key, once per place, saved and reused; `"renew": true` remakes one. `/layout` turns this on or off per campaign and picks the art style. With generation off, no key, the quota used up or an error, the TV shows the mood layer and only the laptop says why.
+- `scene_trial.py` tries image generation on your key (a dry run unless `--send`) and shows the results on `/tv`.
+
 **Table safety**
 - The test suite runs in a sandbox and can no longer overwrite the live TV's party, or post to a running display.
 - plugin.json / marketplace.json / SKILL.md versions match VERSION again (they said 2.4.0), with a test.

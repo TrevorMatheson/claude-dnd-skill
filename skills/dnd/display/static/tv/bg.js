@@ -1,11 +1,15 @@
-// The scene background for the TV page (display foundation spec D14):
-// the old page's gradient crossfade, particles and sky, copied unchanged
-// from templates/index.html (lines 4445-5027) as a placeholder until the
-// Scene backgrounds spec replaces this layer. Exposes TV.bg.applyScene(scene)
-// and TV.bg.setWorldTime(wt).
+// The TV background (display foundation D14, scene backgrounds spec D1, D2,
+// D10, AC2): the scene's gradient, the sky, and the mood layer — 2-4
+// animated layers per scene type from mood.js, crossfading when the scene
+// changes. Soft layers (fog banks, light shafts, flicker) are drawn on a
+// low-resolution canvas; particles are drawn sharp on #particles.
+// Exposes TV.bg.applyScene(scene) and TV.bg.setWorldTime(wt).
 (function () {
 'use strict';
 if (typeof document === 'undefined') return;   // loaded by node tests: nothing to draw
+
+const MOOD = (window.TV && window.TV.mood) || null;
+const FADE_MS = 2500;   // matches .bg-layer's opacity transition in tv.css
 
 // ═══════════════════════════════════════════════════════════════════
 // SCENE MANAGEMENT
@@ -28,11 +32,13 @@ function applyScene(scene) {
 
   // Update scene indicator with a fade
   const indicator = document.getElementById('scene-indicator');
-  indicator.classList.add('changing');
-  setTimeout(() => {
-    indicator.textContent = '— ' + (activeScene.label || activeScene.name) + ' —';
-    indicator.classList.remove('changing');
-  }, 400);
+  if (indicator) {
+    indicator.classList.add('changing');
+    setTimeout(() => {
+      indicator.textContent = '— ' + (activeScene.label || activeScene.name) + ' —';
+      indicator.classList.remove('changing');
+    }, 400);
+  }
 
   // Crossfade background layers
   const incoming = bgActive === 'a' ? 'b' : 'a';
@@ -46,9 +52,9 @@ function applyScene(scene) {
   outEl.style.opacity = '0';
   bgActive = incoming;
 
-  // Switch particle type
-  particleSystem.switchType(activeScene.particles, activeScene.accent);
-  // no audio hook on scene change — ambient removed
+  // Crossfade the mood layer to the new scene's recipe.
+  mood.switchTo(activeScene);
+  if (placeReady) place.retint();
 }
 
 // Initialise background to default scene
@@ -61,25 +67,46 @@ function applyScene(scene) {
 
 
 // ═══════════════════════════════════════════════════════════════════
-// PARTICLE SYSTEM
+// CANVASES
 // ═══════════════════════════════════════════════════════════════════
 
 const canvas  = document.getElementById('particles');
 const ctx     = canvas.getContext('2d');
+// The soft layers' canvas sits just under #particles, at low resolution.
+const softCanvas = document.createElement('canvas');
+softCanvas.id = 'mood-soft';
+softCanvas.setAttribute('aria-hidden', 'true');
+canvas.parentNode.insertBefore(softCanvas, canvas);
+const sctx = softCanvas.getContext('2d');
 let W = 0, H = 0;
+let moodReady = false;
+let placeReady = false;
 
 function resizeCanvas() {
   const dpr = window.devicePixelRatio || 1;
   W = window.innerWidth;
   H = window.innerHeight;
-  canvas.width  = W * dpr;
-  canvas.height = H * dpr;
+  canvas.width  = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
   canvas.style.width  = W + 'px';
   canvas.style.height = H + 'px';
-  ctx.scale(dpr, dpr);
+  // setTransform, not scale: scale would build up on every resize.
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Fog, shafts and flicker are blurry by nature: draw them at a quarter of
+  // the screen's resolution (at most 960 px wide), so a 4K TV doesn't fill
+  // millions of gradient pixels every frame for no visible gain.
+  const soft = Math.min(dpr / 4, 960 / Math.max(1, W));
+  softCanvas.width  = Math.max(1, Math.round(W * soft));
+  softCanvas.height = Math.max(1, Math.round(H * soft));
+  softCanvas.style.width  = W + 'px';
+  softCanvas.style.height = H + 'px';
+  sctx.setTransform(soft, 0, 0, soft, 0, 0);
+  if (moodReady) mood.rebudget();
 }
 window.addEventListener('resize', resizeCanvas);
-resizeCanvas();
+
+// The weight of the mood being drawn (0-1), set by the mood system per set.
+let drawWeight = 1;
 
 // ── Particle classes ──────────────────────────────────────────────
 
@@ -93,9 +120,10 @@ function hexToRgb(hex) {
 }
 
 class Particle {
-  constructor(type, accent) {
+  constructor(type, accent, color) {
     this.type   = type;
     this.accent = accent;
+    this.color  = color;   // the recipe's colour, if it sets one
     this.reset();
   }
   reset() {
@@ -222,6 +250,14 @@ class Particle {
       this.size = rand(6, 22);
       this.maxLife = rand(100, 220);
       this._color = '#4888c0';
+    } else if (T === 'glowmotes') {
+      this.x = rand(0, W);
+      this.y = rand(H * 0.1, H * 0.95);
+      this.vx = rand(-0.12, 0.12);
+      this.vy = rand(-0.18, -0.03);
+      this.size = rand(1.5, 3.5);
+      this.maxLife = rand(400, 900);
+      this._color = '#ffd080';
     } else {
       // fallback = dust
       this.vx = 0; this.vy = 0;
@@ -229,6 +265,7 @@ class Particle {
       this.maxLife = 300;
       this._color = '#808080';
     }
+    if (this.color) this._color = this.color;
   }
 
   update() {
@@ -267,6 +304,10 @@ class Particle {
       this.vx = Math.max(-1.2, Math.min(1.2, this.vx));
     } else if (T === 'ripples') {
       this.size += 0.55;
+    } else if (T === 'glowmotes') {
+      this._phase += 0.02;
+      this.x += Math.sin(this._phase) * 0.25;
+      this.alpha *= (0.55 + 0.45 * Math.sin(this._phase * 1.7));
     }
 
     return this.life < this.maxLife;
@@ -275,7 +316,7 @@ class Particle {
   draw(ctx) {
     const T = this.type;
     const [r,g,b] = hexToRgb(this._color);
-    ctx.globalAlpha = Math.max(0, Math.min(1, this.alpha));
+    ctx.globalAlpha = Math.max(0, Math.min(1, this.alpha)) * drawWeight;
 
     if (T === 'smoke') {
       const grad = ctx.createRadialGradient(
@@ -285,6 +326,15 @@ class Particle {
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (T === 'glowmotes') {
+      const mote = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size * 6);
+      mote.addColorStop(0, `rgba(${r},${g},${b},0.55)`);
+      mote.addColorStop(0.35, `rgba(${r},${g},${b},0.18)`);
+      mote.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = mote;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.size * 6, 0, Math.PI * 2);
       ctx.fill();
     } else if (T === 'embers' || T === 'fireflies' || T === 'sparks') {
       // Glow effect
@@ -353,70 +403,167 @@ class Particle {
   }
 }
 
-// ── Particle system controller ────────────────────────────────────
+// ── Soft layers: fog banks, light shafts, flicker ────────────────────
 
-const PARTICLE_COUNT = {
-  embers: 80, fireflies: 45, smoke: 20, dust: 90,
-  snow: 110, stars: 160, bubbles: 45, sparks: 50,
-  sand: 80, rain: 130, drips: 35,
-  mist: 12, leaves: 55, ripples: 18,
-};
-
-const particleSystem = {
-  particles: [],
-  type: 'embers',
-  accent: SCENE_DEFAULTS.accent,
-  transitioning: false,
-
-  init() {
-    this.populate(this.type, this.accent);
-  },
-
-  populate(type, accent) {
-    const count = PARTICLE_COUNT[type] || 60;
-    this.particles = [];
-    for (let i = 0; i < count; i++) {
-      const p = new Particle(type, accent);
-      p.life = randInt(0, p.maxLife);  // stagger so they don't all start together
-      this.particles.push(p);
+class SoftLayer {
+  constructor(layer) {
+    this.kind  = layer.kind;
+    this.color = layer.color || '#808080';
+    this.alpha = Number(layer.alpha) > 0 ? Number(layer.alpha) : 0.08;
+    this.x = Number.isFinite(layer.x) ? layer.x : 0.5;
+    this.y = Number.isFinite(layer.y) ? layer.y : 0.9;
+    const n = this.kind === 'flicker' ? 1 : Math.max(1, Math.round(Number(layer.count) || 2));
+    this.items = Array.from({ length: n }, (_, i) => this._item(i, n));
+    this.t = rand(0, 1000);
+  }
+  _item(i, n) {
+    if (this.kind === 'fogbank') {
+      return { x: rand(-0.3, 1.0), y: 0.55 + 0.4 * (i + 0.5) / n + rand(-0.05, 0.05),
+               w: rand(0.5, 0.9), h: rand(0.12, 0.22), v: rand(0.00004, 0.00012) * (i % 2 ? -1 : 1) };
     }
-  },
-
-  switchType(newType, accent) {
-    if (newType === this.type) return;
-    this.type   = newType;
-    this.accent = accent || '#ffffff';
-    // Fade out current by letting them die, then repopulate
-    // Mark old particles so they run out fast
-    this.particles.forEach(p => { p.life = Math.max(p.life, p.maxLife - 30); });
-    // Add new particles over ~2s
-    let added = 0;
-    const target = PARTICLE_COUNT[newType] || 60;
-    const interval = setInterval(() => {
-      if (added >= target) { clearInterval(interval); return; }
-      const p = new Particle(newType, this.accent);
-      this.particles.push(p);
-      added++;
-    }, 2000 / target);
-  },
-
+    if (this.kind === 'shafts') {
+      return { x: 0.15 + 0.7 * (i + 0.5) / n + rand(-0.06, 0.06), w: rand(0.05, 0.11),
+               lean: rand(0.12, 0.22), ph: rand(0, Math.PI * 2), sp: rand(0.002, 0.005) };
+    }
+    return {};
+  }
   update() {
-    this.particles = this.particles.filter(p => p.update());
-    // Replenish
-    const target = PARTICLE_COUNT[this.type] || 60;
-    while (this.particles.length < target) {
-      const p = new Particle(this.type, this.accent);
-      this.particles.push(p);
+    this.t += 1;
+    if (this.kind === 'fogbank') {
+      for (const f of this.items) {
+        f.x += f.v;
+        if (f.x > 1.2) f.x = -f.w - 0.1;
+        if (f.x < -f.w - 0.2) f.x = 1.1;
+      }
+    } else if (this.kind === 'shafts') {
+      for (const s of this.items) s.ph += s.sp;
     }
-  },
+  }
+  draw(c) {
+    const [r, g, b] = hexToRgb(this.color);
+    c.globalAlpha = drawWeight;
+    if (this.kind === 'fogbank') {
+      for (const f of this.items) {
+        const cx = (f.x + f.w / 2) * W, cy = f.y * H, rx = f.w * W / 2, ry = f.h * H / 2;
+        const grad = c.createRadialGradient(cx, cy, 0, cx, cy, rx);
+        grad.addColorStop(0, `rgba(${r},${g},${b},${this.alpha})`);
+        grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        c.fillStyle = grad;
+        c.beginPath();
+        c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+    } else if (this.kind === 'shafts') {
+      for (const s of this.items) {
+        const a = this.alpha * (0.6 + 0.4 * Math.sin(s.ph));
+        const x0 = s.x * W, w = s.w * W, lean = s.lean * W;
+        const grad = c.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, `rgba(${r},${g},${b},${a})`);
+        grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        c.fillStyle = grad;
+        c.beginPath();
+        c.moveTo(x0, 0); c.lineTo(x0 + w, 0);
+        c.lineTo(x0 + w * 2.2 + lean, H); c.lineTo(x0 + lean, H);
+        c.closePath();
+        c.fill();
+      }
+    } else if (this.kind === 'flicker') {
+      // A wavering glow: two slow sines and a little jitter, like a fire.
+      const k = 0.78 + 0.12 * Math.sin(this.t * 0.07) + 0.07 * Math.sin(this.t * 0.23) + rand(-0.03, 0.03);
+      const cx = this.x * W, cy = this.y * H, rad = Math.max(W, H) * 0.55;
+      const grad = c.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      grad.addColorStop(0, `rgba(${r},${g},${b},${(this.alpha * k).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      c.fillStyle = grad;
+      c.fillRect(0, 0, W, H);
+    }
+    c.globalAlpha = 1;
+  }
+}
 
-  draw() {
+// ── One scene's mood: its recipe's layers, budgeted for this screen ──
+
+const FALLBACK_RECIPE = { layers: [{ kind: 'dust', count: 60 }, { kind: 'embers', count: 40 }] };
+const SOFT = MOOD ? MOOD.SOFT_KINDS : ['fogbank', 'shafts', 'flicker'];
+
+class MoodSet {
+  constructor(scene) {
+    this.scene  = scene;
+    this.recipe = MOOD ? MOOD.recipeFor(scene) : FALLBACK_RECIPE;
+    this.layers = [];
+    this.build();
+  }
+  // (Re)build for the current screen size, keeping what is already drawn.
+  build() {
+    const r = MOOD ? MOOD.budget(this.recipe, W, H) : this.recipe;
+    const old = this.layers;
+    this.layers = r.layers.map((l, i) => {
+      if (SOFT.includes(l.kind)) return (old[i] && old[i].soft) ? old[i] : { soft: new SoftLayer(l) };
+      const keep = (old[i] && old[i].particles) ? old[i].particles.slice(0, l.count) : [];
+      return { kind: l.kind, color: l.color, target: l.count, particles: keep };
+    });
+    for (const l of this.layers) {
+      if (!l.particles) continue;
+      while (l.particles.length < l.target) {
+        const p = new Particle(l.kind, this.scene.accent, l.color);
+        p.life = randInt(0, p.maxLife);   // stagger so they don't all start together
+        l.particles.push(p);
+      }
+    }
+  }
+  update() {
+    for (const l of this.layers) {
+      if (l.soft) { l.soft.update(); continue; }
+      l.particles = l.particles.filter(p => p.update());
+      while (l.particles.length < l.target) l.particles.push(new Particle(l.kind, this.scene.accent, l.color));
+    }
+  }
+  draw(weight) {
+    drawWeight = weight;
+    for (const l of this.layers) {
+      if (l.soft) l.soft.draw(sctx);
+      else for (const p of l.particles) p.draw(ctx);
+    }
+    drawWeight = 1;
+  }
+}
+
+// ── The mood system: at most two moods live, crossfading ─────────────
+
+const mood = (() => {
+  const mixer = MOOD ? MOOD.makeMixer(FADE_MS) : null;
+  const sets = new Map();   // scene name -> MoodSet
+  let current = SCENE_DEFAULTS.name;
+
+  function switchTo(scene) {
+    const name = scene.name || 'unknown';
+    if (!sets.has(name)) sets.set(name, new MoodSet(scene));
+    current = name;
+    if (mixer) mixer.set(name, performance.now());
+  }
+
+  function frame(now) {
     ctx.clearRect(0, 0, W, H);
-    this.particles.forEach(p => p.draw(ctx));
-  },
-};
+    sctx.clearRect(0, 0, W, H);
+    const ws = mixer ? mixer.weights(now) : [{ name: current, w: 1 }];
+    const live = new Set(ws.map(e => e.name));
+    for (const name of [...sets.keys()]) if (!live.has(name)) sets.delete(name);
+    for (const e of ws) {
+      const set = sets.get(e.name);
+      if (!set) continue;
+      set.update();
+      if (e.w > 0.001) set.draw(e.w);
+    }
+  }
 
-particleSystem.init();
+  function rebudget() { for (const s of sets.values()) s.build(); }
+
+  return { switchTo, frame, rebudget, weights: now => (mixer ? mixer.weights(now) : []) };
+})();
+
+resizeCanvas();
+moodReady = true;
+mood.switchTo(SCENE_DEFAULTS);
 
 // ── Sky Renderer ──────────────────────────────────────────────────
 
@@ -581,19 +728,284 @@ const skyRenderer = (() => {
   };
 })();
 
+// ═══════════════════════════════════════════════════════════════════
+// PLACE PICTURE (scene backgrounds D1, D5, D8, D10, AC6)
+// ═══════════════════════════════════════════════════════════════════
+// Under the mood layer: two <img> layers that crossfade, a wash of the
+// scene's colours over them, and a blurred black scrim behind the
+// narration column whose strength is measured from the picture so body
+// text keeps 4.5:1 (WCAG AA) against it.
+
+const PLACE = (window.TV && window.TV.place) || null;
+const INK_LUM = PLACE ? PLACE.relLum(0xf1, 0xeb, 0xe1) : 0.83;   // --ink
+const PLACE_BRIGHT = 0.72;      // the picture is darkened (D8)
+const TINT_ALPHA = 0.35;        // the scene's colours over it
+const SCRIM_MIN = 0.22, SCRIM_MAX = 0.88;
+const SAMPLE_W = 160;           // the offscreen measuring canvas's width
+
+const place = (() => {
+  const host = document.getElementById('tv-bg');
+  const sky = document.getElementById('sky');
+  const before = sky;
+  const mk = (tag, cls) => { const e = document.createElement(tag); e.className = cls; e.setAttribute('aria-hidden', 'true'); return e; };
+  const imgs = { a: mk('img', 'place-img'), b: mk('img', 'place-img') };
+  imgs.a.id = 'place-a'; imgs.b.id = 'place-b';
+  imgs.a.alt = imgs.b.alt = '';
+  imgs.a.decoding = imgs.b.decoding = 'async';
+  const tint = mk('div', 'place-tint'); tint.id = 'place-tint';
+  // The soft copy behind the narration column: the picture, darkened, washed
+  // and blurred, drawn once per picture / layout change at low resolution.
+  // (A live backdrop-filter re-blurs every animation frame; this doesn't.)
+  // Two of them, so a change of place crossfades behind the text as well.
+  const blurs = { a: mk('canvas', 'place-blur'), b: mk('canvas', 'place-blur') };
+  blurs.a.id = 'place-blur-a'; blurs.b.id = 'place-blur-b';
+  let blurFront = 'a';
+  const scrim = mk('div', 'place-scrim'); scrim.id = 'place-scrim';
+  host.insertBefore(imgs.a, before);
+  host.insertBefore(imgs.b, before);
+  host.insertBefore(tint, before);
+  host.insertBefore(blurs.a, before);
+  host.insertBefore(blurs.b, before);
+  host.insertBefore(scrim, before);
+  let blurUrl = null;
+  document.documentElement.style.setProperty('--place-bright', String(PLACE_BRIGHT));
+
+  const model = PLACE ? PLACE.makePlaceModel() : null;
+  let front = 'a';          // the img that is (or was last) showing
+  let shownUrl = null;      // the picture up now
+  let report = { image: null, scrim: 0, ratio: null, p95: null };
+  let lums = null;          // luminances behind the column, before the scrim
+
+  function act(a) {
+    if (!a) return;
+    if (a.action === 'show') load(a.url);
+    else if (a.action === 'clear') clear();
+  }
+
+  function load(url) {
+    if (url === shownUrl) return;
+    const back = front === 'a' ? 'b' : 'a';
+    const el = imgs[back];
+    el.onload = () => {
+      const a = model.loaded(url);
+      if (a && a.action === 'show' && el.dataset.url === url) reveal(back);
+    };
+    el.onerror = () => act(model.failed(url));
+    el.dataset.url = url;
+    el.src = url;
+  }
+
+  function reveal(back) {
+    const el = imgs[back];
+    const url = el.dataset.url;
+    imgs[front].classList.remove('on');
+    el.classList.add('on');
+    front = back;
+    shownUrl = url;
+    host.classList.add('has-place');
+    // The column's soft copy follows on the next measurement (crossfading).
+    schedule();
+  }
+  function clear() {
+    imgs.a.classList.remove('on');
+    imgs.b.classList.remove('on');
+    shownUrl = null;
+    host.classList.remove('has-place');
+    blurs.a.classList.remove('on');
+    blurs.b.classList.remove('on');
+    blurUrl = null;
+    lums = null;
+    report = { image: null, scrim: 0, ratio: null, p95: null };
+    applyMask(null);
+  }
+
+  function set(pl) {
+    if (model) act(model.set(pl));
+  }
+
+  // The wash follows the scene's colours (the mood colour over the picture).
+  function retint() {
+    const [top, bot] = activeScene.colors;
+    tint.style.background = `radial-gradient(ellipse at 50% 30%, ${top} 0%, ${bot} 100%)`;
+    if (shownUrl) schedule();
+  }
+
+  // ── Where the narration column is, and how dark the scrim must be ──
+
+  function rectOf(id) {
+    const el = document.getElementById(id);
+    if (!el || el.hidden) return null;
+    const r = el.getBoundingClientRect();
+    return (r.width > 0 && r.height > 0) ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
+  }
+  const union = (rs) => PLACE.unionOf(rs);
+  // The layout's regions (D9): in combat the picture shows only behind the
+  // narration column, further dimmed; elsewhere it fills the screen.
+  function regions() {
+    const mode = (stage && stage.dataset.mode) || 'story';
+    return PLACE.regions(mode, { party: rectOf('tv-party'), feed: rectOf('tv-feed'),
+                                 inputbar: rectOf('tv-inputbar'), map: rectOf('tv-map') });
+  }
+  function column(reg) {
+    return (reg && reg.clip) || union([rectOf('tv-feed'), rectOf('tv-inputbar')]);
+  }
+  function applyClip(reg) {
+    const c = reg && reg.clip;
+    const inset = c
+      ? `inset(${Math.max(0, c.y)}px ${Math.max(0, window.innerWidth - c.x - c.w)}px ${Math.max(0, window.innerHeight - c.y - c.h)}px ${Math.max(0, c.x)}px)`
+      : '';
+    for (const el of [imgs.a, imgs.b, tint]) el.style.clipPath = inset;
+  }
+
+  function measure() {
+    const img = imgs[front];
+    const reg = PLACE ? regions() : null;
+    applyClip(reg);
+    const col = column(reg);
+    extraDim = reg ? reg.extraDim : 0;
+    if (!shownUrl || !img.naturalWidth || !col) { placeScrim(col, SCRIM_MIN); return; }
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const k = SAMPLE_W / vw;
+    const cw = SAMPLE_W, ch = Math.max(1, Math.round(vh * k));
+    const c = document.createElement('canvas');
+    c.width = cw; c.height = ch;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    const r = PLACE.coverRect(img.naturalWidth, img.naturalHeight, cw, ch);
+    g.filter = `brightness(${PLACE_BRIGHT})`;
+    g.drawImage(img, r.x, r.y, r.w, r.h);
+    g.filter = 'none';
+    const [top, bot] = activeScene.colors;
+    const grad = g.createRadialGradient(cw / 2, ch * 0.3, 0, cw / 2, ch * 0.3, Math.max(cw, ch));
+    grad.addColorStop(0, top); grad.addColorStop(1, bot);
+    g.globalAlpha = TINT_ALPHA; g.fillStyle = grad; g.fillRect(0, 0, cw, ch); g.globalAlpha = 1;
+    const sx = Math.max(0, Math.floor(col.x * k)), sy = Math.max(0, Math.floor(col.y * k));
+    const sw = Math.max(1, Math.min(cw - sx, Math.ceil(col.w * k))), sh = Math.max(1, Math.min(ch - sy, Math.ceil(col.h * k)));
+    let data;
+    try { data = g.getImageData(sx, sy, sw, sh).data; } catch (_) { placeScrim(col, SCRIM_MAX); return; }
+    lums = [];
+    for (let i = 0; i < data.length; i += 4) lums.push(PLACE.relLum(data[i], data[i + 1], data[i + 2]));
+    const extra = currentExtraDim();
+    const a = Math.min(SCRIM_MAX, PLACE.scrimFor(lums, { ink: INK_LUM, target: 4.5, min: SCRIM_MIN, max: SCRIM_MAX }) + extra);
+    const p95 = PLACE.percentile(lums, 95);
+    const after = PLACE.toLinear(PLACE.toSrgb(p95) * (1 - a));
+    report = { image: shownUrl, scrim: +a.toFixed(3), ratio: +PLACE.contrastRatio(INK_LUM, after).toFixed(2), p95: +p95.toFixed(4) };
+    placeScrim(col, a);
+    drawBlur(img, reg && reg.clip);
+  }
+
+  const BLUR_W = 480;   // CSS-scaled up to the screen, so it is soft by itself
+  function drawBlur(img, clip) {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    // A new picture is drawn on the hidden copy, which then fades in over
+    // the old one; a layout change just redraws the copy that is up.
+    const fresh = blurUrl !== shownUrl;
+    if (fresh) blurFront = blurFront === 'a' ? 'b' : 'a';
+    const blur = blurs[blurFront], other = blurs[blurFront === 'a' ? 'b' : 'a'];
+    const bw = BLUR_W, bh = Math.max(1, Math.round(vh * BLUR_W / vw));
+    if (blur.width !== bw || blur.height !== bh) { blur.width = bw; blur.height = bh; }
+    const g = blur.getContext('2d');
+    const r = PLACE.coverRect(img.naturalWidth, img.naturalHeight, bw, bh);
+    g.clearRect(0, 0, bw, bh);
+    g.filter = `blur(2px) brightness(${PLACE_BRIGHT})`;
+    g.drawImage(img, r.x, r.y, r.w, r.h);
+    g.filter = 'none';
+    const [top, bot] = activeScene.colors;
+    const grad = g.createRadialGradient(bw / 2, bh * 0.3, 0, bw / 2, bh * 0.3, Math.max(bw, bh));
+    grad.addColorStop(0, top); grad.addColorStop(1, bot);
+    g.globalAlpha = TINT_ALPHA; g.fillStyle = grad; g.fillRect(0, 0, bw, bh); g.globalAlpha = 1;
+    // Only behind the column (the scrim's box), and never outside the
+    // picture's own clip in combat.
+    const sl = parseFloat(scrim.style.left) || 0, sw = parseFloat(scrim.style.width) || 0;
+    let x0 = sl, x1 = sl + sw, y0 = 0, y1 = vh;
+    if (clip) { x0 = Math.max(x0, clip.x); x1 = Math.min(x1, clip.x + clip.w); y0 = clip.y; y1 = clip.y + clip.h; }
+    blur.style.clipPath = `inset(${Math.max(0, y0)}px ${Math.max(0, vw - x1)}px ${Math.max(0, vh - y1)}px ${Math.max(0, x0)}px)`;
+    // Feather the sides like the scrim, so the soft copy melts into the picture.
+    const f = Math.min((x1 - x0) / 4, parseFloat(getComputedStyle(document.documentElement).fontSize) * 2.5 || 40);
+    const m = `linear-gradient(to right, transparent ${x0}px, #000 ${x0 + f}px, #000 ${x1 - f}px, transparent ${x1}px)`;
+    for (const el of [blur, other]) {
+      el.style.clipPath = blur.style.clipPath;
+      el.style.maskImage = m; el.style.webkitMaskImage = m;
+    }
+    if (fresh) {
+      blurUrl = shownUrl;
+      requestAnimationFrame(() => {
+        if (blurUrl !== shownUrl || !shownUrl) return;
+        blur.classList.add('on');
+        other.classList.remove('on');
+      });
+    }
+  }
+
+  let extraDim = 0;
+  function currentExtraDim() { return extraDim; }
+
+  function placeScrim(col, alpha) {
+    const pad = parseFloat(getComputedStyle(document.documentElement).fontSize) * 2.5 || 40;
+    if (!col) { scrim.style.width = '0px'; applyMask(null); return; }
+    const x = Math.max(0, col.x - pad), w = Math.min(window.innerWidth - x, col.w + pad * 2);
+    scrim.style.left = x + 'px';
+    scrim.style.width = w + 'px';
+    document.documentElement.style.setProperty('--scrim', String(alpha));
+    applyMask(shownUrl ? { x: col.x, w: col.w } : null);
+  }
+
+  // Particles at half strength over the column while a picture is up, so
+  // they don't fight the text (the picture already carries the detail).
+  function applyMask(col) {
+    for (const el of [canvas, softCanvas]) {
+      if (!col) { el.style.maskImage = el.style.webkitMaskImage = ''; continue; }
+      const l = col.x, r = col.x + col.w;
+      const m = `linear-gradient(to right, #000 ${l}px, rgba(0,0,0,.5) ${l}px, rgba(0,0,0,.5) ${r}px, #000 ${r}px)`;
+      el.style.maskImage = m; el.style.webkitMaskImage = m;
+    }
+  }
+
+  let timer = null;
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(() => { try { measure(); } catch (err) { console.error('tv: place measure failed', err); } }, 120);
+  }
+
+  // Re-measure when the picture, the layout mode or the column's size changes.
+  const stage = document.getElementById('tv-stage');
+  if (stage && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(schedule).observe(stage, { attributes: true, attributeFilter: ['data-mode'] });
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(schedule);
+    for (const id of ['tv-feed', 'tv-inputbar', 'tv-party', 'tv-map']) {
+      const el = document.getElementById(id);
+      if (el) ro.observe(el);
+    }
+  }
+  window.addEventListener('resize', schedule);
+  schedule();
+
+  return {
+    set,
+    report: () => Object.assign({}, report),
+    remeasure: schedule,
+    retint,
+  };
+})();
+placeReady = true;
+place.retint();
+
 // ── Animation loop ────────────────────────────────────────────────
 
-function loop() {
-  particleSystem.update();
-  particleSystem.draw();
+function loop(now) {
+  mood.frame(now || performance.now());
   skyRenderer.draw();
   requestAnimationFrame(loop);
 }
-loop();
+requestAnimationFrame(loop);
 
 const TV = (window.TV = window.TV || {});
 TV.bg = {
   applyScene,
   setWorldTime(wt) { try { skyRenderer.setState(wt); } catch (_) {} },
+  moodWeights() { return mood.weights(performance.now()); },
+  setPlace(pl) { place.set(pl); },
+  contrastReport() { return place.report(); },
 };
 })();
