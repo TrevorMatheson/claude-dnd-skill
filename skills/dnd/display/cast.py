@@ -117,6 +117,23 @@ _lock = _CastLock()
 # Subheadings that templates/npcs.md puts under each NPC: not cast members.
 _NOT_NPCS = {"personality", "relationships", "notes"}
 
+# An NPC's gender, so its voice is a man's or a woman's: a `- **Gender:**`
+# (or Sex: / Pronouns:) line when the DM wrote one, else the pronouns in its
+# entry ("his tavern", "she lost the key"), else a title in its name.
+_GENDER_LINE = re.compile(r"^[ \t]*(?:[-*+][ \t]*)?\**[ \t]*(?:gender|sex|pronouns)[ \t]*\**[ \t]*:"
+                          r"[ \t]*\**[ \t]*(.*)$", re.IGNORECASE)
+# `- **Voice lock:** yes` keeps a voice the DM chose on purpose for an NPC of
+# the other gender (written by `cast.py set`).
+_LOCK_LINE = re.compile(r"^[ \t]*(?:[-*+][ \t]*)?\**[ \t]*voice[ \t]+lock[ \t]*\**[ \t]*:"
+                        r"[ \t]*\**[ \t]*(yes|on|true)\b", re.IGNORECASE)
+_HE = re.compile(r"\b(?:he|him|his|himself)\b", re.IGNORECASE)
+_SHE = re.compile(r"\b(?:she|her|hers|herself)\b", re.IGNORECASE)
+_M_TITLES = {"sir", "lord", "king", "prince", "duke", "baron", "count", "earl", "mr", "mr.",
+             "mister", "master", "brother", "father", "uncle", "grandfather", "emperor", "lad"}
+_F_TITLES = {"lady", "queen", "princess", "duchess", "baroness", "countess", "mrs", "mrs.",
+             "ms", "ms.", "miss", "madam", "madame", "dame", "sister", "mother", "aunt",
+             "grandmother", "empress", "mistress", "lass"}
+
 _HEADING = re.compile(r"^(#{1,3})[ \t]+(.*?)[ \t]*$")
 # `- **Voice:** x`, `Voice: x`, `**Voice**: x` … but not `Gemini voice:`.
 _VOICE_LINE = re.compile(r"^([ \t]*(?:[-*+][ \t]*)?\**[ \t]*)voice[ \t]*\**[ \t]*:[ \t]*\**[ \t]*:?\**[ \t]*(.*)$",
@@ -153,6 +170,39 @@ def same_voice(a, b) -> bool:
 
 def parts_of(v) -> tuple:
     return tts.blend_parts(v) or ((v,) if v else ())
+
+
+def voice_sex(v) -> str:
+    """"m" or "f" for a voice (a blend's two parts share one group), else ""."""
+    s = str(v or "")[1:2]
+    return s if s in ("m", "f") else ""
+
+
+def _gender_word(raw: str) -> str:
+    v = raw.strip().strip("*").strip().lower()
+    if re.match(r"(?:female|woman|girl|she\b|her\b|f\b)", v):
+        return "f"
+    if re.match(r"(?:male|man|boy|he\b|him\b|m\b)", v):
+        return "m"
+    return ""                          # nonbinary, they, any, unknown: no preference
+
+
+def _infer_sex(name: str, body: list):
+    """(sex, explicit) for an NPC from its entry's lines: sex is "m", "f" or ""."""
+    for line in body:
+        gm = _GENDER_LINE.match(line)
+        if gm and gm.group(1).strip().strip("*").strip()[:1] not in ("", "<"):   # not the template's placeholder
+            return _gender_word(gm.group(1)), True
+    text = "\n".join(l for l in body if not _VOICE_LINE.match(l))
+    he, she = len(_HE.findall(text)), len(_SHE.findall(text))
+    if he != she:
+        return ("m" if he > she else "f"), False
+    first = (name.split() or [""])[0].lower()
+    if first in _M_TITLES:
+        return "m", False
+    if first in _F_TITLES:
+        return "f", False
+    return "", False
 
 
 def describe(v: str) -> str:
@@ -244,8 +294,10 @@ def _npc_sections(lines: list) -> list:
         if level != 3 or not name:
             continue
         sec = {"name": name, "start": i, "end": end, "voice_idx": None, "voice": "",
-               "gemini_idx": None}
+               "gemini_idx": None, "locked": False, "sex": ""}
         for j in range(i + 1, end):
+            if _LOCK_LINE.match(lines[j]):
+                sec["locked"] = True
             if sec["gemini_idx"] is None and _GEMINI_LINE.match(lines[j]):
                 sec["gemini_idx"] = j
                 continue
@@ -259,6 +311,18 @@ def _npc_sections(lines: list) -> list:
         odd = name.startswith("<") or name.lower() in _NOT_NPCS
         if odd and not tts.valid_voice(sec["voice"]):
             continue
+        # The template subheadings that follow (Personality, Relationships,
+        # Notes) are this NPC's too: its pronouns are read there when its own
+        # block has none.
+        more = end
+        for k in range(n + 1, len(heads)):
+            if heads[k][2].strip().lower() not in _NOT_NPCS:
+                break
+            more = heads[k + 1][0] if k + 1 < len(heads) else len(lines)
+        sex, explicit = _infer_sex(name, lines[i + 1:end])
+        if not sex and not explicit and more > end:
+            sex, _ = _infer_sex(name, lines[i + 1:more])
+        sec["sex"] = sex
         out.append(sec)
     return out
 
@@ -380,18 +444,21 @@ def free_voices(campaign) -> list:
     return [v for v in kokoro_voices() if v not in taken]
 
 
-def _pick(campaign, sections: list, prefer: Optional[str] = None, avoid=()) -> str:
+def _pick(campaign, sections: list, prefer: Optional[str] = None, avoid=(), sex: str = "") -> str:
     """The voice for a new NPC: `prefer` when it is free, else the first free
     voice; once the pool is used up, the least-used NPC voice (never the
-    narrator's or a player character's)."""
+    narrator's or a player character's). With `sex` ("m" / "f") it is a man's
+    or a woman's voice: a blended or shared one before one of the other sex."""
     reserved = _reserved(campaign) | set(avoid)
     held = _npc_held(sections)
-    free = [v for v in kokoro_voices() if v not in reserved and v not in held]
+    fits = (lambda v: voice_sex(v) == sex) if sex else (lambda v: True)
+    free = [v for v in kokoro_voices() if v not in reserved and v not in held and fits(v)]
     if prefer in free:
         return prefer
     if free:
         return free[0]
     allowed = [v for v in kokoro_voices() if v not in reserved]
+    allowed = [v for v in allowed if fits(v)] or allowed
     if not allowed:                       # every voice reserved: should never happen
         allowed = [v for v in kokoro_voices() if v != narrator_voice(campaign)] or kokoro_voices()
     if tts.kokoro_blend_supported() is True:
@@ -520,7 +587,7 @@ def _npc_kokoro(campaign, name: str) -> dict:
         if sec is not None and is_gemini(sec["voice"]):
             old = sec["voice"]
             others = [s for s in sections if s is not sec]
-            voice = _pick(campaign, others, prefer=tts.GEMINI_TO_KOKORO.get(old))
+            voice = _pick(campaign, others, prefer=tts.GEMINI_TO_KOKORO.get(old), sex=sec["sex"])
             _put_voice(lines, sec, voice)
             if sec["gemini_idx"] is None:
                 lines.insert(sec["voice_idx"] + 1, _voice_line(lines[sec["voice_idx"]], old)
@@ -530,7 +597,7 @@ def _npc_kokoro(campaign, name: str) -> dict:
             # No voice, a placeholder, or one it may not keep (the narrator's,
             # a player character's, or another NPC's while free voices remain).
             avoid = (sec["voice"],) if is_kokoro(sec["voice"]) else ()
-            voice = _pick(campaign, [s for s in sections if s is not sec], avoid=avoid)
+            voice = _pick(campaign, [s for s in sections if s is not sec], avoid=avoid, sex=sec["sex"])
             _put_voice(lines, sec, voice)
         else:
             voice = _pick(campaign, sections)
@@ -547,9 +614,16 @@ def _must_move(campaign, sections: list, sec: dict) -> bool:
     reserved = _reserved(campaign)
     if v in reserved or any(p in reserved for p in (tts.blend_parts(v) or ())):
         return True
+    sex = sec.get("sex") or ""
+    if sex and not sec.get("locked") and voice_sex(v) != sex:
+        # A man read in a woman's voice (or the reverse), given before voices
+        # followed gender: moved when the pool has one that fits.
+        if any(voice_sex(f) == sex and f not in reserved for f in kokoro_voices()):
+            return True
     if any(s is not sec and same_voice(s["voice"], v) for s in sections):
         held = set(_npc_held(sections))
-        return any(f not in held and f not in reserved for f in kokoro_voices())
+        return any(f not in held and f not in reserved and (not sex or voice_sex(f) == sex)
+                   for f in kokoro_voices())
     return False
 
 
@@ -566,7 +640,7 @@ def _reassign_npcs_holding(campaign, voice: str) -> list:
             hit = next((s for s in sections if voice in parts_of(s["voice"])), None)
             if hit is None:
                 break
-            new = _pick(campaign, [s for s in sections if s is not hit], avoid=(voice,))
+            new = _pick(campaign, [s for s in sections if s is not hit], avoid=(voice,), sex=hit["sex"])
             _put_voice(lines, hit, new)
             moved.append((hit["name"], new))
             changed = True
@@ -600,8 +674,14 @@ def _set_npc(campaign, name: str, voice: str) -> None:
         else:
             old = sec["voice"]
             _put_voice(lines, sec, voice)
+            sec = _find(_npc_sections(lines), name)
             if is_gemini(old) and sec["gemini_idx"] is None:
                 lines.insert(sec["voice_idx"] + 1, f"- **Gemini voice:** {old}")
+                sec = _find(_npc_sections(lines), name)
+            # The DM chose a voice of the other gender on purpose: keep it.
+            if sec["sex"] and voice_sex(voice) != sec["sex"] and not sec["locked"]:
+                indent = re.match(r"^[ \t]*", lines[sec["voice_idx"]]).group(0)
+                lines.insert(sec["voice_idx"] + 1, f"{indent}- **Voice lock:** yes")
         _npcs_path(campaign).parent.mkdir(parents=True, exist_ok=True)
         _write(_npcs_path(campaign), lines, eol)
 

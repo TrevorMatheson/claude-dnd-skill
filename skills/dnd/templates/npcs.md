@@ -11,6 +11,7 @@
 - **HP:** | **AC:** | **Attack:** | **Notable abilities:**
 - **Demeanor:** | **Motivation:** | **Secret:**
 - **Speech quirk:**
+- **Gender:** <male / female / other — picks a man's or a woman's voice; without it the pronouns written here decide>
 - **Voice:** <a free Kokoro voice that fits this NPC — list them with `cast.py voices --free -c <campaign>`, set it with `cast.py set -c <campaign> --npc "<Name>" <voice>`. Never the narrator's or a player character's.>
 - **Attitude toward party:** neutral (scale: hostile → unfriendly → neutral → friendly → allied)
 - **Faction:** <faction name or "independent">
