@@ -1391,7 +1391,52 @@ def _persist_input_queue() -> None:
 _load_input_queue()
 
 
+def _hidden_names() -> set:
+    """Lower-cased names of the battle map's hidden tokens (combat.py hide /
+    place --hidden), read from the campaign's battlemap.json: the screens'
+    map never holds them, so the file is the only record."""
+    camp = _active_campaign_name()
+    if not camp:
+        return set()
+    try:
+        from battlemap import map_path
+        from utf8io import read_text
+        p = map_path(_find_campaign(camp))
+        if not p.is_file():
+            return set()
+        toks = json.loads(read_text(p)).get("tokens") or {}
+        return {str(n).lower() for n, t in toks.items() if isinstance(t, dict) and t.get("hidden")}
+    except Exception:
+        return set()
+
+
+def _screen_stats(stats):
+    """The stats a screen may see: a hidden creature is left out of the turn
+    order, as it is off the map (D10). Its place in the order is kept on the
+    server, so `reveal` puts it back where it was."""
+    if not isinstance(stats, dict):
+        return stats
+    to = stats.get("turn_order")
+    if not isinstance(to, dict) or not isinstance(to.get("order"), list):
+        return stats
+    hidden = _hidden_names()
+    if not hidden:
+        return stats
+    order = [n for n in to["order"] if str(n).lower() not in hidden]
+    if len(order) == len(to["order"]):
+        return stats
+    to = {**to, "order": order}
+    if str(to.get("current") or "").lower() in hidden:
+        to["current"] = ""
+    return {**stats, "turn_order": to}
+
+
 def _broadcast(payload: dict) -> None:
+    if isinstance(payload.get("stats"), dict):
+        payload = {**payload, "stats": _screen_stats(payload["stats"])}
+    if isinstance(payload.get("rewind"), dict) and isinstance(payload["rewind"].get("stats"), dict):
+        payload = {**payload, "rewind": {**payload["rewind"],
+                                         "stats": _screen_stats(payload["rewind"]["stats"])}}
     with _clients_lock:
         dead = []
         for q in _clients:
@@ -3087,12 +3132,13 @@ def cast_get():
         for pc in first["pcs"]:
             if not pc["voice"]:
                 _cast.pc_voice(name, pc["name"])       # D22: every PC has a voice
-        # Show the voice each NPC will really be read in: an NPC with none, or
-        # an old Gemini Voice: line, is settled now rather than when it speaks.
+        # Show the voice each NPC will really be read in: an NPC with none, an
+        # old Gemini Voice: line, or a voice it may not keep (another gender's,
+        # the narrator's) is settled now rather than when it speaks. One whose
+        # voice is fine is left as it is, unwritten.
         engine = _display_config().get("voice", {}).get("npc_engine", "kokoro")
         for npc in first["npcs"]:
-            if not _tts.is_kokoro(npc["voice"]) or (engine == "gemini" and not npc.get("gemini")):
-                _cast.npc_voices(name, npc["name"], engine=engine)
+            _cast.npc_voices(name, npc["name"], engine=engine)
         data = _cast.cast_list(name)
     except (OSError, ValueError) as exc:
         return jsonify(error=str(exc)), 500
@@ -4064,7 +4110,7 @@ def stream():
     # Send current stats so the sidebar is populated immediately on (re)connect.
     with _stats_lock:
         if _current_stats:
-            q.put_nowait({"stats": dict(_current_stats)})
+            q.put_nowait({"stats": _screen_stats(dict(_current_stats))})
 
     # Send current input queue so the pending indicator is accurate on reconnect.
     with _input_lock:
