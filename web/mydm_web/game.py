@@ -10,6 +10,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SKILL_DIR = REPO_ROOT / "skills" / "dnd"
 DISPLAY_DIR = SKILL_DIR / "display"
 SCRIPTS_DIR = SKILL_DIR / "scripts"
+DATA_DIR = SKILL_DIR / "data"
 DISPLAY_STATIC = DISPLAY_DIR / "static"
 
 for _p in (SCRIPTS_DIR, DISPLAY_DIR):

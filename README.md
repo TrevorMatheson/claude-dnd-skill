@@ -871,4 +871,6 @@ Note: switching an in-progress 2014 campaign to 2024 mid-arc is not recommended 
 
 [AGPL-3.0-or-later](LICENSE). Copyright (c) 2026 Neural Initiative LLC.
 
+This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License (CC-BY-4.0), available at https://creativecommons.org/licenses/by/4.0/legalcode. (Used by `skills/dnd/data/creation_2024.json`, the web app's 2024 character-creation data.)
+
 Self-hosting and modification are explicitly welcome — fork, run, change as you like. The AGPL specifically protects against re-hosting this as a closed-source SaaS without sharing modifications back. For most users this distinction never matters.
