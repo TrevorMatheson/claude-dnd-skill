@@ -12,14 +12,14 @@ session's roll before validate().
 import datetime as dt
 
 import sqlalchemy as sa
-from flask import (Blueprint, abort, current_app, jsonify, render_template,
+from flask import (Blueprint, abort, current_app, jsonify, redirect, render_template,
                    request, session)
 from flask_login import current_user
 
 from .. import csrf, game
 from ..models import Character
 from . import data as creation_data
-from . import rules
+from . import premades, rules
 from .render import render_md
 
 bp = Blueprint("characters", __name__, url_prefix="/characters")
@@ -141,6 +141,17 @@ def new():
     )
 
 
+@bp.get("/premades")
+def premades_page():
+    cards = []
+    for row in premades.list_premades():
+        e = premades.entry(row["key"])
+        built = rules.build(RULESET, e["draft"])
+        cards.append({**row, "backstory": e["backstory"], "hp": built["hp"]["max"],
+                      "ac": built["ac"], "caster": bool(built["spellcasting"])})
+    return render_template("characters/premades.html", premades=cards)
+
+
 @bp.get("/<int:char_id>")
 def sheet_page(char_id):
     ch = _own(char_id)
@@ -150,7 +161,9 @@ def sheet_page(char_id):
 @bp.get("/<int:char_id>/sheet.json")
 def sheet_json(char_id):
     ch = _own(char_id)
-    return jsonify(game.sheet_parse(render_md(ch.data["built"])))
+    data = ch.data or {}
+    return jsonify(game.sheet_parse(render_md(data["built"], personality=data.get("personality"),
+                                              backstory=data.get("backstory"))))
 
 
 # ── JSON ────────────────────────────────────────────────────────────────────
@@ -205,3 +218,31 @@ def create():
     if draft.get("ability_method") == "roll":
         session.pop(ROLL_KEY, None)     # one roll, one character
     return jsonify({"id": char_id, "url": f"/characters/{char_id}"}), 201
+
+
+@bp.post("/premades/<key>")
+def pick_premade(key):
+    """Copy a premade to the picker's account (D36, AC19). The file is never written.
+
+    A JSON POST (the page's script) gets 201 {"id", "url"}; a plain form POST
+    (no script) is sent on to the new sheet.
+    """
+    try:
+        e = premades.entry(key)
+    except KeyError:
+        abort(404)
+    draft = e["draft"]
+    built = rules.build(RULESET, draft)
+    now = dt.datetime.now(dt.timezone.utc)
+    with _sessions()() as s:
+        ch = Character(owner_user_id=_uid(), premade_key=key, name=draft["name"].strip(),
+                       data={"choices": draft, "built": built,
+                             "personality": e["personality"], "backstory": e["backstory"]},
+                       created_at=now, updated_at=now)
+        s.add(ch)
+        s.commit()
+        char_id = ch.id
+    url = f"/characters/{char_id}"
+    if request.is_json:
+        return jsonify({"id": char_id, "url": url}), 201
+    return redirect(url, code=303)

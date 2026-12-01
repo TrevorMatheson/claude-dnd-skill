@@ -1,0 +1,591 @@
+[
+  {
+    "key": "hesk-barbarian",
+    "personality": "Loud, warm-hearted and fiercely loyal; Hesk laughs at danger and cries at sad songs.",
+    "backstory": "Hesk grew up hauling stone in a mountain quarry, where she was the one everyone called when a cart got stuck. When a rockslide buried the road to her village, she dug for three days straight and pulled two travellers out alive. One of them told her stories of the wide world below the peaks, and she has wanted to see it ever since. She adventures to test her strength against something bigger than a boulder and to find people worth protecting.",
+    "draft": {
+      "name": "Hesk Thunderbrow",
+      "class": "Barbarian",
+      "species": "Goliath",
+      "background": "Soldier",
+      "lineage": "Stone's Endurance",
+      "ability_method": "standard",
+      "scores": {
+        "STR": 15,
+        "CON": 14,
+        "DEX": 13,
+        "WIS": 12,
+        "CHA": 10,
+        "INT": 8
+      },
+      "increase": {
+        "STR": 2,
+        "CON": 1
+      },
+      "skills": [
+        "Perception",
+        "Survival"
+      ],
+      "weapon_masteries": [
+        "Greataxe",
+        "Handaxe"
+      ],
+      "class_equipment": "A",
+      "background_equipment": "A",
+      "background_tool": "Playing Cards",
+      "languages": [
+        "Giant",
+        "Dwarvish"
+      ]
+    }
+  },
+  {
+    "key": "pippa-bard",
+    "personality": "Cheerful, nosy and always humming; Pippa believes every stranger is a story waiting to be told.",
+    "backstory": "Pippa spent her childhood picking pockets in a busy river town until the day she lifted a lute from a travelling minstrel. Instead of calling the guard, the minstrel taught her to play it, and she found she could charm a crowd far better than she could rob one. She has gone straight ever since, mostly. Now she wanders in search of adventures grand enough to make the greatest song anyone has ever heard, and she would very much like to be in it.",
+    "draft": {
+      "name": "Pippa Larkwhistle",
+      "class": "Bard",
+      "species": "Halfling",
+      "background": "Criminal",
+      "ability_method": "standard",
+      "scores": {
+        "CHA": 15,
+        "DEX": 14,
+        "CON": 13,
+        "WIS": 12,
+        "INT": 10,
+        "STR": 8
+      },
+      "increase": {
+        "DEX": 2,
+        "CON": 1
+      },
+      "skills": [
+        "Performance",
+        "Persuasion",
+        "Insight"
+      ],
+      "tools": [
+        "Lute",
+        "Flute",
+        "Drum"
+      ],
+      "cantrips": [
+        "Vicious Mockery",
+        "Minor Illusion"
+      ],
+      "spells": [
+        "Healing Word",
+        "Dissonant Whispers",
+        "Faerie Fire",
+        "Sleep"
+      ],
+      "class_equipment": "A",
+      "background_equipment": "A",
+      "languages": [
+        "Elvish",
+        "Gnomish"
+      ]
+    }
+  },
+  {
+    "key": "bryndis-cleric",
+    "personality": "Patient, practical and a little stubborn; Bryndis fixes broken things and broken people with the same steady hands.",
+    "backstory": "Bryndis was raised in a hillside temple that doubled as the village infirmary, where she learned to set bones before she could read. When a fever swept through the valley, her prayers and her soup kept dozens alive, and the old priest declared she was ready to go out into the world. She carries a shield etched with the temple's sunrise symbol and a pack full of bandages. She adventures because there are always more people who need help than there are healers to help them.",
+    "draft": {
+      "name": "Bryndis Copperkettle",
+      "class": "Cleric",
+      "species": "Dwarf",
+      "background": "Acolyte",
+      "ability_method": "standard",
+      "scores": {
+        "WIS": 15,
+        "CON": 14,
+        "STR": 13,
+        "CHA": 12,
+        "DEX": 10,
+        "INT": 8
+      },
+      "increase": {
+        "WIS": 2,
+        "CHA": 1
+      },
+      "skills": [
+        "Medicine",
+        "Persuasion"
+      ],
+      "feature:Divine Order": "Protector",
+      "cantrips": [
+        "Sacred Flame",
+        "Guidance",
+        "Thaumaturgy"
+      ],
+      "spells": [
+        "Bless",
+        "Cure Wounds",
+        "Guiding Bolt",
+        "Shield of Faith"
+      ],
+      "feat:cantrips": [
+        "Light",
+        "Spare the Dying"
+      ],
+      "feat:spell": "Healing Word",
+      "feat:ability": "WIS",
+      "class_equipment": "A",
+      "background_equipment": "A",
+      "languages": [
+        "Dwarvish",
+        "Giant"
+      ]
+    }
+  },
+  {
+    "key": "sylvaine-druid",
+    "personality": "Calm, curious and gently odd; Sylvaine talks to plants and sometimes forgets people prefer answers.",
+    "backstory": "Sylvaine tended a hidden grove for over a century, studying old books by day and listening to the trees by night. This spring the grove began to wilt for no reason she could find, and the animals that lived there started to leave. Whatever is making the land sick is somewhere out in the wider world, so she packed her herbs, her notes and her small owl companion and set off to find it. She is wise about nature and a little lost about everything else.",
+    "draft": {
+      "name": "Sylvaine Mossmere",
+      "class": "Druid",
+      "species": "Elf",
+      "background": "Sage",
+      "lineage": "Wood Elf",
+      "trait:Elven Lineage": "WIS",
+      "trait:Keen Senses": "Perception",
+      "ability_method": "standard",
+      "scores": {
+        "WIS": 15,
+        "CON": 14,
+        "DEX": 13,
+        "INT": 12,
+        "CHA": 10,
+        "STR": 8
+      },
+      "increase": {
+        "WIS": 2,
+        "CON": 1
+      },
+      "skills": [
+        "Nature",
+        "Animal Handling"
+      ],
+      "feature:Primal Order": "Magician",
+      "cantrips": [
+        "Produce Flame",
+        "Guidance",
+        "Druidcraft"
+      ],
+      "spells": [
+        "Cure Wounds",
+        "Entangle",
+        "Goodberry",
+        "Thunderwave"
+      ],
+      "feat:cantrips": [
+        "Mage Hand",
+        "Light"
+      ],
+      "feat:spell": "Find Familiar",
+      "feat:ability": "WIS",
+      "class_equipment": "A",
+      "background_equipment": "A",
+      "languages": [
+        "Elvish",
+        "Halfling"
+      ]
+    }
+  },
+  {
+    "key": "rowan-fighter",
+    "personality": "Steady, honest and dry-humoured; Rowan always takes the front of the line and the last watch of the night.",
+    "backstory": "Rowan served six years in a border garrison guarding a lonely mountain pass, and in all that time nothing much ever happened. When the garrison was disbanded, the other soldiers went home, but Rowan realised home had never felt like anywhere in particular. With a greatsword, a set of well-worn playing cards and a soldier's discipline, Rowan now sells that sword to anyone who needs protecting. Secretly, Rowan hopes to find a cause worth fighting for rather than just a wage.",
+    "draft": {
+      "name": "Rowan Ashby",
+      "class": "Fighter",
+      "species": "Human",
+      "background": "Soldier",
+      "size": "Medium",
+      "trait:Skillful": "Survival",
+      "trait:Versatile": "Alert",
+      "ability_method": "standard",
+      "scores": {
+        "STR": 15,
+        "CON": 14,
+        "DEX": 13,
+        "WIS": 12,
+        "CHA": 10,
+        "INT": 8
+      },
+      "increase": {
+        "STR": 2,
+        "CON": 1
+      },
+      "skills": [
+        "Perception",
+        "Insight"
+      ],
+      "feature:Fighting Style": "Great Weapon Fighting",
+      "weapon_masteries": [
+        "Greatsword",
+        "Javelin",
+        "Flail"
+      ],
+      "class_equipment": "A",
+      "background_equipment": "A",
+      "background_tool": "Playing Cards",
+      "languages": [
+        "Dwarvish",
+        "Elvish"
+      ]
+    }
+  },
+  {
+    "key": "gorra-monk",
+    "personality": "Quiet, kind and unshakeable; Gorra meets anger with a smile and a cup of tea.",
+    "backstory": "Gorra was a famous prize-fighter in her youth, until one bout left an opponent badly hurt and she walked away from the ring for good. She found a quiet monastery that took her in, where the monks taught her to fight only to protect and to move like water. Years later, her teacher sent her out with one task: to put her skills to use helping others, not winning fights. She is still learning how to do that, one good deed at a time.",
+    "draft": {
+      "name": "Gorra Stillwater",
+      "class": "Monk",
+      "species": "Orc",
+      "background": "Acolyte",
+      "ability_method": "standard",
+      "scores": {
+        "DEX": 15,
+        "WIS": 14,
+        "CON": 13,
+        "STR": 12,
+        "CHA": 10,
+        "INT": 8
+      },
+      "increase": {
+        "WIS": 2,
+        "CHA": 1
+      },
+      "skills": [
+        "Acrobatics",
+        "Athletics"
+      ],
+      "tools": "Flute",
+      "feat:cantrips": [
+        "Guidance",
+        "Spare the Dying"
+      ],
+      "feat:spell": "Cure Wounds",
+      "feat:ability": "WIS",
+      "class_equipment": "A",
+      "background_equipment": "A",
+      "languages": [
+        "Orc",
+        "Giant"
+      ]
+    }
+  },
+  {
+    "key": "vashka-paladin",
+    "personality": "Earnest, brave and a little too dramatic; Vashka gives speeches before battles, and sometimes during them.",
+    "backstory": "Vashka was raised by temple caretakers after being found as an egg on the temple steps, and she grew up polishing armour and reading tales of heroes. On the day she came of age, she swore an oath to defend anyone who could not defend themselves, and she felt a warm golden power answer her. She does not know who her family was, and she is not sure it matters. She adventures to live up to her oath and, perhaps, to find out where she came from.",
+    "draft": {
+      "name": "Vashka Brightscale",
+      "class": "Paladin",
+      "species": "Dragonborn",
+      "background": "Acolyte",
+      "lineage": "Gold",
+      "ability_method": "standard",
+      "scores": {
+        "STR": 15,
+        "CHA": 14,
+        "CON": 13,
+        "WIS": 12,
+        "DEX": 10,
+        "INT": 8
+      },
+      "increase": {
+        "CHA": 2,
+        "WIS": 1
+      },
+      "skills": [
+        "Athletics",
+        "Persuasion"
+      ],
+      "weapon_masteries": [
+        "Longsword",
+        "Javelin"
+      ],
+      "spells": [
+        "Bless",
+        "Divine Smite"
+      ],
+      "feat:cantrips": [
+        "Sacred Flame",
+        "Light"
+      ],
+      "feat:spell": "Cure Wounds",
+      "feat:ability": "CHA",
+      "class_equipment": "A",
+      "background_equipment": "A",
+      "languages": [
+        "Draconic",
+        "Dwarvish"
+      ]
+    }
+  },
+  {
+    "key": "taren-ranger",
+    "personality": "Watchful, soft-spoken and dependable; Taren trusts animals quickly and people slowly.",
+    "backstory": "Taren was a scout for a company of soldiers who guarded the frontier roads, reading tracks and finding safe paths through the wilds. When the company disbanded, Taren stayed behind in the forests, helping lost travellers and keeping an eye on the creatures that roam there. Lately the tracks have been telling a worrying story: something new is moving through the wilds, and the animals are frightened of it. Taren has decided it is time to find out what it is.",
+    "draft": {
+      "name": "Taren Quickfeather",
+      "class": "Ranger",
+      "species": "Elf",
+      "background": "Soldier",
+      "lineage": "High Elf",
+      "trait:Elven Lineage": "WIS",
+      "trait:Keen Senses": "Perception",
+      "ability_method": "standard",
+      "scores": {
+        "DEX": 15,
+        "WIS": 14,
+        "CON": 13,
+        "STR": 12,
+        "INT": 10,
+        "CHA": 8
+      },
+      "increase": {
+        "DEX": 2,
+        "CON": 1
+      },
+      "skills": [
+        "Stealth",
+        "Survival",
+        "Nature"
+      ],
+      "weapon_masteries": [
+        "Longbow",
+        "Shortsword"
+      ],
+      "spells": [
+        "Hunter's Mark",
+        "Cure Wounds"
+      ],
+      "class_equipment": "A",
+      "background_equipment": "A",
+      "background_tool": "Dice",
+      "languages": [
+        "Elvish",
+        "Goblin"
+      ]
+    }
+  },
+  {
+    "key": "mira-rogue",
+    "personality": "Quick, witty and secretly soft-hearted; Mira pretends she only cares about coin, but she can't walk past someone in trouble.",
+    "backstory": "Mira grew up on the rooftops of a crowded city, running messages and the occasional stolen purse for a gang of thieves. When the gang's leader asked her to rob a family who had once fed her for a whole winter, she warned them instead and had to leave town that night. She now uses her nimble fingers and sharp eyes for honest work, or at least for the right reasons. She adventures for the thrill, the treasure and the hope of never having to look over her shoulder again.",
+    "draft": {
+      "name": "Mira Quickcoin",
+      "class": "Rogue",
+      "species": "Human",
+      "background": "Criminal",
+      "size": "Medium",
+      "trait:Skillful": "Insight",
+      "trait:Versatile": "Skilled",
+      "versatile:proficiencies": [
+        "Persuasion",
+        "Athletics",
+        "Survival"
+      ],
+      "ability_method": "standard",
+      "scores": {
+        "DEX": 15,
+        "CON": 14,
+        "WIS": 13,
+        "INT": 12,
+        "CHA": 10,
+        "STR": 8
+      },
+      "increase": {
+        "DEX": 2,
+        "CON": 1
+      },
+      "skills": [
+        "Acrobatics",
+        "Perception",
+        "Deception",
+        "Investigation"
+      ],
+      "feature:Expertise": [
+        "Stealth",
+        "Perception"
+      ],
+      "feature:Thieves' Cant": "Halfling",
+      "weapon_masteries": [
+        "Shortsword",
+        "Shortbow"
+      ],
+      "class_equipment": "A",
+      "background_equipment": "A",
+      "languages": [
+        "Elvish",
+        "Dwarvish"
+      ]
+    }
+  },
+  {
+    "key": "zoryn-sorcerer",
+    "personality": "Excitable, bookish and easily startled; Zoryn's magic tends to go off whenever he sneezes.",
+    "backstory": "Zoryn was an apprentice at a quiet library, happily copying old books, until the day he sneezed and set an entire shelf on fire. It turned out that dragon magic runs in his blood, and it had been waiting for him to notice it. The librarians kindly but firmly suggested he learn to control his gift somewhere far away from their books. He adventures to master his power, to learn where it comes from, and to prove he is more than an accident waiting to happen.",
+    "draft": {
+      "name": "Zoryn Embervale",
+      "class": "Sorcerer",
+      "species": "Dragonborn",
+      "background": "Sage",
+      "lineage": "Red",
+      "ability_method": "standard",
+      "scores": {
+        "CHA": 15,
+        "CON": 14,
+        "DEX": 13,
+        "WIS": 12,
+        "INT": 10,
+        "STR": 8
+      },
+      "increase": {
+        "CON": 2,
+        "WIS": 1
+      },
+      "skills": [
+        "Insight",
+        "Persuasion"
+      ],
+      "cantrips": [
+        "Fire Bolt",
+        "Sorcerous Burst",
+        "Mage Hand",
+        "Prestidigitation"
+      ],
+      "spells": [
+        "Magic Missile",
+        "Shield"
+      ],
+      "feat:cantrips": [
+        "Light",
+        "Minor Illusion"
+      ],
+      "feat:spell": "Mage Armor",
+      "feat:ability": "CHA",
+      "class_equipment": "A",
+      "background_equipment": "A",
+      "languages": [
+        "Draconic",
+        "Elvish"
+      ]
+    }
+  },
+  {
+    "key": "quill-warlock",
+    "personality": "Charming, mysterious and a terrible liar; Quill keeps secrets badly and promises carefully.",
+    "backstory": "Quill was a small-time con artist who got in over his head and made a desperate bargain with a strange voice that offered to help. The voice kept its word, and now Quill has real magic instead of fake tricks, but he has no idea what his patron will one day ask in return. He has decided the best plan is to become someone worth keeping around. He adventures to learn more about the being he bargained with, and to do enough good that he never has to regret the deal.",
+    "draft": {
+      "name": "Quill Marrowby",
+      "class": "Warlock",
+      "species": "Tiefling",
+      "background": "Criminal",
+      "lineage": "Infernal",
+      "trait:Fiendish Legacy": "CHA",
+      "size": "Medium",
+      "ability_method": "standard",
+      "scores": {
+        "CHA": 15,
+        "CON": 14,
+        "DEX": 13,
+        "WIS": 12,
+        "INT": 10,
+        "STR": 8
+      },
+      "increase": {
+        "CON": 2,
+        "DEX": 1
+      },
+      "skills": [
+        "Arcana",
+        "Investigation"
+      ],
+      "feature:Eldritch Invocations": "Armor of Shadows",
+      "cantrips": [
+        "Eldritch Blast",
+        "Minor Illusion"
+      ],
+      "spells": [
+        "Hex",
+        "Hideous Laughter"
+      ],
+      "class_equipment": "A",
+      "background_equipment": "A",
+      "languages": [
+        "Elvish",
+        "Goblin"
+      ]
+    }
+  },
+  {
+    "key": "tibbet-wizard",
+    "personality": "Brilliant, chatty and endlessly curious; Tibbet takes notes on everything, including the monsters trying to eat him.",
+    "backstory": "Tibbet grew up in a family of clockmakers, but he was always more interested in why things worked than in fixing them. When he found an old spellbook hidden inside a broken grandfather clock, he taught himself his first spells by candlelight. The book's last pages are torn out, and he is certain the rest of it is out there somewhere. He adventures to find those missing pages, fill his own spellbook and see every wonder the world has to offer.",
+    "draft": {
+      "name": "Tibbet Inkwell",
+      "class": "Wizard",
+      "species": "Gnome",
+      "background": "Sage",
+      "lineage": "Rock Gnome",
+      "trait:Gnomish Lineage": "INT",
+      "ability_method": "standard",
+      "scores": {
+        "INT": 15,
+        "CON": 14,
+        "DEX": 13,
+        "WIS": 12,
+        "CHA": 10,
+        "STR": 8
+      },
+      "increase": {
+        "INT": 2,
+        "CON": 1
+      },
+      "skills": [
+        "Investigation",
+        "Insight"
+      ],
+      "cantrips": [
+        "Fire Bolt",
+        "Mage Hand",
+        "Ray of Frost"
+      ],
+      "spellbook": [
+        "Magic Missile",
+        "Shield",
+        "Mage Armor",
+        "Sleep",
+        "Detect Magic",
+        "Feather Fall"
+      ],
+      "spells": [
+        "Magic Missile",
+        "Shield",
+        "Mage Armor",
+        "Sleep"
+      ],
+      "feat:cantrips": [
+        "Light",
+        "Message"
+      ],
+      "feat:spell": "Find Familiar",
+      "feat:ability": "INT",
+      "class_equipment": "A",
+      "background_equipment": "A",
+      "languages": [
+        "Gnomish",
+        "Dwarvish"
+      ]
+    }
+  }
+]

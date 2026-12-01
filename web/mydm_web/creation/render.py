@@ -24,8 +24,12 @@ def _row(cells):
     return "| " + " | ".join(str(c) for c in cells) + " |"
 
 
-def render_md(c):
-    """The character sheet markdown for a rules.build() character."""
+def render_md(c, personality=None, backstory=None):
+    """The character sheet markdown for a rules.build() character.
+
+    A picked premade (S7) passes its personality and backstory; they go under
+    "Backstory & Notes", which sheet.parse() reads as notes.
+    """
     parts = [
         f"# {c['name']}\n",
         _identity(c),
@@ -39,8 +43,17 @@ def render_md(c):
         parts.append(_slots(c["spellcasting"]))
     if c["spellcasting"] or c.get("innate_spells"):
         parts.append(_spells(c))
-    parts += [_features(c), _inventory(c), "## Backstory & Notes\n"]
+    parts += [_features(c), _inventory(c), _notes(personality, backstory)]
     return "\n".join(parts)
+
+
+def _notes(personality, backstory):
+    lines = ["## Backstory & Notes"]
+    for label, text in (("Personality", personality), ("Backstory", backstory)):
+        text = " ".join((text or "").split())
+        if text:
+            lines.append(f"- **{label}:** {text}")
+    return "\n".join(lines + [""])
 
 
 def _identity(c):

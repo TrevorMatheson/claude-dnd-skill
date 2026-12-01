@@ -158,3 +158,24 @@ body {
 
 .sheet-page { max-width: 760px; margin: 0 auto; }
 .sheet-title { margin-bottom: 0.25rem; overflow-wrap: anywhere; }
+
+/* ── Premades (S7) ── */
+.premade-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0.25rem 0 0; }
+.premades { max-width: 40rem; margin: 0 auto; }
+.premade-list { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: 0.9rem; }
+.premade-card {
+  padding: 1rem 1.1rem; border-radius: 12px; min-width: 0;
+  border: 1px solid var(--panel-line, rgba(241, 235, 225, .22)); background: rgba(255, 255, 255, 0.04);
+}
+.premade-card .char-name { margin: 0; font-weight: normal; }
+.premade-card p { margin: 0.45rem 0 0; }
+.premade-card .char-line { margin-top: 0.2rem; }
+.premade-stats { display: flex; flex-wrap: wrap; gap: 0.4rem; font-size: 0.85rem; }
+.premade-stats span { padding: 0.1rem 0.55rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18); opacity: 0.9; }
+.premade-summary { font-style: italic; }
+.premade-story { margin-top: 0.5rem; font-size: 0.95rem; }
+.premade-story summary { cursor: pointer; padding: 0.4rem 0; opacity: 0.85; }
+.premade-story p { opacity: 0.9; }
+.premade-pick { margin-top: 0.8rem; }
+.premade-pick .btn-primary { width: 100%; }
+@media (min-width: 560px) { .premade-pick .btn-primary { width: auto; } }
