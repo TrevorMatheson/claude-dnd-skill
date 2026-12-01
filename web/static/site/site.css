@@ -1,11 +1,31 @@
 /* The site uses the game's theme tokens (tokens.css), so it and the TV look like one product. */
 html, body { margin: 0; }
 body {
-  font-family: "Literata", Georgia, serif;
+  font-family: var(--f-body, "Literata", Georgia, serif);
   background: var(--bg, #14110f);
   color: var(--ink, #efe6d8);
   min-height: 100vh;
 }
 .site-head { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; }
-.site-name { font-family: "Fraunces", Georgia, serif; font-size: 1.5rem; color: inherit; text-decoration: none; }
+.site-name { font-family: var(--f-display, "Fraunces", Georgia, serif); font-size: 1.5rem; color: inherit; text-decoration: none; }
 .site-main { max-width: 64rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+
+.site-nav { display: flex; gap: 1rem; align-items: center; }
+.inline-form { display: inline; margin: 0; }
+.link-button { background: none; border: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
+.card { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--panel-line, rgba(241, 235, 225, .22)); border-radius: 12px; padding: 1.5rem; }
+.auth-card { max-width: 26rem; margin: 2rem auto; }
+.auth-card h1 { font-family: var(--f-display, "Fraunces", Georgia, serif); margin-top: 0; }
+.auth-card form { display: grid; gap: 1rem; }
+.auth-card label { display: grid; gap: 0.35rem; }
+.auth-card label.check { display: flex; gap: 0.5rem; align-items: center; }
+.auth-card input[type=email], .auth-card input[type=password] {
+  font: inherit; padding: 0.7rem 0.8rem; border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.25); color: inherit;
+}
+.auth-card button[type=submit] {
+  font: inherit; padding: 0.8rem; border-radius: 8px; border: 0; cursor: pointer;
+  background: var(--accent, #e06a55); color: #1a1410; font-weight: 600;
+}
+.form-error { color: #ffb4a8; margin: 0 0 0.5rem; }
+.aside { opacity: 0.8; font-size: 0.95rem; }

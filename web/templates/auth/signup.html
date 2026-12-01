@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Sign up · MyDM{% endblock %}
+{% block content %}
+<section class="card auth-card">
+  <h1>Make an account</h1>
+  {% for e in errors or [] %}<p class="form-error" role="alert">{{ e }}</p>{% endfor %}
+  <form method="post" action="{{ url_for('auth.signup') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Email
+      <input type="email" name="email" value="{{ email or '' }}" autocomplete="email" required>
+    </label>
+    <label>Password
+      <input type="password" name="password" autocomplete="new-password" minlength="8" required>
+    </label>
+    <label class="check">
+      <input type="checkbox" name="over_13" value="y" required>
+      I'm 13 or older
+    </label>
+    <button type="submit">Sign up</button>
+  </form>
+  <p class="aside">Already have one? <a href="{{ url_for('auth.signin') }}">Sign in</a>.
+    Under 13? Ask the host for the room code and join as a guest.</p>
+</section>
+{% endblock %}

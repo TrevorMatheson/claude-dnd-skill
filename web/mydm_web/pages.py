@@ -1,10 +1,17 @@
 """Plain pages: /healthz and the read-only game theme files."""
-from flask import Blueprint, abort, current_app, jsonify, send_from_directory
+from flask import (Blueprint, abort, current_app, jsonify, render_template,
+                   send_from_directory)
 from werkzeug.security import safe_join
 
 from . import db, game
 
 bp = Blueprint("pages", __name__)
+
+
+@bp.get("/")
+def home():
+    """The home screen (D9). S3 fills in the phone, host and signed-out options."""
+    return render_template("home.html")
 
 
 @bp.get("/healthz")

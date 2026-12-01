@@ -108,3 +108,99 @@ def app(make_app):
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+# ── Account helpers (S2 onward) ──────────────────────────────────────────────
+# Route and field names the S2 tests assume (see web/tests/test_auth.py):
+#   GET/POST /signup  fields: email, password, over_13 (checkbox, value "y")
+#   GET/POST /signin  fields: email, password
+#   POST     /signout
+#   Flask-WTF hidden field: csrf_token
+
+import re as _re
+
+_CSRF_RE = _re.compile(
+    r'<input[^>]*name="csrf_token"[^>]*value="([^"]+)"'
+    r'|<input[^>]*value="([^"]+)"[^>]*name="csrf_token"'
+)
+
+
+def csrf_from(html: str) -> str:
+    """The CSRF token from a rendered form; fails the test if there is none."""
+    m = _CSRF_RE.search(html)
+    assert m, "no csrf_token hidden field in the rendered form"
+    return m.group(1) or m.group(2)
+
+
+def form_token(client, path: str) -> str:
+    resp = client.get(path)
+    assert resp.status_code == 200, f"GET {path} gave {resp.status_code}"
+    token = csrf_from(resp.get_data(as_text=True))
+    client.mydm_last_csrf = token
+    return token
+
+
+def signup(client, email, password, over_13=True):
+    data = {"csrf_token": form_token(client, "/signup"),
+            "email": email, "password": password}
+    if over_13:
+        data["over_13"] = "y"
+    return client.post("/signup", data=data)
+
+
+def signin(client, email, password, **kw):
+    data = {"csrf_token": form_token(client, "/signin"),
+            "email": email, "password": password}
+    return client.post("/signin", data=data, **kw)
+
+
+def signout(client):
+    """POST /signout with the session's CSRF token.
+
+    The token comes from /signin if it still renders a form while signed in;
+    otherwise the last token this client read (same session) is reused.
+    """
+    resp = client.get("/signin")
+    if resp.status_code == 200 and "csrf_token" in resp.get_data(as_text=True):
+        token = csrf_from(resp.get_data(as_text=True))
+    else:
+        token = getattr(client, "mydm_last_csrf", None)
+        assert token, "no CSRF token available to sign out with"
+    return client.post("/signout", data={"csrf_token": token})
+
+
+def signed_in_user_id(client):
+    """Flask-Login keeps the signed-in user's id in the session as _user_id."""
+    with client.session_transaction() as sess:
+        return sess.get("_user_id")
+
+
+def dispose_app(app):
+    """Release SQLite file handles so Windows can clean up tmp dirs."""
+    for value in list(app.extensions.values()) + [app.config.get("MYDM_ENGINE")]:
+        dispose = getattr(value, "dispose", None)
+        if callable(dispose):
+            try:
+                dispose()
+            except Exception:
+                pass
+
+
+def users_by_email(app, email):
+    from mydm_web.models import User
+    import sqlalchemy as _sa
+    with app.extensions["mydm_sessions"]() as s:
+        return list(s.scalars(_sa.select(User).where(User.email == email)))
+
+
+@pytest.fixture
+def csrf_app(make_app):
+    """An app with CSRF on, as in production (TESTING must not turn it off)."""
+    app = make_app(WTF_CSRF_ENABLED=True)
+    yield app
+    dispose_app(app)
+
+
+@pytest.fixture
+def csrf_client(csrf_app):
+    return csrf_app.test_client()
