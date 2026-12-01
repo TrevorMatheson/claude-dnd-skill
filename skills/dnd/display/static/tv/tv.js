@@ -49,6 +49,10 @@
     token, voice,
     unlockAudio: () => audio.unlock().then(() => { if (audio.isUnlocked()) tapBtn.hidden = true; }),
   });
+  // Pass the mic (D6, D7): who's talking and who's next, and the narration
+  // drops to about 30% while someone holds the mic. Text keeps typing.
+  const micBadge = TV.mic.mount(document.getElementById('tv-mic'));
+  TV.audioLevel = () => audio.level();
   const devices = TV.devices.mount(document.getElementById('tv-devices'), TV.devices.makeDeviceModel(), { token });
   const sceneLabel = document.getElementById('scene-indicator');
 
@@ -104,6 +108,12 @@
       if (!voiceOn) { feed.settle(); tapBtn.hidden = true; }
     }
     if (Array.isArray(p.read_actions)) voice.readActions(p.read_actions);
+    if (p.mic && typeof p.mic === 'object') {
+      try {
+        micBadge.apply(p.mic);
+        audio.duck(TV.mic.duckLevel(p.mic));
+      } catch (err) { console.error('tv: mic failed', err); }
+    }
     if (p.display && typeof p.display === 'object') {
       config = p.display.config || null;
       if (config && config.voice) voice.setSettings(config.voice);

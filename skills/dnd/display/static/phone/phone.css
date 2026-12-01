@@ -240,13 +240,31 @@ body[data-layout="desktop"] #pane-map { grid-area: map; border-top: 1px solid va
 .unsent-x { min-height: 36px; min-width: 36px; background: none; border: 0; color: var(--ink-dim); }
 #wait-banner { white-space: normal; overflow: visible; text-overflow: clip; }
 
-/* ── Talk (D15): the old page's button, in its own slot ────────────────── */
-.talk-slot { margin-top: 14px; }
-.talk-btn { min-height: calc(var(--tap) + 8px); width: 100%; background: var(--bg-raise);
-  border: 1px solid var(--you); color: var(--you); font-size: 1.1rem; font-weight: 600; }
-.talk-btn.recording { background: #b8432f; border-color: #b8432f; color: #fff; }
-.talk-btn.taken, .talk-btn.busy { opacity: .6; }
-.talk-note { font-size: .85rem; color: var(--accent); margin-top: 6px; }
+/* ── Pass the mic: hold to talk, right under the Send box ──────────────── */
+.talk-slot { margin: 10px 0 14px; }
+/* A press is a hold: no scrolling, text selection or long-press menu. */
+.talk-btn { min-height: calc(var(--tap) + 16px); width: 100%; background: var(--bg-raise);
+  border: 1px solid var(--you); color: var(--you); font-size: 1.1rem; font-weight: 600;
+  touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent; }
+.talk-btn.recording, .talk-btn.locked { background: #b8432f; border-color: #b8432f; color: #fff; }
+.talk-btn.locked { box-shadow: 0 0 0 3px rgba(184, 67, 47, .35); }
+.talk-btn.turn { background: var(--you); color: #1a120e; animation: talk-pulse 1s ease-in-out 3; }
+.talk-btn.waiting, .talk-btn.sending, .talk-btn.loading { opacity: .75; }
+.talk-btn.taken, .talk-btn.queued { border-style: dashed; color: var(--ink-dim); border-color: var(--line); }
+.talk-btn.off, .talk-btn.insecure, .talk-btn.blocked { color: var(--ink-dim); border-color: var(--line); }
+.talk-btn:disabled { opacity: .6; }
+@keyframes talk-pulse { 50% { box-shadow: 0 0 0 6px rgba(241, 235, 225, .18); } }
+.talk-note { font-size: .85rem; color: var(--accent); margin-top: 6px; overflow-wrap: anywhere; }
+.talk-undo { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--you); background: var(--bg-raise); }
+.talk-said { margin: 0 0 8px; overflow-wrap: anywhere; }
+.talk-count { height: 3px; background: var(--you); transform-origin: left; transform: scaleX(1); }
+.talk-count.run { animation: talk-count 3s linear forwards; }
+@keyframes talk-count { to { transform: scaleX(0); } }
+.talk-undo-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.talk-undo-row .muted { flex: 1 1 auto; }
+.talk-undo-row .btn { min-height: var(--tap); padding: 0 16px; }
+@media (prefers-reduced-motion: reduce) { .talk-btn.turn { animation: none; } }
 
 /* ── Hand edits (D8): low-key steppers under a section ─────────────────── */
 .sheet-note { padding: 8px 12px; margin-bottom: 8px; border-left: 3px solid var(--you); font-size: .9rem; }

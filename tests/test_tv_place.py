@@ -476,7 +476,7 @@ const TV = {
   page: { token: '', voiceOn: false },
   voice: {
     makeWebAudio: () => ({ unlock: () => Promise.resolve(), isUnlocked: () => true,
-      decode: () => Promise.resolve({}), play: () => Promise.resolve(), stop() {} }),
+      decode: () => Promise.resolve({}), play: () => Promise.resolve(), stop() {}, duck() {} }),
     makeVoice: () => ({ readActions() {}, setSettings() {}, reset() {} }),
   },
   feed: { makeFeedModel: () => ({}), mount: () => ({ apply() {}, settle() {}, render() {}, type() {} }) },
@@ -484,6 +484,7 @@ const TV = {
   panels: { mount: () => ({ render() {} }), makeWaitModel: () => ({ apply() {} }) },
   layout: { resolve: () => ({ mode: 'story', left: [], right: [] }), apply() {} },
   stream: { connect(url, fn) { onPayload = fn; } },
+  mic: { mount: () => ({ apply() {} }), duckLevel: () => 1 },
   bg: %(bg)s,
 };
 globalThis.window = { TV, addEventListener() {}, removeEventListener() {} };

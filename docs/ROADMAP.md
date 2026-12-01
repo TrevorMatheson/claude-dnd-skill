@@ -277,6 +277,9 @@ old page; S17 (switching `/`) waits on one real game night on `/tv`. The other f
    table check (a game night on `/phone`) is next.
 3. **Pass the mic** — `docs/specs/2026-11-18-pass-the-mic.md` (approved):
    hold-to-talk on `/phone`, auto-send with undo, queue, typing always there.
+   Built on `claude/pass-the-mic-3bbf41` (on top of the phone sheet); a real
+   phone test, the AC9 timing run and a game night where players mostly speak
+   are next.
 4. **Scene backgrounds** — `docs/specs/2026-11-18-scene-backgrounds.md`
    (built on `claude/scene-backgrounds-00cc33`): mood layers plus a picture
    of the place. The Gemini image trial passed (D17), so pictures are made

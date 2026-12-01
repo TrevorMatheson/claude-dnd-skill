@@ -955,5 +955,173 @@ v = makeVoice(deps({{ onPlay: (p, n) => {{ if (n === 1) later(30, () => {{
         self.assertEqual([(t["seq"], t["instant"]) for t in res["type"]], [(11, True)])
 
 
+# ── (9) Pass the mic S9 / AC5: makeWebAudio ducks narration ──────────────
+#
+# makeWebAudio() gains duck(level) and level():
+#   duck(level)  sets a second GainNode, between the volume gain and the
+#                speakers, to `level` with a short ramp (setTargetAtTime or a
+#                linear/exponential ramp), so it acts on a clip already
+#                playing. Safe to call before any clip (the context and its
+#                nodes are made on demand) and the level sticks for later
+#                clips.
+#   level()      the effective level = the volume of the clip playing (or
+#                last played; 1 before any) x the duck level.
+# makeVoice is untouched (its tests above stay as they are).
+#
+# The fake AudioContext below sets a param's value at once on a ramp (as if
+# the ramp has finished); the path from each source to the destination is
+# walked through `connect` calls, and the product of every GainNode's value
+# on it is what that clip sounds at.
+
+_WEBAUDIO_PRELUDE = r"""
+class FakeParam {
+  constructor(v) { this.value = v; this.ramps = []; }
+  setTargetAtTime(v, t, tc) { this.value = v; this.ramps.push(['setTargetAtTime', v]); return this; }
+  linearRampToValueAtTime(v, t) { this.value = v; this.ramps.push(['linear', v]); return this; }
+  exponentialRampToValueAtTime(v, t) { this.value = v; this.ramps.push(['exponential', v]); return this; }
+  setValueAtTime(v, t) { this.value = v; return this; }
+  cancelScheduledValues() { return this; }
+  cancelAndHoldAtTime() { return this; }
+}
+const gains = [];
+class FakeNode {
+  constructor(kind) { this.kind = kind; this.out = []; }
+  connect(n) { this.out.push(n); return n; }
+  disconnect() { this.out = []; }
+}
+class FakeContext {
+  constructor() {
+    this.state = 'running'; this.currentTime = 0; this.sources = [];
+    this.destination = new FakeNode('destination');
+  }
+  resume() { return Promise.resolve(); }
+  createGain() { const g = new FakeNode('gain'); g.gain = new FakeParam(1); gains.push(g); return g; }
+  createBuffer(ch, len, rate) { return { duration: len / rate, getChannelData: () => new Float32Array(len) }; }
+  createBufferSource() {
+    const s = new FakeNode('source');
+    s.start = () => {}; s.stop = () => { if (s.onended) s.onended(); };
+    this.sources.push(s);
+    return s;
+  }
+}
+globalThis.window = globalThis;
+globalThis.AudioContext = FakeContext;
+const mod = require(%(voice)s);
+const a = mod.makeWebAudio();
+const clip = () => a.decode(new Int16Array(2400).buffer);   // 100 ms
+// The product of the gains on the way from a source to the speakers; null when
+// it never reaches them. `hops` counts the GainNodes passed.
+function path(node, prod, hops) {
+  if (node.kind === 'destination') return { prod, hops };
+  for (const n of node.out) {
+    const r = path(n, n.kind === 'gain' ? prod * n.gain.value : prod, hops + (n.kind === 'gain' ? 1 : 0));
+    if (r) return r;
+  }
+  return null;
+}
+const ctx = () => a.context();
+const out = {};
+function done() { console.log(JSON.stringify(out)); process.exit(0); }
+"""
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class TestWebAudioDuck(unittest.TestCase):
+
+    def run_audio(self, body: str) -> dict:
+        if not VOICE_JS.exists():
+            self.fail("not built yet: static/tv/voice.js")
+        script = _WEBAUDIO_PRELUDE % {"voice": json.dumps(str(VOICE_JS))} + body
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+            f.write(script)
+            path = f.name
+        try:
+            r = subprocess.run([NODE, path], capture_output=True, text=True, encoding="utf-8", timeout=30)
+        finally:
+            pathlib.Path(path).unlink(missing_ok=True)
+        if r.returncode != 0:
+            self.fail("node failed:\n" + (r.stderr or r.stdout)[-1500:])
+        return json.loads([ln for ln in r.stdout.splitlines() if ln.strip()][-1])
+
+    def test_has_duck_and_level(self):
+        res = self.run_audio("out.duck = typeof a.duck; out.level = typeof a.level; done();")
+        self.assertEqual(res, {"duck": "function", "level": "function"})
+
+    def test_level_is_30_percent_after_duck_at_volume_1(self):
+        res = self.run_audio("""
+a.play(clip(), { gain: 1 });
+out.before = a.level();
+a.duck(0.3);
+out.after = a.level();
+a.duck(1);
+out.released = a.level();
+done();
+""")
+        self.assertAlmostEqual(res["before"], 1)
+        self.assertAlmostEqual(res["after"], 0.3)
+        self.assertAlmostEqual(res["released"], 1)
+
+    def test_level_is_volume_times_duck(self):
+        res = self.run_audio("""
+a.play(clip(), { gain: 0.7 });
+a.duck(0.3);
+out.level = a.level();
+done();
+""")
+        self.assertAlmostEqual(res["level"], 0.21)
+
+    def test_duck_acts_on_a_clip_already_playing(self):
+        res = self.run_audio("""
+a.play(clip(), { gain: 0.7 });              // never ends in the fake
+const src = ctx().sources[0];
+out.start = path(src, 1, 0);
+a.duck(0.3);
+out.ducked = path(src, 1, 0);
+a.duck(1);
+out.back = path(src, 1, 0);
+done();
+""")
+        self.assertIsNotNone(res["start"], "the clip never reaches the speakers")
+        self.assertGreaterEqual(res["ducked"]["hops"], 2,
+                                "a second GainNode must sit between the volume gain and the speakers")
+        self.assertAlmostEqual(res["start"]["prod"], 0.7)
+        self.assertAlmostEqual(res["ducked"]["prod"], 0.21)
+        self.assertAlmostEqual(res["back"]["prod"], 0.7)
+
+    def test_duck_before_any_clip_sticks(self):
+        res = self.run_audio("""
+a.duck(0.3);
+a.play(clip(), { gain: 1 });
+out.level = a.level();
+out.path = path(ctx().sources[0], 1, 0);
+a.play(clip(), { gain: 0.7 });              // the next clip at a new volume
+out.level2 = a.level();
+out.path2 = path(ctx().sources[1], 1, 0);
+done();
+""")
+        self.assertAlmostEqual(res["level"], 0.3)
+        self.assertAlmostEqual(res["path"]["prod"], 0.3)
+        self.assertAlmostEqual(res["level2"], 0.21)
+        self.assertAlmostEqual(res["path2"]["prod"], 0.21)
+
+    def test_duck_ramps_rather_than_jumps(self):
+        res = self.run_audio("""
+a.play(clip(), { gain: 1 });
+a.duck(0.3);
+out.ramps = gains.map((g) => g.gain.ramps).filter((r) => r.some((x) => Math.abs(x[1] - 0.3) < 1e-9));
+done();
+""")
+        self.assertTrue(res["ramps"], "duck(0.3) should ramp a GainNode (setTargetAtTime), not jump")
+
+    def test_volume_still_sets_from_play(self):
+        # The volume rule stays per clip (makeVoice passes {gain} at clip start).
+        res = self.run_audio("""
+a.play(clip(), { gain: 0.5 });
+out.level = a.level();
+done();
+""")
+        self.assertAlmostEqual(res["level"], 0.5)
+
+
 if __name__ == "__main__":
     unittest.main()
