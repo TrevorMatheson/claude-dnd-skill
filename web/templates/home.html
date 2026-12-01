@@ -1,9 +1,40 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>MyDM</h1>
-{% if current_user.is_authenticated %}
-  <p>Signed in as {{ current_user.email }}.</p>
-{% else %}
-  <p><a href="{{ url_for('auth.signin') }}">Sign in</a> · <a href="{{ url_for('auth.signup') }}">Sign up</a></p>
-{% endif %}
+<section class="home">
+  <h1 class="home-title">Your table is ready.</h1>
+
+  {% if current_user.is_authenticated %}
+    <p class="home-hello">Signed in as {{ current_user.email }}.</p>
+
+    {# D9: a phone gets the player options; a wider screen gets the host options. #}
+    <nav class="home-phone home-options" aria-label="Player">
+      <a class="home-option primary" href="/join">Join a game<span>Type the room code from the TV</span></a>
+      <a class="home-option" href="/characters">My characters<span>Your heroes, ready to play</span></a>
+      <a class="home-option" href="/characters/new">New character<span>Build one with a helper, or pick a premade</span></a>
+    </nav>
+
+    <nav class="home-host home-options" aria-label="Host">
+      <a class="home-option primary" href="/campaigns">Campaigns<span>Make, shape and resume your games</span></a>
+      <a class="home-option" href="/characters">Characters<span>Yours, and new ones</span></a>
+      <a class="home-option" href="/campaigns#start">Start a session<span>Pick a campaign and get a room code</span></a>
+    </nav>
+  {% else %}
+    <div class="home-signed-out">
+      <form class="join-form" method="get" action="/join">
+        <label for="join-code">Got a room code?</label>
+        <div class="join-row">
+          <input id="join-code" name="code" inputmode="text" autocomplete="off"
+                 autocapitalize="characters" maxlength="4" placeholder="ABCD">
+          <button type="submit">Join</button>
+        </div>
+      </form>
+      <p class="home-account">
+        <a class="home-option primary" href="/signup">Sign up</a>
+        <a class="home-option" href="/signin">Sign in</a>
+      </p>
+    </div>
+  {% endif %}
+
+  <p class="home-demo"><button type="button" disabled>Try a demo <small>(coming soon)</small></button></p>
+</section>
 {% endblock %}

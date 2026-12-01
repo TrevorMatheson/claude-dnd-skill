@@ -29,3 +29,39 @@ body {
 }
 .form-error { color: #ffb4a8; margin: 0 0 0.5rem; }
 .aside { opacity: 0.8; font-size: 0.95rem; }
+
+/* Home (D9): phones get the player options, wider screens the host options. */
+.home { max-width: 40rem; margin: 1.5rem auto; }
+.home-title { font-family: var(--f-display, "Fraunces", Georgia, serif); font-size: clamp(1.8rem, 6vw, 2.6rem); margin: 0 0 0.5rem; }
+.home-hello { opacity: 0.8; }
+.home-options { display: grid; gap: 0.75rem; margin: 1.25rem 0; }
+.home-option {
+  display: block; padding: 1rem 1.1rem; border-radius: 12px; text-decoration: none; color: inherit;
+  border: 1px solid var(--panel-line, rgba(241, 235, 225, .22)); background: rgba(255, 255, 255, 0.04);
+  font-family: var(--f-display, "Fraunces", Georgia, serif); font-size: 1.2rem;
+}
+.home-option span { display: block; font-family: var(--f-body, "Literata", Georgia, serif); font-size: 0.9rem; opacity: 0.75; margin-top: 0.2rem; }
+.home-option.primary { border-color: var(--accent, #e06a55); }
+.home-option:hover, .home-option:focus-visible { background: rgba(255, 255, 255, 0.08); }
+.join-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; margin: 1.25rem 0; }
+.join-row { display: flex; gap: 0.5rem; }
+.join-row input {
+  flex: 1; min-width: 0; font: inherit; font-size: 1.4rem; letter-spacing: 0.3em; text-transform: uppercase;
+  padding: 0.7rem 0.8rem; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.25); color: inherit;
+}
+.join-row button, .home-demo button {
+  font: inherit; padding: 0.7rem 1.1rem; border-radius: 8px; border: 0; cursor: pointer;
+  background: var(--accent, #e06a55); color: #1a1410; font-weight: 600;
+}
+.home-account { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.home-account .home-option { text-align: center; }
+.home-demo button[disabled] { background: transparent; color: inherit; opacity: 0.6; cursor: default;
+  border: 1px dashed var(--panel-line, rgba(241, 235, 225, .22)); }
+
+.home-phone { display: grid; }
+.home-host { display: none; }
+@media (min-width: 701px) {
+  .home-phone { display: none; }
+  .home-host { display: grid; }
+}
