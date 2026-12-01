@@ -179,3 +179,53 @@ body {
 .premade-pick { margin-top: 0.8rem; }
 .premade-pick .btn-primary { width: 100%; }
 @media (min-width: 560px) { .premade-pick .btn-primary { width: auto; } }
+
+/* ── The companion panel (S8): beside the creator on wide screens, below it on phones ── */
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.creator-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+@media (min-width: 1000px) {
+  .creator-wrap { grid-template-columns: minmax(0, 40rem) minmax(0, 1fr); align-items: start; }
+  .creator-wrap .creator { margin: 0; }
+  .companion { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); }
+  .companion-jump { display: none; }
+}
+.companion-jump { margin: 0.5rem 0 0; font-size: 0.95rem; }
+.companion-jump a { color: var(--accent, #e06a55); }
+.notes-box { display: grid; gap: 1.1rem; border-top: 1px solid var(--panel-line, rgba(241, 235, 225, .22)); padding-top: 0.9rem; }
+.creator input[name=personality], .creator textarea[name=backstory], .companion-form textarea {
+  font: inherit; font-size: 16px; min-height: 44px; padding: 0.5rem 0.7rem; border-radius: 8px; width: 100%; min-width: 0; box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.25); color: inherit;
+}
+.creator textarea[name=backstory], .companion-form textarea { resize: vertical; line-height: 1.4; }
+@keyframes mydm-flash { from { background: rgba(224, 106, 85, .28); } to { background: transparent; } }
+.creator .flash { animation: mydm-flash 1.6s ease-out; border-radius: 8px; }
+
+.companion {
+  display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; box-sizing: border-box;
+  padding: 1rem; border-radius: 12px; border: 1px solid var(--panel-line, rgba(241, 235, 225, .22)); background: rgba(255, 255, 255, 0.04);
+}
+.companion-title { font-family: var(--f-display, "Fraunces", Georgia, serif); font-weight: normal; font-size: 1.3rem; margin: 0; }
+.companion-intro { margin: 0; font-size: 0.9rem; }
+.companion-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+/* Wide screens: the panel stays in view and its log scrolls; phones just scroll the page. */
+@media (min-width: 1000px) { .companion-log { overflow-y: auto; min-height: 0; flex: 1 1 auto; } }
+.cmsg { padding: 0.55rem 0.75rem; border-radius: 10px; max-width: 92%; overflow-wrap: anywhere; }
+.cmsg p { margin: 0; white-space: pre-wrap; }
+.cmsg-ai { background: rgba(255, 255, 255, 0.06); justify-self: start; }
+.cmsg-me { background: rgba(224, 106, 85, .16); justify-self: end; }
+.cchips { display: grid; gap: 0.4rem; margin-top: 0.55rem; }
+.cchip {
+  display: grid; gap: 0.15rem; text-align: left; min-height: 44px; padding: 0.5rem 0.7rem; border-radius: 10px; cursor: pointer;
+  font: inherit; color: inherit; background: rgba(0, 0, 0, 0.2); border: 1px solid var(--accent, #e06a55);
+}
+.cchip:hover, .cchip:focus-visible { background: rgba(224, 106, 85, .14); }
+.cchip-v { font-size: 0.95rem; overflow-wrap: anywhere; }
+.cchip-r { font-size: 0.85rem; opacity: 0.8; }
+.cchip-n { font-size: 0.8rem; font-weight: 600; }
+.cchip.used { border-color: var(--panel-line, rgba(241, 235, 225, .22)); }
+.cchip.used .cchip-n { color: #a8e0b0; }
+.cchip.stale .cchip-n { color: #ffb4a8; }
+.companion-status { margin: 0; font-size: 0.9rem; }
+.companion-status.thinking { font-style: italic; opacity: 0.85; }
+.companion-status.unavailable { border: 1px solid #ffb4a8; border-radius: 10px; padding: 0.5rem 0.75rem; color: #ffd9d2; background: rgba(224, 106, 85, .08); }
+.companion-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: end; }

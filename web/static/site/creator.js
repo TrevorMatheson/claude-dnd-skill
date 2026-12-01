@@ -6,6 +6,43 @@
 // field allows for the draft; POST /characters/roll makes a 4d6 roll and keeps
 // it in the session; POST /characters validates and saves. The page never
 // sends `rolled` — the server puts its own roll in.
+
+// A companion chip applied to a draft (plan S8). Pure: returns a NEW draft
+// that differs from `draft` only in chip.field, or null when the options do
+// not allow the chip. A one-value field is set; a multi-pick field gains the
+// one item (already there: unchanged; list full: the oldest item drops out).
+// Kept at top level, with no helpers from the page, so tests can run it alone.
+function applyChip(draft, options, chip) {
+  if (!chip || typeof chip !== 'object') return null;
+  const field = chip.field;
+  const value = chip.value;
+  const out = JSON.parse(JSON.stringify(draft));
+  if (field === 'name') {
+    if (typeof value !== 'string' || !value.trim() || value.trim().length > 60) return null;
+    out.name = value.trim();
+    return out;
+  }
+  if (field === 'scores' || field === 'increase') return null;
+  if (!options || !Object.prototype.hasOwnProperty.call(options, field)) return null;
+  const spec = options[field];
+  if (!spec || !Array.isArray(spec.values)) return null;
+  if (value === null || value === undefined || typeof value === 'object' || typeof value === 'boolean') return null;
+  const want = String(value).toLowerCase();
+  const hit = spec.values.find((v) => String(v).toLowerCase() === want);
+  if (hit === undefined) return null;
+  if (spec.pick === 1) {
+    out[field] = hit;
+    return out;
+  }
+  const cur = out[field];
+  const list = Array.isArray(cur) ? cur : (cur === null || cur === undefined || cur === '' ? [] : [cur]);
+  if (list.indexOf(hit) >= 0) return out;
+  while (list.length >= spec.pick) list.shift();
+  list.push(hit);
+  out[field] = list;
+  return out;
+}
+
 (function () {
   'use strict';
 
@@ -34,6 +71,12 @@
   let options = boot.options;
   let rolled = null;             // the server's roll, shown and assigned here only
   let optSeq = 0;
+  let trioSeq = 0;
+  // Did the player arrange the scores / the background bonus themselves? Then
+  // a new class, species or background keeps them; otherwise the new quick
+  // build's suggested arrangement is used.
+  let scoresTouched = false;
+  let increaseTouched = false;
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -201,6 +244,7 @@
     const scores = {};
     ABILS.forEach((b) => { scores[b] = p[asg[b]]; });
     draft.scores = scores;
+    scoresTouched = true;
     drawScores();
   });
 
@@ -210,6 +254,7 @@
     const a = b.dataset.pb;
     const v = Math.max(8, Math.min(15, draft.scores[a] + Number(b.dataset.d)));
     draft.scores = Object.assign({}, draft.scores, { [a]: v });
+    scoresTouched = true;
     drawScores();
   });
 
@@ -220,6 +265,7 @@
     const n = Number(s.value);
     if (n) inc[s.dataset.incr] = n; else delete inc[s.dataset.incr];
     draft.increase = inc;
+    increaseTouched = true;
     drawScores();
   });
 
@@ -341,24 +387,52 @@
   }
 
   // ── Class, species, background ───────────────────────────────────────────
-  ['class', 'species', 'background'].forEach((name) => {
-    form.elements[name].addEventListener('change', () => {
-      const body = { class: form.elements.class.value, species: form.elements.species.value,
-                     background: form.elements.background.value };
-      const keepMethod = draft.ability_method;
-      post('/characters/defaults', body).then(({ ok, j }) => {
-        if (!ok || !j.draft) { showErrors(j.errors || [{ field: name, message: 'That choice isn’t available.' }]); return; }
-        draft = j.draft;
-        draft.name = form.elements.name.value;
-        // Keep the method; the new defaults' ranking decides where scores go.
-        if (keepMethod === 'roll' && rolled) { draft.ability_method = 'roll'; assignRollByPriority(); }
-        else if (keepMethod === 'roll') draft.ability_method = 'roll';
-        else if (keepMethod === 'point_buy') draft.ability_method = 'point_buy';   // the array is a valid buy
+  // A new class, species or background (from its dropdown or a companion
+  // chip) keeps the name, the score method, the scores and bonus the player
+  // set, and every other pick that is still allowed; only picks the new
+  // choice makes invalid go back to the quick-build default.
+  function okFor(spec, v) {
+    const allowed = spec.values.map(String);
+    if (spec.pick === 1) return v != null && !Array.isArray(v) && allowed.includes(String(v));
+    return Array.isArray(v) && v.length === spec.pick && new Set(v.map(String)).size === v.length &&
+      v.every((x) => allowed.includes(String(x)));
+  }
+
+  function changeTrio(name) {
+    const seq = ++trioSeq;
+    const body = { class: form.elements.class.value, species: form.elements.species.value,
+                   background: form.elements.background.value };
+    const old = draft;
+    return post('/characters/defaults', body).then(({ ok, j }) => {
+      if (seq !== trioSeq) return null;
+      if (!ok || !j.draft) { showErrors(j.errors || [{ field: name, message: 'That choice isn’t available.' }]); return null; }
+      const fallback = j.draft;
+      const next = Object.assign({}, fallback);
+      next.name = form.elements.name.value;
+      next.ability_method = old.ability_method;
+      if (scoresTouched) next.scores = Object.assign({}, old.scores);
+      if (increaseTouched && old.background === next.background) next.increase = Object.assign({}, old.increase || {});
+      Object.keys(old).forEach((k) => { if (!KEEP.has(k) && k in fallback) next[k] = old[k]; });
+      draft = next;
+      if (draft.ability_method === 'roll' && rolled && !scoresTouched) assignRollByPriority();
+      return post('/characters/options', { draft: sendable() }).then((res) => {
+        if (seq !== trioSeq) return null;
+        if (res.ok && res.j.options) {
+          Object.keys(res.j.options).forEach((k) => {
+            if (OWN.has(k)) return;
+            const spec = res.j.options[k];
+            if (!okFor(spec, draft[k]) && okFor(spec, fallback[k])) draft[k] = fallback[k];
+          });
+        }
         clearErrors();
         options = null;
         return refreshOptions();
       });
     });
+  }
+
+  ['class', 'species', 'background'].forEach((name) => {
+    form.elements[name].addEventListener('change', () => { changeTrio(name); });
   });
 
   form.elements.name.addEventListener('input', () => { draft.name = form.elements.name.value; });
@@ -402,7 +476,8 @@
     draft.name = form.elements.name.value;
     saveBtn.disabled = true;
     saveNote.textContent = 'Saving…';
-    post('/characters', { draft: sendable() }).then(({ ok, j }) => {
+    post('/characters', { draft: sendable(), personality: form.elements.personality.value,
+                          backstory: form.elements.backstory.value }).then(({ ok, j }) => {
       if (ok && j.url) { saveNote.textContent = 'Saved.'; window.location.href = j.url; return; }
       saveNote.textContent = '';
       showErrors(j.errors || [{ field: '', message: 'That didn’t save. Try again.' }]);
@@ -411,6 +486,62 @@
       showErrors([{ field: '', message: 'Can’t reach the site. Try again.' }]);
     }).finally(() => { saveBtn.disabled = false; });
   });
+
+  // ── The companion panel (companion.js) ─────────────────────────────────
+  function flash(field) {
+    const box = form.querySelector(`[data-field="${CSS.escape(field)}"]`);
+    if (!box) return;
+    box.classList.remove('flash');
+    void box.offsetWidth;   // restart the animation
+    box.classList.add('flash');
+  }
+
+  // A tapped chip goes through the same setters the form's own controls use.
+  function tapChip(chip) {
+    if (!chip) return false;
+    if (chip.field === 'personality' || chip.field === 'backstory') {
+      const box = form.elements[chip.field];
+      if (typeof chip.value !== 'string' || !chip.value.trim()) return false;
+      box.value = box.maxLength > 0 ? chip.value.trim().slice(0, box.maxLength) : chip.value.trim();
+      flash(chip.field);
+      return true;
+    }
+    const next = applyChip(draft, options, chip);
+    if (!next) return false;
+    const f = chip.field;
+    if (f === 'name') {
+      form.elements.name.value = next.name;
+      draft.name = next.name;
+    } else if (f === 'class' || f === 'species' || f === 'background') {
+      form.elements[f].value = next[f];
+      changeTrio(f);
+    } else if (f === 'ability_method') {
+      form.querySelector(`input[name="ability_method"][value="${CSS.escape(next[f])}"]`).checked = true;
+      setMethod(next[f]);
+    } else {
+      draft = next;
+      drawMore();
+      refreshOptions();
+      const more = document.getElementById('more');
+      if (more) more.open = true;
+    }
+    flash(f);
+    return true;
+  }
+
+  const PLAIN = { name: 'Name', personality: 'Personality', backstory: 'Backstory',
+                  class: 'Class', species: 'Species', background: 'Background' };
+  function chipLabel(chip) {
+    const f = chip.field;
+    return { field: PLAIN[f] || fieldLabel(f), value: valueLabel(f, chip.value) };
+  }
+
+  window.MyDMCreator = {
+    draft: () => sendable(),
+    notes: () => ({ personality: form.elements.personality.value, backstory: form.elements.backstory.value }),
+    applyChip: tapChip,
+    chipLabel,
+  };
 
   // ── Start ────────────────────────────────────────────────────────────────
   form.querySelector(`input[name="ability_method"][value="${draft.ability_method}"]`).checked = true;

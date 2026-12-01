@@ -135,6 +135,7 @@ def new():
         "characters/new.html", ruleset=RULESET, draft=draft, options=opts,
         classes=opts["class"]["values"], species=opts["species"]["values"],
         backgrounds=opts["background"]["values"],
+        personality_max=rules.PERSONALITY_MAX, backstory_max=rules.BACKSTORY_MAX,
         boot={"ruleset": RULESET, "draft": draft, "options": opts, "labels": _labels(),
               "standard_array": list(rules.STANDARD_ARRAY),
               "point_buy": {"cost": rules.POINT_BUY_COST, "budget": rules.POINT_BUY_BUDGET}},
@@ -197,20 +198,47 @@ def roll():
     return jsonify({"rolled": rolled})
 
 
+_NOTES = {"personality": ("Personality", rules.PERSONALITY_MAX),
+          "backstory": ("Backstory", rules.BACKSTORY_MAX)}
+
+
+def _notes_from(body):
+    """The optional personality and backstory sent beside the draft (plan S8).
+
+    They live in Character.data, not in the draft, so rules.validate() never
+    sees them. Returns (notes, errors); blank text is left out.
+    """
+    notes, errors = {}, []
+    for key, (label, cap) in _NOTES.items():
+        value = body.get(key)
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            errors.append({"field": key, "code": "not_allowed", "message": f"{label} must be text."})
+        elif len(value.strip()) > cap:
+            errors.append({"field": key, "code": "too_long",
+                           "message": f"Keep the {label.lower()} to {cap} characters."})
+        elif value.strip():
+            notes[key] = value.strip()
+    return notes, errors
+
+
 @bp.post("")
 def create():
-    draft = _draft_from(_json_body())
+    body = _json_body()
+    draft = _draft_from(body)
     if draft is None:
         return _bad("Send a draft.")
+    notes, note_errors = _notes_from(body)
     draft = _with_server_roll(draft)
-    errors = rules.validate(RULESET, draft)
+    errors = rules.validate(RULESET, draft) + note_errors
     if errors:
         return jsonify({"errors": errors}), 400
     built = rules.build(RULESET, draft)
     now = dt.datetime.now(dt.timezone.utc)
     with _sessions()() as s:
         ch = Character(owner_user_id=_uid(), name=draft["name"].strip(),
-                       data={"choices": draft, "built": built},
+                       data={"choices": draft, "built": built, **notes},
                        created_at=now, updated_at=now)
         s.add(ch)
         s.commit()

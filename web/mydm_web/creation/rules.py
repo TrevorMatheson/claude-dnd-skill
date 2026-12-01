@@ -39,6 +39,9 @@ SCORE_CAP = 20
 LEVEL = 1
 PROFICIENCY_BONUS = 2
 NAME_MAX = 60
+# Optional notes saved beside the draft (Character.data), not inside it (plan S8).
+PERSONALITY_MAX = 200
+BACKSTORY_MAX = 1500
 # The name becomes a markdown heading and a file name (<Name>.md).
 _BAD_NAME = re.compile(r'[\x00-\x1f\x7f-\x9f/\\:*?"<>|#\[\]`]')
 # The fields that hold dicts or free text rather than picks from a list.

@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% block title %}New character · MyDM{% endblock %}
 {% block content %}
+<div class="creator-wrap">
 <section class="creator">
   <nav class="crumbs"><a href="/characters">← My characters</a></nav>
   <h1 class="page-title">New character</h1>
   <p class="aside">Quick build: pick a class, species and background. Everything else is filled in for you, and you can change any of it under “More choices”. Rules: D&amp;D {{ ruleset }} (SRD 5.2.1).</p>
   <p class="premade-link"><a class="btn-secondary" href="/characters/premades">Pick a premade</a> <span class="aside">Ready-made heroes, one per class.</span></p>
+  <p class="companion-jump"><a href="#companion">Need ideas? Ask the companion</a></p>
 
   <div id="creator-errors" class="form-errors" role="alert" hidden></div>
 
@@ -61,12 +63,41 @@
       <div id="more-body" class="more-body"></div>
     </details>
 
+    <div class="notes-box">
+      <label class="field" data-field="personality">
+        <span class="field-l">Personality <small>(optional)</small></span>
+        <input name="personality" maxlength="{{ personality_max }}" autocomplete="off" placeholder="One line: how do they act?">
+        <span class="field-err" hidden></span>
+      </label>
+      <label class="field" data-field="backstory">
+        <span class="field-l">Backstory <small>(optional)</small></span>
+        <textarea name="backstory" rows="4" maxlength="{{ backstory_max }}" placeholder="A few sentences: where do they come from, and why adventure?"></textarea>
+        <span class="field-err" hidden></span>
+      </label>
+    </div>
+
     <div class="save-row">
       <button type="submit" id="save-btn" class="btn-primary">Save character</button>
       <span id="save-note" class="save-note" aria-live="polite"></span>
     </div>
   </form>
 </section>
+
+<aside id="companion" class="companion" aria-labelledby="companion-title">
+  <h2 id="companion-title" class="companion-title">Companion</h2>
+  <p class="aside companion-intro">A friend at the table with ideas. Its suggestions only change your character when you tap one.</p>
+  <ol id="companion-log" class="companion-log" aria-live="polite">
+    <li class="cmsg cmsg-ai"><p>Hi! Tell me an idea for your character, like “a grumpy dwarf who used to be a baker”, or ask me about any choice.</p></li>
+  </ol>
+  <p id="companion-status" class="companion-status" role="status" hidden></p>
+  <form id="companion-form" class="companion-form">
+    <label for="companion-input" class="visually-hidden">Message the companion</label>
+    <textarea id="companion-input" name="message" rows="2" maxlength="1500" placeholder="Pitch an idea or ask a question"></textarea>
+    <button type="submit" id="companion-send" class="btn-primary">Send</button>
+  </form>
+</aside>
+</div>
 <script id="creator-boot" type="application/json">{{ boot|tojson }}</script>
 <script src="{{ url_for('static', filename='site/creator.js') }}"></script>
+<script src="{{ url_for('static', filename='site/companion.js') }}"></script>
 {% endblock %}
