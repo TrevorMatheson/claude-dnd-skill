@@ -37,4 +37,7 @@ def create_app(config=None) -> Flask:
 
     from .pages import bp as pages_bp
     app.register_blueprint(pages_bp)
+
+    from .creation.routes import bp as characters_bp
+    app.register_blueprint(characters_bp)
     return app

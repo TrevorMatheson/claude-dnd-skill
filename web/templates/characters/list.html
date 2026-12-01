@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}My characters · MyDM{% endblock %}
+{% block content %}
+<section class="chars">
+  <div class="page-head">
+    <h1 class="page-title">My characters</h1>
+    <a class="btn-primary" href="/characters/new">New character</a>
+  </div>
+  {% if characters %}
+    <ul class="char-list">
+      {% for ch in characters %}
+        <li><a class="char-card" href="/characters/{{ ch.id }}">
+          <span class="char-name">{{ ch.name }}</span>
+          <span class="char-line">{{ ch.line }}</span>
+        </a></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">No characters yet. <a href="/characters/new">Build your first one</a> — it takes a minute.</p>
+  {% endif %}
+  <p class="aside"><a href="/">Back home</a></p>
+</section>
+{% endblock %}

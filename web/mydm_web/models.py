@@ -1,7 +1,7 @@
 """Database tables. Plain SQLAlchemy 2.0; JSON columns work on SQLite and Postgres."""
 import datetime as dt
 
-from sqlalchemy import Boolean, DateTime, Integer, String
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -30,3 +30,24 @@ class Guest(Base):
     key: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     display_name: Mapped[str] = mapped_column(String(40), nullable=False)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Character(Base):
+    """A player's character (spec D12). data = {"choices": draft, "built": character}.
+
+    Owned by a user or a guest. No ruleset column: the ruleset belongs to the
+    campaign, not the character (D17).
+    """
+    __tablename__ = "characters"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    owner_guest_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("guests.id", ondelete="CASCADE"), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    data: Mapped[dict] = mapped_column(JSON, nullable=False)
+    premade_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_now,
+                                                    onupdate=_now)

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}New character · MyDM{% endblock %}
+{% block content %}
+<section class="creator">
+  <nav class="crumbs"><a href="/characters">← My characters</a></nav>
+  <h1 class="page-title">New character</h1>
+  <p class="aside">Quick build: pick a class, species and background. Everything else is filled in for you, and you can change any of it under “More choices”. Rules: D&amp;D {{ ruleset }} (SRD 5.2.1).</p>
+
+  <div id="creator-errors" class="form-errors" role="alert" hidden></div>
+
+  <form id="creator" class="creator-form" novalidate>
+    <label class="field" data-field="name">
+      <span class="field-l">Name</span>
+      <input name="name" maxlength="60" autocomplete="off" placeholder="What do people call you?" value="">
+      <span class="field-err" hidden></span>
+    </label>
+
+    <div class="trio">
+      <label class="field" data-field="class">
+        <span class="field-l">Class</span>
+        <select name="class">
+          {% for k in classes %}<option value="{{ k }}"{% if k == draft['class'] %} selected{% endif %}>{{ k }}</option>{% endfor %}
+        </select>
+        <span class="field-err" hidden></span>
+      </label>
+      <label class="field" data-field="species">
+        <span class="field-l">Species</span>
+        <select name="species">
+          {% for k in species %}<option value="{{ k }}"{% if k == draft['species'] %} selected{% endif %}>{{ k }}</option>{% endfor %}
+        </select>
+        <span class="field-err" hidden></span>
+      </label>
+      <label class="field" data-field="background">
+        <span class="field-l">Background</span>
+        <select name="background">
+          {% for k in backgrounds %}<option value="{{ k }}"{% if k == draft['background'] %} selected{% endif %}>{{ k }}</option>{% endfor %}
+        </select>
+        <span class="field-err" hidden></span>
+      </label>
+    </div>
+
+    <fieldset class="field abil-box" data-field="scores">
+      <legend class="field-l">Ability scores</legend>
+      <div class="seg-pick" role="radiogroup" aria-label="How to get your scores">
+        <label><input type="radio" name="ability_method" value="standard" checked><span>Standard array</span></label>
+        <label><input type="radio" name="ability_method" value="point_buy"><span>Point buy</span></label>
+        <label><input type="radio" name="ability_method" value="roll"><span>Roll 4d6</span></label>
+      </div>
+      <div id="method-note" class="method-note"></div>
+      <div id="roll-row" class="roll-row-c" hidden>
+        <button type="button" id="roll-btn" class="btn-secondary">Roll</button>
+        <span id="roll-out" class="roll-out" aria-live="polite"></span>
+      </div>
+      <div id="abil-grid" class="abil-grid"></div>
+      <span class="field-err" hidden></span>
+    </fieldset>
+
+    <details id="more" class="more">
+      <summary>More choices <small>(all filled in already)</small></summary>
+      <div id="more-body" class="more-body"></div>
+    </details>
+
+    <div class="save-row">
+      <button type="submit" id="save-btn" class="btn-primary">Save character</button>
+      <span id="save-note" class="save-note" aria-live="polite"></span>
+    </div>
+  </form>
+</section>
+<script id="creator-boot" type="application/json">{{ boot|tojson }}</script>
+<script src="{{ url_for('static', filename='site/creator.js') }}"></script>
+{% endblock %}

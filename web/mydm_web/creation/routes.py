@@ -1,0 +1,207 @@
+"""Characters: quick build, My characters and the sheet page (plan S6; spec D11, D15, D17).
+
+Every route needs a signed-in user. Every POST needs the CSRF token: JSON
+POSTs send it in the X-CSRFToken header, read from the page's
+<meta name="csrf-token">. The sign-in check runs before the CSRF check, so a
+signed-out POST gets 401 rather than a CSRF error.
+
+4d6 rolls are made here and kept in the signed session. A client never
+supplies `rolled`: the save drops it and, for the "roll" method, puts in the
+session's roll before validate().
+"""
+import datetime as dt
+
+import sqlalchemy as sa
+from flask import (Blueprint, abort, current_app, jsonify, render_template,
+                   request, session)
+from flask_login import current_user
+
+from .. import csrf, game
+from ..models import Character
+from . import data as creation_data
+from . import rules
+from .render import render_md
+
+bp = Blueprint("characters", __name__, url_prefix="/characters")
+csrf.exempt(bp)   # checked in _guard(), after the sign-in check
+
+# Outside a campaign the creator uses 2024 (D17). The 2014 switch arrives in M2.
+RULESET = "2024"
+QUICK_DEFAULT = ("Fighter", "Human", "Soldier")
+ROLL_KEY = "mydm_roll"
+
+
+@bp.before_request
+def _guard():
+    if not current_user.is_authenticated:
+        if request.method == "GET":
+            from ..auth import login_manager
+            return login_manager.unauthorized()
+        return jsonify({"errors": [{"field": "", "code": "signed_out",
+                                    "message": "Sign in first."}]}), 401
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        csrf.protect()
+    return None
+
+
+def _sessions():
+    return current_app.extensions["mydm_sessions"]
+
+
+def _uid() -> int:
+    return int(current_user.id)
+
+
+def _bad(message, field="draft", code="not_allowed"):
+    return jsonify({"errors": [{"field": field, "code": code, "message": message}]}), 400
+
+
+def _json_body():
+    body = request.get_json(silent=True)
+    return body if isinstance(body, dict) else None
+
+
+def _draft_from(body):
+    draft = body.get("draft") if body else None
+    return draft if isinstance(draft, dict) else None
+
+
+def _with_server_roll(draft):
+    """A copy of the draft with any client `rolled` replaced by the session's roll."""
+    draft = dict(draft)
+    draft.pop("rolled", None)
+    stored = session.get(ROLL_KEY)
+    if draft.get("ability_method") == "roll" and stored is not None:
+        draft["rolled"] = list(stored)
+    return draft
+
+
+def _own(char_id) -> Character:
+    with _sessions()() as s:
+        ch = s.get(Character, char_id)
+        if ch is None or ch.owner_user_id != _uid():
+            abort(404)
+        return ch
+
+
+# ── Pages ───────────────────────────────────────────────────────────────────
+
+@bp.get("")
+def index():
+    with _sessions()() as s:
+        chars = list(s.scalars(sa.select(Character)
+                               .where(Character.owner_user_id == _uid())
+                               .order_by(Character.updated_at.desc(), Character.id.desc())))
+    rows = []
+    for ch in chars:
+        built = (ch.data or {}).get("built") or {}
+        rows.append({
+            "id": ch.id, "name": ch.name,
+            "line": " · ".join(x for x in (built.get("species"), built.get("class") and
+                                            f"{built['class']} {built.get('level', 1)}",
+                                            built.get("background")) if x),
+        })
+    return render_template("characters/list.html", characters=rows)
+
+
+def _equipment_text(opt):
+    items = []
+    for it in opt.get("items", []):
+        qty = it.get("qty", 1)
+        items.append(f"{qty} × {it['item']}" if qty and qty > 1 else it["item"])
+    if opt.get("gp"):
+        items.append(f"{opt['gp']} gp")
+    return ", ".join(items) or "Nothing"
+
+
+def _labels():
+    """Readable text for choice values the options list only names by id."""
+    d = creation_data.load(RULESET)
+    return {
+        "class_equipment": {k: {o["id"]: _equipment_text(o) for o in c["equipment"]["options"]}
+                            for k, c in d["classes"].items()},
+        "background_equipment": {k: {o["id"]: _equipment_text(o)
+                                     for o in (b.get("equipment") or {}).get("options", [])}
+                                 for k, b in d["backgrounds"].items()},
+    }
+
+
+@bp.get("/new")
+def new():
+    cls, species, background = QUICK_DEFAULT
+    draft = rules.defaults(RULESET, cls, species, background)
+    opts = rules.options(RULESET, draft)
+    return render_template(
+        "characters/new.html", ruleset=RULESET, draft=draft, options=opts,
+        classes=opts["class"]["values"], species=opts["species"]["values"],
+        backgrounds=opts["background"]["values"],
+        boot={"ruleset": RULESET, "draft": draft, "options": opts, "labels": _labels(),
+              "standard_array": list(rules.STANDARD_ARRAY),
+              "point_buy": {"cost": rules.POINT_BUY_COST, "budget": rules.POINT_BUY_BUDGET}},
+    )
+
+
+@bp.get("/<int:char_id>")
+def sheet_page(char_id):
+    ch = _own(char_id)
+    return render_template("characters/sheet.html", character=ch)
+
+
+@bp.get("/<int:char_id>/sheet.json")
+def sheet_json(char_id):
+    ch = _own(char_id)
+    return jsonify(game.sheet_parse(render_md(ch.data["built"])))
+
+
+# ── JSON ────────────────────────────────────────────────────────────────────
+
+@bp.post("/options")
+def options():
+    draft = _draft_from(_json_body())
+    if draft is None:
+        return _bad("Send a draft.")
+    try:
+        return jsonify({"options": rules.options(RULESET, _with_server_roll(draft))})
+    except (ValueError, TypeError, KeyError) as exc:
+        return _bad(str(exc))
+
+
+@bp.post("/defaults")
+def defaults():
+    body = _json_body() or {}
+    try:
+        draft = rules.defaults(RULESET, body.get("class"), body.get("species"),
+                               body.get("background"))
+    except ValueError as exc:
+        return _bad(str(exc), field="class")
+    return jsonify({"draft": draft})
+
+
+@bp.post("/roll")
+def roll():
+    rolled = rules.roll_4d6()
+    session[ROLL_KEY] = rolled          # a new roll replaces the old one
+    return jsonify({"rolled": rolled})
+
+
+@bp.post("")
+def create():
+    draft = _draft_from(_json_body())
+    if draft is None:
+        return _bad("Send a draft.")
+    draft = _with_server_roll(draft)
+    errors = rules.validate(RULESET, draft)
+    if errors:
+        return jsonify({"errors": errors}), 400
+    built = rules.build(RULESET, draft)
+    now = dt.datetime.now(dt.timezone.utc)
+    with _sessions()() as s:
+        ch = Character(owner_user_id=_uid(), name=draft["name"].strip(),
+                       data={"choices": draft, "built": built},
+                       created_at=now, updated_at=now)
+        s.add(ch)
+        s.commit()
+        char_id = ch.id
+    if draft.get("ability_method") == "roll":
+        session.pop(ROLL_KEY, None)     # one roll, one character
+    return jsonify({"id": char_id, "url": f"/characters/{char_id}"}), 201

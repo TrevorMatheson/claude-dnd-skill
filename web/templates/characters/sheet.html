@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ character.name }} · MyDM{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="/game-static/phone/phone.css">
+{% endblock %}
+{% block content %}
+<section class="sheet-page">
+  <nav class="crumbs"><a href="/characters">← My characters</a></nav>
+  <h1 class="page-title sheet-title">{{ character.name }}</h1>
+  <div id="sheet-body" class="sheet-body" data-src="/characters/{{ character.id }}/sheet.json">
+    <p class="placeholder">Loading the sheet…</p>
+  </div>
+</section>
+<script src="/game-static/phone/sheet.js"></script>
+<script src="{{ url_for('static', filename='site/sheet-page.js') }}"></script>
+{% endblock %}
