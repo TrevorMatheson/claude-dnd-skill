@@ -28,3 +28,10 @@ def data_root() -> pathlib.Path:
 def runtime_dir() -> pathlib.Path:
     """The game's runtime folder (<data root>/.runtime, or DND_RUNTIME_DIR)."""
     return paths.runtime_dir()
+
+
+def sheet_parse(text: str) -> dict:
+    """A character .md read the way the game and the phone read it
+    (skills/dnd/display/sheet.py parse())."""
+    import sheet  # skills/dnd/display/sheet.py
+    return sheet.parse(text)
