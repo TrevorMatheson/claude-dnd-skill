@@ -1460,7 +1460,20 @@ def _page_vars() -> dict:
         voice_on=_voice_payload()["on"],
         voice_reason=_voice_payload()["reason"],
         voice_local=bool(_tts is not None and getattr(_tts, "kokoro_installed", lambda: False)()),
+        # The phone's Map tab (milestone 2) shows only when the battle map's
+        # dry run and board are both on this install.
+        map_check=_map_check_available(),
+        map_board=os.path.isfile(os.path.join(_HERE, "static", "map", "board.js")),
     )
+
+
+def _map_check_available() -> bool:
+    """True when the battle map's check_move dry run exists (map milestone 1)."""
+    try:
+        import map_moves
+        return bool(map_moves.available())
+    except Exception:
+        return False
 
 
 @app.route("/")
@@ -1473,6 +1486,13 @@ def tv():
     """The new TV page (display foundation spec). Runs beside the old page
     at / until a real game night has been played on it."""
     return render_template("tv.html", **_page_vars())
+
+
+@app.route("/phone")
+def phone():
+    """The new player page (phone sheet spec D1): Play, Sheet and, in combat,
+    Map. Runs beside the old page at / until a game night has been played on it."""
+    return render_template("phone.html", **_page_vars())
 
 
 @app.route("/layout")
@@ -3305,6 +3325,13 @@ def player_dice():
         return "Forbidden", 403
 
     data = request.get_json(force=True, silent=True) or {}
+    # /phone sends an op id with each roll; a Retry after a lost reply gets
+    # the first roll back instead of a second one (phone sheet D14).
+    op = str(data.get("op") or "")[:80]
+    if op:
+        seen = _sheet_op_get("dice:" + op)
+        if seen is not None:
+            return jsonify(seen[0]), seen[1]
     character = re.sub(r"[`\\$]", "", str(data.get("character", "Player"))[:50]).strip() or "Player"
     spec      = str(data.get("spec", "1d20")).strip().lower()
     modifier  = int(data.get("modifier", 0) or 0)
@@ -3426,7 +3453,7 @@ def player_dice():
     if to_queue:
         _queue_roll_for_dm("\n".join(to_queue), character)
 
-    return jsonify({
+    result = {
         "character": character,
         "spec": spec,
         "modifier": modifier,
@@ -3439,7 +3466,11 @@ def player_dice():
         "text": text,
         "physical": physical,
         "request_id": req_id or None,
-    }), 200
+    }
+    result["asked"] = asked
+    if op:
+        _sheet_op_put("dice:" + op, (result, 200))
+    return jsonify(result), 200
 
 
 @app.route("/dice-request", methods=["POST"])
@@ -3620,6 +3651,279 @@ def get_character_sheet(character):
     return f"No sheet found for '{safe}' in campaign '{camp}'", 404
 
 
+@app.route("/sheet/<path:name>", methods=["GET"])
+def sheet_get(name):
+    """The character sheet as JSON for /phone (phone sheet spec D5): every
+    section parsed, or kept as plain text when it can't be read."""
+    if not _token_ok():
+        return jsonify({"error": "forbidden"}), 403
+    name = name.strip()
+    if not _CHAR_NAME_RE.match(name) or "/" in name or "\\" in name or ".." in name:
+        return jsonify({"error": "bad character name"}), 400
+    import sheet as _sheet
+    got, info = _sheet.load(_active_campaign_name(), name)
+    if got is None:
+        return jsonify({"error": info}), 404
+    return jsonify({"sheet": got, "editable": _sheet.editable(got) if info else [],
+                    "path_ok": bool(info)})
+
+
+# ─── Sheet changes (phone sheet spec D6, D7, D9, D10, D14) ───────────────────
+# Claude's turn call (source "dm", the game computer only) and a player's
+# pencil (source "player", an approved device, D7 fields only) both send
+# differences. The file is the record; the TV's Party panel and every phone
+# are updated from it. A repeated `op` id returns the first result and changes
+# nothing, so a Retry after a lost reply never applies twice.
+from collections import OrderedDict as _OrderedDict
+
+_sheet_ops: "_OrderedDict[str, tuple]" = _OrderedDict()
+_sheet_ops_lock = threading.Lock()
+# One sheet change at a time in this server, from the file write to the TV's
+# record, so two changes landing together can't leave the Party panel showing
+# the first one's result after the second (AC8).
+_sheet_apply_lock = threading.Lock()
+_OP_PENDING = ("pending",)
+_SHEET_OPS_MAX = 512
+_SHEET_RATE = 120        # sheet writes per IP per minute (own bucket)
+
+
+def _sheet_op_get(op: str):
+    with _sheet_ops_lock:
+        got = _sheet_ops.get(op)
+        return None if got is _OP_PENDING else got
+
+
+def _sheet_op_reserve(op: str):
+    """Claim an op id before applying it: None when it's new (now reserved),
+    _OP_PENDING while another request with it is still running, else the
+    stored (body, code)."""
+    with _sheet_ops_lock:
+        got = _sheet_ops.get(op)
+        if got is None:
+            _sheet_ops[op] = _OP_PENDING
+            while len(_sheet_ops) > _SHEET_OPS_MAX:
+                _sheet_ops.popitem(last=False)
+        return got
+
+
+def _sheet_op_put(op: str, result) -> None:
+    with _sheet_ops_lock:
+        _sheet_ops[op] = result
+        while len(_sheet_ops) > _SHEET_OPS_MAX:
+            _sheet_ops.popitem(last=False)
+
+
+def _sync_stats_from_sheet(name: str, sh: dict) -> None:
+    """Put the file's resource values on the TV's player record and tell every
+    screen: {"stats"} for the TV and old page, {"sheet"} for phones."""
+    combat = sh.get("combat") or {}
+    with _stats_lock:
+        players = _current_stats.setdefault("players", [])
+        key = name.strip().lower()
+        sheet_name = str(sh.get("name") or name).strip().lower()
+        p = next((x for x in players if str(x.get("name", "")).strip().lower() in (key, sheet_name)), None)
+        if p is not None:
+            hp = combat.get("hp") or {}
+            if hp.get("current") is not None:
+                cur = p.get("hp") if isinstance(p.get("hp"), dict) else {}
+                p["hp"] = {**cur, "current": hp["current"], "max": hp.get("max", cur.get("max")),
+                           "temp": combat.get("temp_hp", 0)}
+            if "conditions" in combat:
+                p["conditions"] = list(combat["conditions"])
+            if "inspiration" in combat:
+                p["inspiration"] = bool(combat["inspiration"])
+            hd = combat.get("hit_dice")
+            if hd:
+                old = p.get("hit_dice") if isinstance(p.get("hit_dice"), dict) else {}
+                p["hit_dice"] = {**old, "remaining": hd["remaining"], "max": hd["total"]}
+            slots = sh.get("slots")
+            if isinstance(slots, list):
+                p["spell_slots"] = {str(s["level"]): {"used": s["used"], "max": s["total"]} for s in slots}
+            snap = dict(_current_stats)
+        else:
+            snap = None
+    if snap is not None:
+        _persist_stats()
+        _broadcast({"stats": snap})
+    # Phones match on the name they were opened with (?char=), which can be
+    # shorter than the file's heading ("Havoc" for "Havoc Ironfist").
+    names = list(dict.fromkeys([str(sh.get("name") or name), str(name)]))
+    _broadcast({"sheet": {"name": names[0], "names": names}})
+
+
+def _apply_sheet_change(name: str, changes, source: str, dry_run: bool = False,
+                        campaign: Optional[str] = None) -> dict:
+    """Apply changes for one character and update every screen. Used by the
+    route and by the hand-edit notes (S5)."""
+    import sheet as _sheet
+    if dry_run:
+        return _sheet.change(campaign or _active_campaign_name(), name, changes,
+                             source=source, dry_run=True)
+    with _sheet_apply_lock:
+        result = _sheet.change(campaign or _active_campaign_name(), name, changes,
+                               source=source, dry_run=False)
+        if result.get("ok") and result.get("sheet"):
+            _sync_stats_from_sheet(name, result["sheet"])
+            _sheet_changed(name, result, source)
+    return result
+
+
+def _sheet_changed(name: str, result: dict, source: str) -> None:
+    """A player's hand edit is applied at once and Claude is told with the
+    next input (D9): "[Sheet] Havoc: −7 HP (12→5)". Claude's own changes need
+    no note."""
+    if source != "player":
+        return
+    try:
+        import sheet_notes
+        shown = str((result.get("sheet") or {}).get("name") or name)
+        sheet_notes.add(os.path.dirname(QUEUE_FILE), shown, result.get("results") or [])
+    except Exception:
+        pass
+
+
+@app.route("/sheet/<path:name>/change", methods=["POST"])
+def sheet_change(name):
+    """Body: {op, source: "player"|"dm", changes: [...], dry_run?}."""
+    if not _token_ok():
+        return jsonify({"ok": False, "reason": "forbidden"}), 403
+    ip = request.remote_addr or ""
+    if not _rate_ok(f"sheet:{ip}", _SHEET_RATE):
+        return jsonify({"ok": False, "reason": "too many changes, wait a moment"}), 429
+    name = name.strip()
+    if not _CHAR_NAME_RE.match(name) or "/" in name or "\\" in name or ".." in name:
+        return jsonify({"ok": False, "reason": "bad character name"}), 400
+    data = request.get_json(silent=True) or {}
+    source = data.get("source", "player")
+    if source not in ("player", "dm"):
+        return jsonify({"ok": False, "reason": "source is player or dm"}), 400
+    if source == "dm" and not _host_only():
+        return jsonify({"ok": False, "reason": "only the game computer sends DM changes"}), 403
+    if source == "player":
+        status = _device_ok(request.headers.get("X-DND-Device", ""), ip)
+        if status == "pending":
+            return jsonify({"ok": False, "reason": "waiting for the DM to approve this device",
+                            "pending": True}), 202
+        if status != "approved":
+            return jsonify({"ok": False, "reason": "this device isn't allowed"}), 403
+    changes = data.get("changes")
+    if isinstance(changes, dict):
+        changes = [changes]
+    if not isinstance(changes, list) or not changes or len(changes) > 50:
+        return jsonify({"ok": False, "reason": "changes must be a list of 1 to 50"}), 400
+    # Every entry is for the character in the URL.
+    for c in changes:
+        if isinstance(c, dict) and c.get("name") and str(c["name"]).strip().lower() != name.lower():
+            return jsonify({"ok": False, "reason": "a change names another character"}), 400
+    dry_run = bool(data.get("dry_run"))
+    op = str(data.get("op") or "")[:80]
+    key = "sheet:" + op
+    if op and not dry_run:
+        seen = _sheet_op_reserve(key)
+        if seen is _OP_PENDING:
+            return jsonify({"ok": False, "reason": "still applying this change, try again in a moment",
+                            "pending": True}), 409
+        if seen is not None:
+            body, code = seen
+            return jsonify({**body, "repeat": True}), code
+    try:
+        result = _apply_sheet_change(name, changes, source, dry_run=dry_run)
+    except Exception as e:                        # free the op for a Retry
+        if op and not dry_run:
+            with _sheet_ops_lock:
+                _sheet_ops.pop(key, None)
+        return jsonify({"ok": False, "reason": f"couldn't change the sheet: {e}"}), 500
+    body = {k: v for k, v in result.items() if k != "sheet"}
+    code = 200 if result.get("ok") else 409
+    if op and not dry_run:
+        _sheet_op_put(key, (body, code))
+    return jsonify(body), code
+
+
+
+# ─── The phone's Map tab (phone sheet spec D13, milestone 2) ─────────────────
+# Through map_moves.py, the only file that knows the battle map's interface.
+# Until the battle map's check_move is installed, caps says so and the phone
+# keeps its Map tab hidden.
+
+@app.route("/map/caps", methods=["GET"])
+def map_caps():
+    return jsonify({"check": _map_check_available(),
+                    "board": os.path.isfile(os.path.join(_HERE, "static", "map", "board.js"))})
+
+
+def _map_move_request():
+    """(character, x, y, dash, data) from a /map/check or /map/move body, or
+    a Flask response to return."""
+    if not _token_ok():
+        return jsonify({"ok": False, "message": "forbidden"}), 403
+    data = request.get_json(silent=True) or {}
+    character = str(data.get("character", ""))[:50].strip()
+    if not character or not _CHAR_NAME_RE.match(character):
+        return jsonify({"ok": False, "message": "bad character name"}), 400
+    with _stats_lock:
+        party = {str(p.get("name", "")).lower() for p in _current_stats.get("players", [])}
+    if character.lower() not in party:
+        return jsonify({"ok": False, "message": f"{character} isn't in the party"}), 403
+    try:
+        x, y = int(data.get("x")), int(data.get("y"))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "message": "x and y must be whole numbers"}), 400
+    return character, x, y, bool(data.get("dash")), data
+
+
+def _map_check(character, x, y, dash):
+    import map_moves
+    try:
+        return map_moves.check(_campaign_dir(), character, x, y, dash), 200
+    except map_moves.MoveError as e:
+        return {"ok": False, "available": e.status != 501, "message": str(e)}, e.status
+
+
+@app.route("/map/check", methods=["POST"])
+def map_check():
+    """The battle map's dry run for a square the player tapped: the path and
+    its cost, or why not. Never changes the map."""
+    got = _map_move_request()
+    if not isinstance(got, tuple) or len(got) != 5:
+        return got
+    character, x, y, dash, _ = got
+    body, code = _map_check(character, x, y, dash)
+    return jsonify(body), code
+
+
+@app.route("/map/move", methods=["POST"])
+def map_move():
+    """Move here: checks again, then sends "moves to square X,Y - C of B ft"
+    as the player's action. Claude moves the token through the turn call;
+    a move the dry run refuses is never sent (409 with the reason)."""
+    got = _map_move_request()
+    if not isinstance(got, tuple) or len(got) != 5:
+        return got
+    character, x, y, dash, data = got
+    if not _rate_ok(request.remote_addr):
+        return jsonify({"ok": False, "message": "too many requests"}), 429
+    status = _device_ok(request.headers.get("X-DND-Device", ""), request.remote_addr)
+    if status == "denied":
+        return jsonify({"ok": False, "message": "this device isn't allowed"}), 403
+    if status == "pending":
+        return jsonify({"status": "pending"}), 202
+    op = str(data.get("op") or "")[:80]
+    if op and _sheet_op_get("stage:" + op) is not None:
+        return jsonify({"ok": True, "repeat": True}), 200
+    body, code = _map_check(character, x, y, dash)
+    if code != 200:
+        return jsonify(body), code
+    if not body.get("ok"):
+        return jsonify(body), 409
+    import map_moves
+    text = _sanitize_input(map_moves.move_text(body, x, y))
+    res = _stage_action(character, text, {"ready": True, "append": True, "op": op})
+    code = res[1] if isinstance(res, tuple) else 200
+    if code not in (200, 204):
+        return res
+    return jsonify({**body, "sent": text}), 200
+
 @app.route("/device/approve", methods=["POST"])
 def device_approve():
     """DM approves a pending device. Body: {"id": "<device_id>"}"""
@@ -3654,6 +3958,11 @@ def stage_input():
     """Stage a player action for review. Broadcasts staged_inputs to all displays.
 
     Body: {"character": "Mira", "text": "draws her rapier"}
+    Optional (used by /phone, phone sheet D14):
+      "ready": true   — staged and sent in one request (no separate /ready)
+      "append": true  — joined to this character's still-staged text with
+                        " then " instead of replacing it (413 past 500 chars)
+      "op": "<id>"    — a repeat of the same op is not staged twice
     """
     if not _token_ok():
         return "Forbidden", 403
@@ -3670,6 +3979,16 @@ def stage_input():
     data      = request.get_json(force=True, silent=True) or {}
     character = str(data.get("character", ""))[:50].strip()
     text      = _sanitize_input(str(data.get("text", "")))
+    return _stage_action(character, text, data)
+
+
+def _stage_action(character: str, text: str, data: dict):
+    """Stage (and with data["ready"], send) one character's action. Shared by
+    /player-input/stage and the phone's /map/move. The caller has checked the
+    token, the rate limit and the device."""
+    op        = str(data.get("op") or "")[:80]
+    if op and _sheet_op_get("stage:" + op) is not None:
+        return "", 204
 
     if not character or not text:
         return "Bad Request", 400
@@ -3685,17 +4004,26 @@ def stage_input():
     solo = (_expected_count == 1) or bool(
         awaited and len(awaited) == 1 and awaited[0].lower() == character.lower())
 
+    ready = solo or bool(data.get("ready"))
     with _staged_lock:
+        prev = _staged.get(character)
+        if data.get("append") and prev and prev.get("text"):
+            joined = f"{prev['text']} then {text}"
+            if len(joined) > 500:
+                return jsonify({"error": "too long: send what you have first"}), 413
+            text = joined
         _staged[character] = {
             "text":      text,
-            "ready":     solo,
+            "ready":     ready,
             "timestamp": _time.time(),
         }
         snap = _staged_snapshot()
+    if op:
+        _sheet_op_put("stage:" + op, ({}, 204))
 
     _broadcast({"staged_inputs": snap})
 
-    if solo:
+    if ready:
         _check_auto_trigger()
 
     return "", 204
@@ -4005,6 +4333,12 @@ def rewind_turn():
     with _dice_pending_lock:
         _dice_pending.clear()
     _rewind.write_note(os.path.dirname(QUEUE_FILE), _rewind.dm_note(meta))
+    # Hand edits since then were undone with the files: nothing to tell Claude.
+    try:
+        import sheet_notes
+        sheet_notes.clear(os.path.dirname(QUEUE_FILE))
+    except Exception:
+        pass
     with _text_log_lock:
         recent = list(_text_log)[-200:]
     with _stats_lock:
