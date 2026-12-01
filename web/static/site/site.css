@@ -1,0 +1,11 @@
+/* The site uses the game's theme tokens (tokens.css), so it and the TV look like one product. */
+html, body { margin: 0; }
+body {
+  font-family: "Literata", Georgia, serif;
+  background: var(--bg, #14110f);
+  color: var(--ink, #efe6d8);
+  min-height: 100vh;
+}
+.site-head { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; }
+.site-name { font-family: "Fraunces", Georgia, serif; font-size: 1.5rem; color: inherit; text-decoration: none; }
+.site-main { max-width: 64rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; }

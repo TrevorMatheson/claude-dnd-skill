@@ -62,7 +62,10 @@ class TestNoNewDependency(unittest.TestCase):
         skip = {".git", "node_modules", ".claude", ".venv", "venv"}
         found = {p.relative_to(REPO).as_posix() for p in REPO.glob("**/requirements*.txt")
                  if not skip & set(p.relative_to(REPO).parts)}
-        self.assertEqual(found, {"skills/dnd/display/requirements.txt"})
+        # The web app (spec 2026-11-29, D25) adds its own files on purpose; the
+        # display's requirements are still held to BASELINE above.
+        web_app = {"requirements.txt", "web/requirements.txt", "web/requirements-hosted.txt"}
+        self.assertEqual(found, {"skills/dnd/display/requirements.txt"} | web_app)
 
     def test_scene_files_exist(self):
         names = {p.name for p in _scene_files()}
