@@ -13,7 +13,7 @@ import subprocess
 import threading
 
 from .base import Companion, CompanionUnavailable, Reply
-from .prompts import creator_prompt, creator_system_prompt
+from .prompts import prompts_for
 
 NOT_INSTALLED = "claude isn't installed on this computer (or isn't on its PATH)."
 TOO_LONG = "Claude took too long to answer. Try again in a moment."
@@ -45,8 +45,8 @@ class CliCompanion(Companion):
         model = os.environ.get("MYDM_COMPANION_MODEL", "").strip()
         if model:   # otherwise the CLI's own default model
             cmd += ["--model", model]
-        cmd += ["--system-prompt", creator_system_prompt(context.get("ruleset"), context.get("tone")),
-                creator_prompt(messages, context)]
+        system, prompt = prompts_for(messages, context)   # creator, or settings (S11)
+        cmd += ["--system-prompt", system, prompt]
         try:
             result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
                                     timeout=self.timeout)

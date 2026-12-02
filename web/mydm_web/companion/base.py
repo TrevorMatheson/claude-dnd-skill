@@ -3,6 +3,8 @@
 messages: [{"role": "user" | "assistant", "content": str}, ...]
 context:  {"ruleset": str, "draft": dict, "options": rules.options(...),
            "tone": str | None, "personality": str, "backstory": str}
+          or, for "Suggest ideas" on the campaign form (S11):
+          {"kind": "settings", "ruleset": str, "settings": dict}
 """
 from dataclasses import dataclass, field
 

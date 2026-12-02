@@ -1,4 +1,5 @@
 """POST /companion/creator: the panel beside the creator (plan S8; AC6, AC7).
+POST /companion/settings: "Suggest ideas" on the campaign form (S11; AC17).
 
 Same guard as /characters: sign-in first (401), then CSRF (400). A reply is
 {"text", "chips"} with chips filtered to what the creator can apply; it never
@@ -12,7 +13,8 @@ from .. import csrf
 from ..creation import rules
 from . import backend_for
 from .base import CompanionUnavailable
-from .chips import filter_chips
+from .prompts import SETTINGS_ASK
+from .chips import filter_chips, filter_settings_chips
 
 bp = Blueprint("companion", __name__, url_prefix="/companion")
 csrf.exempt(bp)   # checked in _guard(), after the sign-in check
@@ -73,3 +75,27 @@ def creator():
     except (ValueError, TypeError, KeyError, AttributeError):
         chips = []
     return jsonify({"text": reply.text, "chips": chips})
+
+
+@bp.post("/settings")
+def settings():
+    """Chips for the campaign settings form: setting, focus, mechanics, tone.
+
+    Reads the form's settings (missing keys are the defaults) and writes
+    nothing: the host taps a chip to fill one field, then saves the form."""
+    from ..campaigns import settings as st
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not isinstance(body.get("settings"), dict):
+        return _bad("settings", "Send the campaign settings.")
+    ruleset = body.get("ruleset")
+    if ruleset not in st.RULESETS:
+        return _bad("ruleset", "Send the ruleset: 2014 or 2024.")
+    merged = st.defaults()
+    merged.update(body["settings"])
+    messages = [{"role": "user", "content": SETTINGS_ASK}]
+    context = {"kind": "settings", "ruleset": ruleset, "settings": merged}
+    try:
+        reply = backend_for(current_app, current_user).reply(messages, context)
+    except CompanionUnavailable as exc:
+        return jsonify({"unavailable": exc.reason})
+    return jsonify({"text": reply.text, "chips": filter_settings_chips(merged, reply.chips)})

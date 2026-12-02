@@ -6,6 +6,31 @@
 // rating, then ruleset, then the picked options, then the table's own words).
 // The server decides; this page only shows. Kids greys out the dark tone.
 // The response rule's player count shows only for "At least…".
+// A "Suggest ideas" chip applied to the settings (S11, AC17). Pure: returns a
+// new settings object with that one field changed, or null when the chip
+// can't be used here (not a suggestible field, or dark under Kids).
+// setting and tone replace the value; focus and mechanics add to the list.
+function applySettingsChip(settings, chip) {
+  const s = settings || {};
+  const field = chip && chip.field;
+  const value = chip && chip.value;
+  if (typeof value !== 'string' || !value) return null;
+  const out = Object.assign({}, s);
+  if (field === 'setting') {
+    out.setting = value;
+  } else if (field === 'tone') {
+    if (value === 'dark' && s.rating === 'kids') return null;
+    out.tone = value;
+  } else if (field === 'focus' || field === 'mechanics') {
+    const list = Array.isArray(s[field]) ? s[field].slice() : [];
+    if (list.indexOf(value) < 0) list.push(value);
+    out[field] = list;
+  } else {
+    return null;
+  }
+  return out;
+}
+
 (function () {
   'use strict';
 
@@ -215,6 +240,146 @@
     const picked = voiceList.querySelector('input[name="narrator"]:checked');
     const row = picked && picked.closest('.voice-row');
     if (row) voiceList.scrollTop = Math.max(0, row.offsetTop - 8);   // the list is position: relative
+  }
+
+  // ── "Suggest ideas" (S11, D32, AC17) ─────────────────────────────────────
+  // POSTs the form's settings to /companion/settings and shows the helper's
+  // reply with tap-to-fill chips, each with its reason. A tap fills that one
+  // field (applySettingsChip); nothing is saved until the host saves the
+  // form. When the helper is unavailable the reason shows here and the form
+  // keeps working by hand.
+  const ideas = document.getElementById('suggest-ideas');
+  const FIELD_LABELS = { setting: 'Setting', focus: 'Story focus', mechanics: 'Mechanic', tone: 'Tone' };
+
+  function inputFor(chip) {
+    return Array.from(form.querySelectorAll('input[name="' + chip.field + '"]'))
+      .find((el) => el.value === chip.value) || null;
+  }
+
+  function labelFor(chip) {
+    const input = inputFor(chip);
+    const lab = input && input.closest('label');
+    const text = lab && (lab.querySelector('b') || lab.querySelector('span'));
+    return text ? text.textContent.trim() : chip.value;
+  }
+
+  // Set the form's inputs for one field from a settings object; true if any changed.
+  function fillField(next, field) {
+    const want = Array.isArray(next[field]) ? next[field] : [next[field]];
+    let changed = null;
+    form.querySelectorAll('input[name="' + field + '"]').forEach((el) => {
+      const on = want.indexOf(el.value) >= 0;
+      if (el.checked !== on && !el.disabled) { el.checked = on; changed = el; }
+    });
+    if (changed) changed.dispatchEvent(new Event('change', { bubbles: true }));
+    return !!changed;
+  }
+
+  function chipButton(chip) {
+    const name = FIELD_LABELS[chip.field] || chip.field;
+    const label = labelFor(chip);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cchip';
+    const v = document.createElement('span');
+    v.className = 'cchip-v';
+    const f = document.createElement('b');
+    f.textContent = name + ': ';
+    v.appendChild(f);
+    v.appendChild(document.createTextNode(label));
+    const r = document.createElement('span');
+    r.className = 'cchip-r';
+    r.textContent = chip.reason;
+    b.appendChild(v);
+    b.appendChild(r);
+    b.setAttribute('aria-label', 'Use ' + name + ': ' + label + '. ' + chip.reason);
+    b.addEventListener('click', () => {
+      const next = applySettingsChip(collect(), chip);
+      const note = b.querySelector('.cchip-n') || b.appendChild(document.createElement('span'));
+      note.className = 'cchip-n';
+      b.classList.remove('used', 'stale');
+      if (!next || !inputFor(chip)) {
+        b.classList.add('stale');
+        note.textContent = 'Can’t use this one with the current rating.';
+        return;
+      }
+      const changed = fillField(next, chip.field);
+      b.classList.add('used');
+      note.textContent = changed ? 'Used ✓' : 'Already picked ✓';
+    });
+    return b;
+  }
+
+  if (ideas) {
+    ideas.textContent = '';
+    const head = document.createElement('div');
+    head.className = 'ideas-head';
+    const h = document.createElement('h3');
+    h.className = 'camp-h3';
+    h.textContent = 'Not sure? Get ideas';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-secondary ideas-btn';
+    btn.textContent = 'Suggest ideas';
+    head.appendChild(h);
+    head.appendChild(btn);
+    const hint = document.createElement('p');
+    hint.className = 'aside';
+    hint.textContent = 'The helper reads your choices so far and suggests a setting, story focus, mechanics and tone. Tap an idea to use it.';
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    const out = document.createElement('div');
+    out.className = 'ideas-out';
+    ideas.appendChild(head);
+    ideas.appendChild(hint);
+    ideas.appendChild(status);
+    ideas.appendChild(out);
+
+    const setStatus = (text, cls) => {
+      status.textContent = text || '';
+      status.className = 'companion-status' + (cls ? ' ' + cls : '');
+      status.hidden = !text;
+    };
+    setStatus('');
+
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      out.textContent = '';
+      setStatus('thinking…', 'thinking');
+      fetch('/companion/settings', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, Accept: 'application/json' },
+        body: JSON.stringify({ settings: collect(), ruleset: ruleset() }),
+      })
+        .then((r) => r.json().catch(() => null).then((j) => ({ ok: r.ok, j })))
+        .then(({ ok, j }) => {
+          if (j && typeof j.unavailable === 'string') {
+            const why = j.unavailable.trim().replace(/([^.!?])$/, '$1.');
+            setStatus('The helper is unavailable: ' + why + ' You can still pick everything by hand.', 'unavailable');
+            return;
+          }
+          if (!ok || !j || typeof j.text !== 'string') {
+            setStatus('The helper didn’t answer. Try again.', 'unavailable');
+            return;
+          }
+          setStatus('');
+          const p = document.createElement('p');
+          p.className = 'ideas-text';
+          p.textContent = j.text;
+          out.appendChild(p);
+          const chips = Array.isArray(j.chips) ? j.chips : [];
+          if (chips.length) {
+            const box = document.createElement('div');
+            box.className = 'cchips';
+            chips.forEach((c) => box.appendChild(chipButton(c)));
+            out.appendChild(box);
+          }
+        })
+        .catch(() => setStatus('Can’t reach the site. Try again.', 'unavailable'))
+        .finally(() => { btn.disabled = false; btn.textContent = 'Suggest more ideas'; });
+    });
   }
 
   applyRating();

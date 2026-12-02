@@ -14,7 +14,7 @@ from collections import defaultdict
 
 from .base import Companion, CompanionUnavailable
 from .cli import parse_reply
-from .prompts import creator_prompt, creator_system_prompt
+from .prompts import prompts_for
 
 DEFAULT_MODEL = "claude-opus-5-5"
 MAX_TOKENS = 4096
@@ -130,14 +130,15 @@ class ApiCompanion(Companion):
         return parse_reply(text)
 
     def _call(self, messages, context):
+        system, prompt = prompts_for(messages, context)   # creator, or settings (S11)
         kw = dict(
             model=self.model,
             max_tokens=MAX_TOKENS,
             betas=[FALLBACK_BETA],
             fallbacks="default",
             output_config={"effort": "low"},
-            system=creator_system_prompt(context.get("ruleset"), context.get("tone")),
-            messages=[{"role": "user", "content": creator_prompt(messages, context)}],
+            system=system,
+            messages=[{"role": "user", "content": prompt}],
         )
         try:
             client = self._factory(self._api_key)

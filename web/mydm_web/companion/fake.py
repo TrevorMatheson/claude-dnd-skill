@@ -21,6 +21,21 @@ CANNED = Reply(
     ],
 )
 
+# What it says to "Suggest ideas" on the campaign settings form (S11). Every
+# chip is valid for the settings schema, whatever the rating.
+CANNED_SETTINGS = Reply(
+    text=("This is the practice helper (MYDM_COMPANION=fake), so these are canned ideas. "
+          "A sea-going campaign with islands to explore suits a table that likes to roam, "
+          "and lingering injuries make every fight matter."),
+    chips=[
+        {"field": "setting", "value": "pirates", "reason": "Ships, islands and treasure maps to chase."},
+        {"field": "focus", "value": "exploration", "reason": "Every island is a new place to find."},
+        {"field": "mechanics", "value": "lingering_injuries",
+         "reason": "A scar or a limp makes each fight a story."},
+        {"field": "tone", "value": "lighthearted", "reason": "Swashbuckling fun with real stakes now and then."},
+    ],
+)
+
 
 class FakeCompanion(Companion):
     def __init__(self, reply=None, unavailable=None):
@@ -32,4 +47,6 @@ class FakeCompanion(Companion):
         self.calls.append((messages, context))
         if self._unavailable:
             raise CompanionUnavailable(self._unavailable)
-        return self._reply if self._reply is not None else CANNED
+        if self._reply is not None:
+            return self._reply
+        return CANNED_SETTINGS if context.get("kind") == "settings" else CANNED
