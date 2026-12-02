@@ -4,6 +4,7 @@ Passwords are hashed with argon2id. Flask-Login keeps the signed-in user in
 the signed session cookie `mydm_session`. Every form and JSON POST needs a
 CSRF token (CSRFProtect, set up in create_app).
 """
+import ipaddress
 import threading
 import time
 from collections import defaultdict, deque
@@ -106,6 +107,31 @@ def _load_user(user_id: str):
         return SiteUser(user) if user else None
 
 
+# ── The one-time import (D14, plan S12) ────────────────────────────────────
+
+def _is_loopback(addr) -> bool:
+    """True for 127.0.0.0/8 and ::1. Only the socket's address counts:
+    X-Forwarded-For is never trusted for this."""
+    try:
+        ip = ipaddress.ip_address((addr or "").split("%", 1)[0])
+    except ValueError:
+        return False
+    mapped = getattr(ip, "ipv4_mapped", None)
+    return (mapped or ip).is_loopback
+
+
+def _import_for(user_id) -> None:
+    """The first account signed in on the laptop itself owns the import of the
+    campaigns already on disk. A failed import never fails the sign-in."""
+    if not _is_loopback(request.remote_addr):
+        return
+    try:
+        from .campaigns import importer
+        importer.run_once(current_app, int(user_id))
+    except Exception:  # noqa: BLE001 - the CLI can always import later
+        current_app.logger.exception("importing existing campaigns failed")
+
+
 # ── Pages ───────────────────────────────────────────────────────────────────
 
 MIN_PASSWORD = 8
@@ -140,6 +166,8 @@ def signup():
             return render_template("auth/signup.html", email=email, errors=[
                 "There's already an account with that email. Sign in instead."]), 409
         login_user(SiteUser(user))
+        uid = user.id
+    _import_for(uid)
     return redirect(url_for("pages.home"), code=303)
 
 
@@ -164,6 +192,7 @@ def signin():
             "That email and password don't match."]), 401
     _clear_failures(email)
     login_user(SiteUser(user))
+    _import_for(user.id)
     return redirect(url_for("pages.home"), code=303)
 
 

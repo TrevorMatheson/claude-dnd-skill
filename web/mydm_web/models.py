@@ -105,3 +105,17 @@ class Membership(Base):
         Integer, ForeignKey("characters.id", ondelete="SET NULL"), nullable=True)
     md_name: Mapped[str] = mapped_column(String(120), nullable=False)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ImportRun(Base):
+    """One run of the one-time import of existing campaigns (D14, AC10).
+
+    While no row exists, the first loopback sign-in or sign-up imports the
+    campaign folders for that account; afterwards only the CLI imports."""
+    __tablename__ = "import_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    ran_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_now)
