@@ -60,11 +60,16 @@ def _log_file() -> pathlib.Path:
 
 
 def missing_packages() -> list:
+    # find_spec, not import: the game's scripts folder (on sys.path here) has a
+    # calendar.py that hides the stdlib one, and importing anthropic needs it.
+    import importlib.util
     missing = []
     for name in REQUIRED:
         try:
-            importlib.import_module(name)
-        except ImportError:
+            found = importlib.util.find_spec(name) is not None
+        except (ImportError, ValueError):
+            found = False
+        if not found:
             missing.append(name)
     return missing
 
