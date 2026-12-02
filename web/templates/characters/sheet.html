@@ -7,10 +7,15 @@
 <section class="sheet-page">
   <nav class="crumbs"><a href="/characters">← My characters</a></nav>
   <h1 class="page-title sheet-title">{{ character.name }}</h1>
-  <div id="sheet-body" class="sheet-body" data-src="/characters/{{ character.id }}/sheet.json">
+  <p class="aside sheet-hint">Tap a feature, trait, feat, spell or item name to read its rules.</p>
+  <div id="sheet-body" class="sheet-body" data-src="/characters/{{ character.id }}/sheet.json"
+       data-details-src="/characters/{{ character.id }}/details.json">
     <p class="placeholder">Loading the sheet…</p>
   </div>
+  <p class="srd-attr sheet-attr">{{ attribution }}</p>
 </section>
+{% with dv_hidden=True %}{% include "characters/_details_view.html" %}{% endwith %}
 <script src="/game-static/phone/sheet.js"></script>
+<script src="{{ url_for('static', filename='site/details-view.js') }}"></script>
 <script src="{{ url_for('static', filename='site/sheet-page.js') }}"></script>
 {% endblock %}

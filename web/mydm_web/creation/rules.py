@@ -971,3 +971,355 @@ def _languages(v):
         if ch.get("from") == "languages":
             out += v.picks("feature:" + f["name"])
     return list(dict.fromkeys(out))
+
+
+# ── details and grants (plan S8a; spec D44) ─────────────────────────────────
+
+DETAIL_KINDS = ("class", "species", "lineage", "background", "feat",
+                "fighting_style", "invocation", "spell", "item")
+SPELL_FIELDS = ("level", "school", "casting_time", "range", "components",
+                "duration", "concentration", "ritual", "text")
+
+
+def _equipment_options(table):
+    return [{"id": o["id"], "items": copy.deepcopy(o["items"]), "gp": o.get("gp", 0)}
+            for o in (table or {}).get("options", [])]
+
+
+def _feature_row(f):
+    row = {"name": f["name"], "text": f["text"]}
+    ch = f.get("choice") or {}
+    if ch.get("options"):
+        row["choice"] = {"count": ch["count"], "options": list(ch["options"])}
+    return row
+
+
+def _class_details(row):
+    sc = row.get("spellcasting")
+    spellcasting = None
+    if sc:
+        spellcasting = {k: copy.deepcopy(sc[k]) for k in
+                        ("ability", "cantrips", "prepared", "slots", "spellbook",
+                         "slot_level", "pact_magic") if k in sc}
+        spellcasting.setdefault("slot_level", 1)
+    prof = row["proficiencies"]
+    return {
+        "hit_die": row["hit_die"], "primary": list(row["primary"]),
+        "saves": list(row["saves"]),
+        "skills": {"count": row["skills"]["count"], "options": list(row["skills"]["options"])},
+        "proficiencies": {"armor": list(prof["armor"]), "weapons": list(prof["weapons"]),
+                          "tools": list(prof["tools"]),
+                          "tool_choice": copy.deepcopy(prof.get("tool_choice"))},
+        "weapon_mastery": row.get("weapon_mastery"),
+        "features": [_feature_row(f) for f in row["features"]],
+        "spellcasting": spellcasting,
+        "equipment": {"options": _equipment_options(row["equipment"])},
+    }
+
+
+def _species_details(row):
+    lin = row.get("lineage")
+    return {
+        "size": list(row["size"]), "speed": row["speed"],
+        "creature_type": row["creature_type"],
+        "traits": [{"name": t["name"], "text": t["text"]} for t in row["traits"]],
+        "lineage": {"name": lin["name"],
+                    "options": [{"name": o["name"], "text": o["text"]} for o in lin["options"]]}
+        if lin else None,
+    }
+
+
+def _background_details(d, row):
+    feat = row["feat"]["name"]
+    out = {
+        "abilities": list(row["abilities"]),
+        "ability_increase": row.get("ability_increase"),
+        "feat": {"name": feat, "text": d["origin_feats"][feat]["text"]},
+        "skills": list(row["skills"]), "tool": row["tool"],
+        "equipment": {"options": _equipment_options(row["equipment"])},
+    }
+    if row["feat"].get("spell_list"):
+        out["feat"]["spell_list"] = row["feat"]["spell_list"]
+    return out
+
+
+def _weapon_text(d, item):
+    """A weapon's text from its stats plus the glossary entries (in the data)
+    for each of its properties and its mastery."""
+    lines = [f"{item['category']} weapon. Damage: {item['damage']} {item['damage_type']}."]
+    props = item.get("properties") or []
+    lines.append("Properties: " + (", ".join(props) if props else "none") + ".")
+    if item.get("mastery"):
+        lines.append(f"Mastery: {item['mastery']}.")
+    if item.get("cost"):
+        lines.append(f"Cost: {item['cost']}.")
+    glossary = d.get("weapon_properties") or {}
+    ranged = False
+    for p in props:
+        base = p.split(" (")[0]
+        if base in glossary:
+            lines.append(f"{base}: {glossary[base]}")
+        ranged = ranged or "(Range " in p
+    if ranged and glossary.get("Range"):
+        lines.append(f"Range: {glossary['Range']}")
+    m = (d.get("mastery_properties") or {}).get(item.get("mastery"))
+    if m:
+        lines.append(f"Mastery, {item['mastery']}: {m}")
+    return "\n".join(lines)
+
+
+def _armor_text(d, item):
+    """Armor or shield text from its stats and the armor rules in the data."""
+    notes = d.get("armor_rules") or {}
+    if item.get("type") == "shield":
+        lines = [f"Shield. Armor Class +{item['ac_bonus']}."]
+        if item.get("cost"):
+            lines.append(f"Cost: {item['cost']}.")
+        if notes.get("Shield"):
+            lines.append(notes["Shield"])
+        return "\n".join(lines)
+    cat = item["category"]
+    if item.get("dex_max") == 0:
+        ac = f"{item['ac']}"
+    elif item.get("dex_max") is not None:
+        ac = f"{item['ac']} + Dexterity modifier (max {item['dex_max']})"
+    else:
+        ac = f"{item['ac']} + Dexterity modifier"
+    lines = [f"{cat} armor. Armor Class: {ac}."]
+    if item.get("strength"):
+        lines.append(f"Strength {item['strength']}. {notes.get('strength', '')}".strip())
+    if item.get("stealth_disadvantage"):
+        lines.append(f"Stealth: Disadvantage. {notes.get('stealth', '')}".strip())
+    if item.get("cost"):
+        lines.append(f"Cost: {item['cost']}.")
+    if notes.get(cat):
+        lines.append(notes[cat])
+    if notes.get("training"):
+        lines.append(notes["training"])
+    return "\n".join(lines)
+
+
+def _item_text(d, item):
+    """An item's text: its own when the data has one, else built from its stats."""
+    if item.get("text"):
+        return item["text"]
+    if item.get("type") == "weapon":
+        return _weapon_text(d, item)
+    if item.get("type") in ("armor", "shield"):
+        return _armor_text(d, item)
+    return ""
+
+
+def _item_details(d, item):
+    out = {"cost": item.get("cost"), "type": item.get("type"), "text": _item_text(d, item)}
+    for k in ("category", "ac", "ac_bonus", "strength", "stealth_disadvantage"):
+        if item.get(k) is not None:
+            out[k] = item[k]
+    if item.get("type") == "weapon":
+        out.update({"properties": list(item.get("properties") or []),
+                    "mastery": item.get("mastery"), "damage": item.get("damage"),
+                    "damage_type": item.get("damage_type")})
+    if item.get("variants"):
+        out["variants"] = list(item["variants"])
+    return out
+
+
+def _lineages(d):
+    return {o["name"]: (sp_name, o) for sp_name, sp in d["species"].items()
+            if sp.get("lineage") for o in sp["lineage"]["options"]}
+
+
+def details(ruleset, kind, key):
+    """Everything an option gives at level 1, word for word from the data.
+
+    ValueError for an unknown ruleset, kind or key. The shape per kind is in
+    web/tests/test_creator_details.py.
+    """
+    d = creation_data.load(ruleset)
+    if kind not in DETAIL_KINDS or not isinstance(key, str):
+        raise ValueError(f"unknown detail kind {kind!r}")
+    tables = {"class": d["classes"], "species": d["species"], "background": d["backgrounds"],
+              "feat": d["origin_feats"], "fighting_style": d["fighting_styles"],
+              "invocation": d["invocations"], "spell": d["spells"], "item": d["items"],
+              "lineage": _lineages(d)}
+    table = tables[kind]
+    if key not in table:
+        raise ValueError(f"unknown {kind} {key!r}")
+    row = table[key]
+    out = {"kind": kind, "key": key, "name": key}
+    if kind == "class":
+        out.update(_class_details(row))
+    elif kind == "species":
+        out.update(_species_details(row))
+    elif kind == "lineage":
+        sp_name, opt = row
+        out.update({"species": sp_name, "text": opt["text"]})
+    elif kind == "background":
+        out.update(_background_details(d, row))
+    elif kind == "feat":
+        out["text"] = row["text"]
+    elif kind in ("fighting_style", "invocation"):
+        out["text"] = row
+    elif kind == "spell":
+        out.update({k: row[k] for k in SPELL_FIELDS})
+        out["classes"] = list(row.get("classes") or [])
+    else:
+        out.update(_item_details(d, row))
+    return out
+
+
+def item_text(ruleset, item_key):
+    """The text details() gives an item ("" for an unknown one)."""
+    d = creation_data.load(ruleset)
+    return _item_text(d, d["items"].get(item_key) or {})
+
+
+def _grant(out, source, kind, name, text=""):
+    out.append({"source": source, "kind": kind, "name": name, "text": text})
+
+
+def _spell_text(d, name):
+    return (d["spells"].get(name) or {}).get("text", "")
+
+
+def _equipment_grants(v, out, source, table, pick):
+    d = v.d
+    opt = next((o for o in (table or {}).get("options", []) if o["id"] == pick), None)
+    if not opt:
+        return
+    for it in opt["items"]:
+        name = _item_name(v, it)
+        if it["qty"] > 1:
+            name = f"{name} ×{it['qty']}"
+        _grant(out, source, "item", name, _item_text(d, d["items"].get(it["item"], {})))
+    if opt.get("gp"):
+        _grant(out, source, "item", f"{opt['gp']} GP")
+
+
+def _feat_grants(v, fields, out, source, feat, prefix):
+    d = v.d
+    picks = []
+    for ch in d["origin_feats"][feat]["choices"]:
+        picks += _valid_picks(v, fields, prefix + ch["id"])
+    fixed = v.bg["feat"].get("spell_list") if (prefix == "feat:" and v.bg) else None
+    if fixed:
+        picks.insert(0, fixed)
+    name = f"{feat} ({', '.join(picks)})" if picks else feat
+    _grant(out, source, "feat", name, d["origin_feats"][feat]["text"])
+    for ch in d["origin_feats"][feat]["choices"]:
+        field = prefix + ch["id"]
+        for p in _valid_picks(v, fields, field):
+            if ch["id"] in ("cantrips", "spell"):
+                _grant(out, source, "spell", p, _spell_text(d, p))
+            elif p in SKILLS:
+                _grant(out, source, "skill", p)
+
+
+def _class_grants(v, fields, out):
+    d, cls = v.d, v.cls
+    for a in cls["saves"]:
+        _grant(out, "class", "save", ABIL_NAMES[a])
+    for s in _valid_picks(v, fields, "skills"):
+        _grant(out, "class", "skill", s)
+    for a in _armor_profs(v):
+        _grant(out, "class", "armor", a)
+    for w in _weapon_profs(v):
+        _grant(out, "class", "weapon", w)
+    for t in list(cls["proficiencies"].get("tools", [])) + _valid_picks(v, fields, "tools"):
+        _grant(out, "class", "tool", t)
+    masteries = _valid_picks(v, fields, "weapon_masteries")
+    for f in cls["features"]:
+        picks = _valid_picks(v, fields, "feature:" + f["name"]) if f.get("choice") else []
+        if f["name"] == "Weapon Mastery" and masteries:
+            picks = masteries
+        name = f"{f['name']} ({', '.join(picks)})" if picks else f["name"]
+        text = f["text"]
+        for p in picks:
+            extra = d["fighting_styles"].get(p) or d["invocations"].get(p)
+            if extra:
+                text += f" {p}: {extra}"
+        _grant(out, "class", "feature", name, text)
+        for lang in f.get("languages", []):
+            _grant(out, "class", "language", lang)
+        if (f.get("choice") or {}).get("from") == "languages":
+            for lang in picks:
+                _grant(out, "class", "language", lang)
+    seen = set()
+    spells = [s for f in cls["features"] for s in f.get("always_prepared", [])]
+    for field in ("cantrips", "spells", "spellbook"):
+        spells += _valid_picks(v, fields, field)
+    for s in spells:
+        if s not in seen:
+            seen.add(s)
+            _grant(out, "class", "spell", s, _spell_text(d, s))
+    _equipment_grants(v, out, "class", cls["equipment"], v.one("class_equipment"))
+
+
+def _species_grants(v, fields, out):
+    d, sp = v.d, v.species
+    lin = sp.get("lineage")
+    for t in sp["traits"]:
+        name, text = t["name"], t["text"]
+        if lin and lin["name"] == t["name"] and v.lineage:
+            name = f"{t['name']} ({v.lineage['name']})"
+            text += " " + v.lineage["text"]
+        elif t.get("choice"):
+            picks = _valid_picks(v, fields, "trait:" + t["name"])
+            if picks:
+                name = f"{t['name']} ({', '.join(picks)})"
+            for p in picks:
+                if p in SKILLS:
+                    _grant(out, "species", "skill", p)
+        _grant(out, "species", "trait", name, text)
+        for c in t.get("cantrips", []):
+            _grant(out, "species", "spell", c, _spell_text(d, c))
+    if v.lineage:
+        if not any(t["name"] == lin["name"] for t in sp["traits"]):
+            _grant(out, "species", "trait", f"{lin['name']} ({v.lineage['name']})", v.lineage["text"])
+        for c in v.lineage.get("cantrips", []) + v.lineage.get("always_prepared", []):
+            _grant(out, "species", "spell", c, _spell_text(d, c))
+    vf = _versatile_feat(v)
+    if vf:
+        _feat_grants(v, fields, out, "species", vf, "versatile:")
+
+
+def _background_grants(v, fields, out):
+    bg = v.bg
+    for s in bg["skills"]:
+        _grant(out, "background", "skill", s)
+    tc = bg.get("tool_choice")
+    picks = _valid_picks(v, fields, "background_tool") if tc else []
+    if picks:
+        for p in picks:
+            _grant(out, "background", "tool", f"{tc['from']} ({p})")
+    else:
+        _grant(out, "background", "tool", bg["tool"])
+    _feat_grants(v, fields, out, "background", bg["feat"]["name"], "feat:")
+    for lang in list(v.d["languages"]["known"]) + _valid_picks(v, fields, "languages"):
+        _grant(out, "background", "language", lang)
+    _equipment_grants(v, out, "background", bg["equipment"], v.one("background_equipment"))
+
+
+def grants(ruleset, draft):
+    """Everything the choices so far give, each tagged with its source.
+
+    [{source: class|species|background, kind, name, text}]. Never raises on a
+    partial or malformed draft; an empty draft gives []. Languages (Common and
+    the two picked) are listed with the background, as part of the origin.
+    """
+    if not isinstance(draft, dict):
+        return []
+    d = creation_data.load(ruleset)
+    try:
+        v = _View(d, draft)
+        fields = _fields(v)
+        out = []
+        if v.cls:
+            _class_grants(v, fields, out)
+        if v.species:
+            _species_grants(v, fields, out)
+        if v.bg:
+            _background_grants(v, fields, out)
+        return out
+    except (KeyError, TypeError, AttributeError, IndexError, ValueError):
+        return []

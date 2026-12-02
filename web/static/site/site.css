@@ -229,3 +229,126 @@ body {
 .companion-status.thinking { font-style: italic; opacity: 0.85; }
 .companion-status.unavailable { border: 1px solid #ffb4a8; border-radius: 10px; padding: 0.5rem 0.75rem; color: #ffd9d2; background: rgba(224, 106, 85, .08); }
 .companion-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: end; }
+
+/* ── Full rules for every choice (S8a): Details buttons, the details sheet / panel, What you get ── */
+.sel-row { display: flex; gap: 0.4rem; align-items: stretch; min-width: 0; }
+.sel-row > select { flex: 1 1 auto; }
+.has-err .sel-row > select { outline: 1px solid #ffb4a8; outline-offset: 2px; }
+.details-btn {
+  flex: 0 0 auto; min-height: 44px; padding: 0 0.7rem; border-radius: 8px; cursor: pointer;
+  font: inherit; font-size: 0.9rem; color: var(--accent, #e06a55); background: none;
+  border: 1px solid var(--panel-line, rgba(241, 235, 225, .22));
+}
+.details-btn:hover, .details-btn:focus-visible, .info-btn:hover, .info-btn:focus-visible { border-color: var(--accent, #e06a55); }
+.details-btn:focus-visible, .info-btn:focus-visible, .dv-opt:focus-visible, .wyg-name:focus-visible, .dn-name:focus-visible {
+  outline: 2px solid var(--accent, #e06a55); outline-offset: 2px;
+}
+.pick-wrap { display: inline-flex; align-items: center; gap: 0.15rem; max-width: 100%; }
+.info-btn {
+  flex: 0 0 auto; width: 36px; height: 36px; border-radius: 999px; cursor: pointer; padding: 0;
+  font: italic 600 0.95rem var(--f-display, "Fraunces", Georgia, serif); color: var(--accent, #e06a55);
+  background: none; border: 1px solid var(--panel-line, rgba(241, 235, 225, .22));
+}
+.srd-attr { margin: 0; font-size: 0.75rem; line-height: 1.35; color: var(--ink-dim, #b6aa98); }
+.sheet-attr { margin-top: 1.25rem; }
+.sheet-hint { margin: 0 0 0.5rem; font-size: 0.9rem; }
+
+/* The details view: a full-screen sheet on a phone... */
+.details-view { box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; color: var(--ink, #f1ebe1); }
+.details-view[hidden] { display: none; }
+.dv-head { display: flex; align-items: flex-start; gap: 0.75rem; }
+.dv-heading { flex: 1; min-width: 0; }
+.dv-kicker { margin: 0; font-family: var(--f-label, "Fraunces", Georgia, serif); font-style: var(--label-style, italic); color: var(--ink-dim, #b6aa98); font-size: 0.95rem; }
+.dv-title { margin: 0.1rem 0 0; font-family: var(--f-display, "Fraunces", Georgia, serif); font-weight: 600; font-size: 1.6rem; line-height: 1.15; overflow-wrap: anywhere; }
+.dv-title:focus { outline: none; }
+.dv-close { min-height: 44px; }
+.dv-browse { display: flex; gap: 0.4rem; overflow-x: auto; padding: 0.6rem 0 0.4rem; scrollbar-width: thin; }
+.dv-browse[hidden] { display: none; }
+.dv-opt {
+  flex: 0 0 auto; min-height: 36px; padding: 0.2rem 0.8rem; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  font: inherit; font-size: 0.9rem; color: inherit; background: none; border: 1px solid var(--panel-line, rgba(241, 235, 225, .22));
+}
+.dv-opt.on { border-color: var(--accent, #e06a55); background: var(--accent-soft, rgba(224, 106, 85, .16)); }
+.dv-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; line-height: 1.5; padding: 0.4rem 0 1rem; }
+.dv-body p { margin: 0 0 0.6rem; }
+.dv-note, .dv-loading { color: var(--ink-dim, #b6aa98); font-style: italic; }
+.dv-facts { margin: 0 0 0.9rem; display: grid; gap: 0.35rem; }
+.dv-facts > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.5rem; }
+.dv-facts dt { color: var(--ink-dim, #b6aa98); font-size: 0.9rem; }
+.dv-facts dd { margin: 0; overflow-wrap: anywhere; }
+.dv-block { border-top: 1px solid var(--panel-line, rgba(241, 235, 225, .22)); padding-top: 0.6rem; margin-top: 0.6rem; }
+.dv-block > h3 { margin: 0 0 0.5rem; font-family: var(--f-label, "Fraunces", Georgia, serif); font-style: var(--label-style, italic); font-weight: 500; font-size: 1.1rem; color: var(--ink-dim, #b6aa98); }
+.dv-feat { margin-bottom: 0.7rem; }
+.dv-feat h4 { margin: 0 0 0.2rem; font-family: var(--f-display, "Fraunces", Georgia, serif); font-weight: 600; font-size: 1.02rem; }
+.dv-list { margin: 0; padding-left: 1.1rem; }
+.dv-list li { margin-bottom: 0.3rem; }
+.dv-foot { display: grid; gap: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--panel-line, rgba(241, 235, 225, .22)); }
+.dv-choose[hidden] { display: none; }
+.dv-head, .dv-browse, .dv-foot { flex: 0 0 auto; }
+.dv-choose:disabled { background: none; color: var(--ink-dim, #b6aa98); border: 1px solid var(--panel-line, rgba(241, 235, 225, .22)); opacity: 1; }
+.srd-attr a { color: inherit; }
+.wyg-attr { margin-top: 0.6rem; }
+.details-view.dv-as-sheet {
+  position: fixed; inset: 0; z-index: 50; padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  background: var(--bg, #14110f); overflow: hidden;
+}
+html.dv-lock, html.dv-lock body { overflow: hidden; }
+/* ...a drawer on a wide screen when it is a sheet (the sheet page)... */
+@media (min-width: 701px) {
+  .details-view.dv-as-sheet {
+    left: auto; width: min(30rem, 100vw); border-left: 1px solid var(--panel-line, rgba(241, 235, 225, .22));
+    box-shadow: -16px 0 40px rgba(0, 0, 0, .45);
+  }
+}
+/* ...and a side panel beside the creator on a wide screen. */
+.details-view.dv-as-panel {
+  padding: 1rem; border-radius: 12px; border: 1px solid var(--panel-line, rgba(241, 235, 225, .22));
+  background: rgba(255, 255, 255, 0.04);
+}
+.details-view.dv-as-panel .dv-close { display: none; }
+.details-view.dv-as-panel .dv-title { font-size: 1.35rem; }
+
+@media (min-width: 701px) {
+  .creator-wrap { grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem); gap: 1.5rem; align-items: start; }
+  .creator-wrap .creator { margin: 0; }
+  .creator-wrap > .side { display: contents; }
+  .creator-wrap .details-view { grid-column: 2; grid-row: 1; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); }
+  .creator-wrap .companion { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (min-width: 1000px) {
+  .creator-wrap { grid-template-columns: minmax(0, 40rem) minmax(0, 1fr); gap: 2rem; }
+  .creator-wrap > .side {
+    display: flex; flex-direction: column; gap: 1rem; min-width: 0;
+    position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto;
+  }
+  .creator-wrap .details-view { position: static; flex: 0 0 auto; max-height: 62vh; }
+  .creator-wrap .companion { position: static; flex: 0 0 auto; max-height: none; }
+  .creator-wrap .companion-log { flex: none; max-height: 28vh; overflow-y: auto; }
+}
+
+/* What you get */
+.wyg { border-top: 1px solid var(--panel-line, rgba(241, 235, 225, .22)); padding-top: 0.9rem; }
+.wyg-title { margin: 0; font-family: var(--f-display, "Fraunces", Georgia, serif); font-weight: normal; font-size: 1.3rem; }
+.wyg-intro { margin: 0.2rem 0 0.6rem; font-size: 0.9rem; }
+.wyg-body { display: grid; gap: 0.75rem; }
+.wyg-src { padding: 0.75rem 0.9rem; border-radius: 12px; border: 1px solid var(--panel-line, rgba(241, 235, 225, .22)); background: rgba(255, 255, 255, 0.03); min-width: 0; }
+.wyg-src h3 { margin: 0 0 0.5rem; font-family: var(--f-display, "Fraunces", Georgia, serif); font-weight: 600; font-size: 1.1rem; overflow-wrap: anywhere; }
+.wyg-tag {
+  display: inline-block; margin-right: 0.3rem; padding: 0.05rem 0.55rem; border-radius: 999px; vertical-align: 0.1em;
+  font: italic 500 0.8rem var(--f-label, "Fraunces", Georgia, serif); color: var(--accent, #e06a55); border: 1px solid var(--accent, #e06a55);
+}
+.wyg-list { margin: 0; display: grid; gap: 0.45rem; }
+.wyg-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+@media (min-width: 560px) { .wyg-row { grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.6rem; } }
+.wyg-row dt { color: var(--ink-dim, #b6aa98); font-size: 0.9rem; }
+.wyg-row dd { margin: 0; overflow-wrap: anywhere; }
+.wyg-names { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.4rem; }
+.wyg-name, .dn-name {
+  font: inherit; color: inherit; cursor: pointer; text-align: left; padding: 0.1rem 0;
+  background: none; border: 0; border-bottom: 1px dotted var(--accent, #e06a55);
+}
+.wyg-name { min-height: 32px; }
+.wyg-name:hover, .dn-name:hover { color: var(--accent, #e06a55); }
+.wyg-names li:not(:last-child)::after { content: ","; color: var(--ink-dim, #b6aa98); }
+.dn-name { font-weight: 700; }
+.items .dn-name { font-weight: inherit; flex: 1; min-width: 0; }

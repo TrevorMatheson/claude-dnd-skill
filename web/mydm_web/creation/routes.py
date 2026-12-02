@@ -136,9 +136,11 @@ def new():
         classes=opts["class"]["values"], species=opts["species"]["values"],
         backgrounds=opts["background"]["values"],
         personality_max=rules.PERSONALITY_MAX, backstory_max=rules.BACKSTORY_MAX,
+        attribution=_attribution(), srd_line=_srd_line(),
         boot={"ruleset": RULESET, "draft": draft, "options": opts, "labels": _labels(),
               "standard_array": list(rules.STANDARD_ARRAY),
-              "point_buy": {"cost": rules.POINT_BUY_COST, "budget": rules.POINT_BUY_BUDGET}},
+              "point_buy": {"cost": rules.POINT_BUY_COST, "budget": rules.POINT_BUY_BUDGET},
+              "grants": rules.grants(RULESET, draft), "catalog": _catalog()},
     )
 
 
@@ -156,7 +158,8 @@ def premades_page():
 @bp.get("/<int:char_id>")
 def sheet_page(char_id):
     ch = _own(char_id)
-    return render_template("characters/sheet.html", character=ch)
+    return render_template("characters/sheet.html", character=ch, attribution=_attribution(),
+                           srd_line=_srd_line())
 
 
 @bp.get("/<int:char_id>/sheet.json")
@@ -165,6 +168,83 @@ def sheet_json(char_id):
     data = ch.data or {}
     return jsonify(game.sheet_parse(render_md(data["built"], personality=data.get("personality"),
                                               backstory=data.get("backstory"))))
+
+
+# ── Full rules text (plan S8a; spec D44) ────────────────────────────────────
+
+def _attribution():
+    return creation_data.load(RULESET)["attribution"]
+
+
+def _srd_line():
+    """The short attribution shown beside rules text; the full one is on the page."""
+    d = creation_data.load(RULESET)
+    return f"Rules text from the {d['source']} by Wizards of the Coast LLC, licensed {d['license']}."
+
+
+def _catalog():
+    """Which names belong to which details kind, so the page knows what a
+    choice's value is (a Fighting Style, an invocation, a spell...)."""
+    d = creation_data.load(RULESET)
+    return {"fighting_style": list(d["fighting_styles"]), "invocation": list(d["invocations"]),
+            "feat": list(d["origin_feats"]), "spell": list(d["spells"]), "item": list(d["items"])}
+
+
+@bp.get("/details/<kind>/<path:key>")
+def details(kind, key):
+    ruleset = request.args.get("ruleset", RULESET)
+    try:
+        body = rules.details(ruleset, kind, key)
+    except ValueError:
+        abort(404)
+    return jsonify({"details": body, "attribution": creation_data.load(ruleset)["attribution"]})
+
+
+@bp.post("/grants")
+def grants():
+    draft = _draft_from(_json_body())
+    return jsonify({"grants": rules.grants(RULESET, draft) if draft is not None else []})
+
+
+def _sheet_entries(built):
+    """{name as on the sheet: {kind, name, text, source}} for every feature,
+    spell and inventory item of a built character."""
+    d = creation_data.load(RULESET)
+    kinds = {built.get("class"): "feature", built.get("species"): "trait",
+             built.get("background"): "feat"}
+    feats = set(d["origin_feats"])
+    out = {}
+    for f in built.get("features") or []:
+        kind = kinds.get(f.get("source"), "feature")
+        if f["name"].split(" (", 1)[0] in feats:
+            kind = "feat"
+        out[f["name"]] = {"kind": kind, "name": f["name"], "text": f.get("text") or "",
+                          "source": f.get("source")}
+    sc = built.get("spellcasting") or {}
+    groups = [(built.get("class"), sc.get(k) or []) for k in
+              ("cantrips", "prepared", "always_prepared", "spellbook")]
+    groups += [(g.get("source"), (g.get("cantrips") or []) + (g.get("spells") or []))
+               for g in built.get("innate_spells") or []]
+    for source, names in groups:
+        for n in names:
+            row = d["spells"].get(n)
+            if row and n not in out:
+                out[n] = {"kind": "spell", "name": n, "text": row["text"], "source": source,
+                          "details": rules.details(RULESET, "spell", n)}
+    for it in built.get("inventory") or []:
+        text = rules.item_text(RULESET, it.get("item"))
+        if text:
+            out[it["name"]] = {"kind": "item", "name": it["name"], "text": text,
+                               "source": "equipment",
+                               "details": rules.details(RULESET, "item", it["item"])}
+    return out
+
+
+@bp.get("/<int:char_id>/details.json")
+def sheet_details(char_id):
+    ch = _own(char_id)
+    built = (ch.data or {}).get("built") or {}
+    return jsonify({"attribution": _attribution(), "entries": _sheet_entries(built)})
 
 
 # ── JSON ────────────────────────────────────────────────────────────────────
