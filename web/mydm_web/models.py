@@ -67,3 +67,41 @@ class ApiKey(Base):
     secret: Mapped[str] = mapped_column(Text, nullable=False)
     last4: Mapped[str] = mapped_column(String(4), nullable=False)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Campaign(Base):
+    """A campaign record (spec D13). Its world files stay in `folder` under the
+    campaigns dir. settings = what the host picked; applied_settings = what was
+    last written to state.md (D35: edits apply at the next session start)."""
+    __tablename__ = "campaigns"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    folder: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    difficulty: Mapped[str] = mapped_column(String(16), nullable=False)
+    length: Mapped[str] = mapped_column(String(16), nullable=False)
+    ruleset: Mapped[str] = mapped_column(String(8), nullable=False)
+    settings: Mapped[dict] = mapped_column(JSON, nullable=False)
+    applied_settings: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    room_code: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    code_started_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True),
+                                                                nullable=True)
+    last_session_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True),
+                                                                nullable=True)
+    imported: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Membership(Base):
+    """A character in a campaign: its file is characters/<md_name>.md there (D12)."""
+    __tablename__ = "memberships"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False, index=True)
+    character_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("characters.id", ondelete="SET NULL"), nullable=True)
+    md_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_now)

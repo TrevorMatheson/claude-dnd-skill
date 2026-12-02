@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Campaigns · MyDM{% endblock %}
+{% block content %}
+<section class="camp-page" id="start">
+  <div class="page-head">
+    <h1 class="page-title">Campaigns</h1>
+    <a class="btn-primary" href="/campaigns/new">New campaign</a>
+  </div>
+  {% for n in notices or [] %}<p class="notice" role="status">{{ n }}</p>{% endfor %}
+
+  {% if campaigns %}
+  <ul class="camp-list">
+    {% for c in campaigns %}
+    <li>
+      <a class="camp-card" href="/campaigns/{{ c.id }}">
+        <span class="char-name">{{ c.name }}</span>
+        <span class="char-line">D&amp;D {{ c.ruleset }}{% if c.rating %} · {{ c.rating }}{% endif %} · {% if c.last %}Last played {{ c.last }}{% else %}Not played yet{% endif %}</span>
+        <span class="camp-party">{% if c.party %}Party: {{ c.party | join(', ') }}{% else %}No characters yet{% endif %}</span>
+        {% if c.missing %}<span class="camp-missing">The folder {{ c.folder }} isn't on disk.</span>{% endif %}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">No campaigns yet. <a href="/campaigns/new">Make your first one</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -41,6 +41,9 @@ def create_app(config=None) -> Flask:
     from .creation.routes import bp as characters_bp
     app.register_blueprint(characters_bp)
 
+    from .campaigns.routes import bp as campaigns_bp
+    app.register_blueprint(campaigns_bp)
+
     from .account import bp as account_bp
     app.register_blueprint(account_bp)
 

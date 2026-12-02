@@ -1,0 +1,127 @@
+{# The "Shape your game" fields (D28-D34), shared by new.html and edit.html.
+   Field names follow settings.parse_form. Needs: s (the settings, filled),
+   error_fields, and the choice lists from routes._form_ctx. #}
+{% macro err(field) -%}
+  {% for e in errors if e.field == field %}<span class="field-err">{{ e.message }}</span>{% endfor %}
+{%- endmacro %}
+
+<section class="camp-block" aria-labelledby="rating-h">
+  <h2 id="rating-h" class="camp-h">Content rating</h2>
+  <p class="aside">Comes first: it wins over every other choice.</p>
+  <div class="seg-pick seg-3" role="radiogroup" aria-labelledby="rating-h">
+    {% for r in ratings %}
+    <label><input type="radio" name="rating" value="{{ r }}"{% if s.rating == r %} checked{% endif %}><span>{{ rating_labels[r] }}</span></label>
+    {% endfor %}
+  </div>
+  <p class="rating-help aside" id="rating-help">{% for r in ratings %}<span data-rating="{{ r }}"{% if s.rating != r %} hidden{% endif %}>{{ rating_help[r] }}</span>{% endfor %}</p>
+  {{ err('rating') }}
+</section>
+
+<section class="camp-block{% if 'tone' in error_fields %} has-err{% endif %}" aria-labelledby="tone-h">
+  <h2 id="tone-h" class="camp-h">Tone</h2>
+  <div class="chips" role="radiogroup" aria-labelledby="tone-h">
+    {% for t in tones %}
+    <label class="pick"><input type="radio" name="tone" value="{{ t }}"{% if s.tone == t %} checked{% endif %}{% if t == 'dark' and s.rating == 'kids' and s.tone != 'dark' %} disabled{% endif %}><span>{{ tone_labels[t] }}</span></label>
+    {% endfor %}
+  </div>
+  <p class="aside kids-note" id="kids-dark-note"{% if s.rating != 'kids' %} hidden{% endif %}>Dark isn't available with the Kids rating.</p>
+  {{ err('tone') }}
+</section>
+
+<section class="camp-block" aria-labelledby="focus-h">
+  <h2 id="focus-h" class="camp-h">Story focus <small>pick any</small></h2>
+  <div class="chips">
+    {% for f in focuses %}
+    <label class="pick"><input type="checkbox" name="focus" value="{{ f }}"{% if f in s.focus %} checked{% endif %}><span>{{ focus_labels[f] }}</span></label>
+    {% endfor %}
+  </div>
+  {{ err('focus') }}
+</section>
+
+<section class="camp-block shape" id="shape" aria-labelledby="shape-h">
+  <h2 id="shape-h" class="camp-h">Shape your game</h2>
+
+  <div class="camp-sub{% if 'setting' in error_fields or 'setting_custom' in error_fields %} has-err{% endif %}">
+    <h3 class="camp-h3" id="setting-h">Setting</h3>
+    <div class="chips" role="radiogroup" aria-labelledby="setting-h">
+      {% for key, label in setting_choices.items() %}
+      <label class="pick"><input type="radio" name="setting" value="{{ key }}"{% if s.setting == key %} checked{% endif %}><span>{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    <label class="field custom-setting" id="custom-setting"{% if s.setting != 'custom' %} hidden{% endif %}>
+      <span class="field-l">Your own setting</span>
+      <input name="setting_custom" maxlength="{{ max_custom }}" autocomplete="off"
+             placeholder="A floating archipelago of sky islands" value="{{ s.setting_custom if s.setting_custom is string else '' }}">
+    </label>
+    {{ err('setting') }}{{ err('setting_custom') }}
+  </div>
+
+  <div class="camp-sub">
+    <h3 class="camp-h3">Optional mechanics</h3>
+    <ul class="mech-list">
+      {% for key, m in mechanics.items() %}
+      <li>
+        <label class="mech">
+          <input type="checkbox" name="mechanics" value="{{ key }}"{% if key in s.mechanics %} checked{% endif %}>
+          <span class="mech-text"><b>{{ m.label }}</b><small>{{ m.explain }}</small></span>
+        </label>
+      </li>
+      {% endfor %}
+    </ul>
+    {{ err('mechanics') }}
+  </div>
+
+  <div class="camp-sub{% if 'other' in error_fields %} has-err{% endif %}">
+    <label class="field" for="f-other">
+      <span class="camp-h3">Other</span>
+      <span class="aside">Anything else the DM should know.</span>
+    </label>
+    <textarea id="f-other" name="other" rows="3" maxlength="{{ max_other }}"
+              placeholder="lots of talking animals; one of us is new, go easy on rules">{{ s.other if s.other is string else '' }}</textarea>
+    {{ err('other') }}
+    <div id="clash-warnings" class="clash-warnings" role="status" aria-live="polite"></div>
+  </div>
+
+  {# S11: "Suggest ideas" chips from the companion go here. #}
+  <div id="suggest-ideas" class="suggest-ideas"></div>
+</section>
+
+<section class="camp-block" aria-labelledby="voice-h">
+  <h2 id="voice-h" class="camp-h">Narrator voice</h2>
+  <label class="field">
+    <span class="aside">Who reads the story aloud on the TV. NPC voices stay automatic.</span>
+    <select name="narrator" id="f-narrator">
+      {% for vid, vname in voices.items() %}
+      <option value="{{ vid }}"{% if s.narrator == vid %} selected{% endif %}>{{ vname }} ({{ vid }})</option>
+      {% endfor %}
+    </select>
+  </label>
+  {{ err('narrator') }}
+</section>
+
+<section class="camp-block{% if 'response' in error_fields %} has-err{% endif %}" aria-labelledby="resp-h">
+  <h2 id="resp-h" class="camp-h">Who acts before the DM carries on</h2>
+  <p class="aside">Outside combat. In combat, the current player's turn ends it, as always.</p>
+  <div class="seg-pick seg-2" role="radiogroup" aria-labelledby="resp-h">
+    <label><input type="radio" name="response_who" value="everyone"{% if s.response.who != 'at_least' %} checked{% endif %}><span>Everyone</span></label>
+    <label><input type="radio" name="response_who" value="at_least"{% if s.response.who == 'at_least' %} checked{% endif %}><span>At least…</span></label>
+  </div>
+  <div class="resp-row">
+    <label class="field resp-n" id="resp-n"{% if s.response.who != 'at_least' %} hidden{% endif %}>
+      <span class="field-l">Players</span>
+      <input type="number" name="response_n" min="1" max="8" step="1" inputmode="numeric"
+             value="{{ s.response.n }}">
+    </label>
+    <label class="field">
+      <span class="field-l">Time limit</span>
+      <select name="response_limit">
+        <option value="off"{% if s.response.limit is none %} selected{% endif %}>Off</option>
+        {% for sec in limit_choices %}
+        <option value="{{ sec }}"{% if s.response.limit == sec %} selected{% endif %}>{{ sec }} seconds</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  <p class="aside">Once one player has acted, the DM carries on when the time runs out.</p>
+  {{ err('response') }}
+</section>

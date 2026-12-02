@@ -24,11 +24,33 @@ for _p in (SCRIPTS_DIR, DISPLAY_DIR):
         sys.path.insert(0, str(_p))
 
 import paths  # noqa: E402  (skills/dnd/scripts/paths.py)
+import utf8io  # noqa: E402  (skills/dnd/scripts/utf8io.py: lossless reads, kept line endings)
 
 
 def data_root() -> pathlib.Path:
     """The user's data root (~/.claude/dnd, or DND_CAMPAIGN_ROOT)."""
     return paths._root()
+
+
+def campaigns_dir() -> pathlib.Path:
+    """Where campaign folders live (<data root>/campaigns; follows DND_CAMPAIGN_ROOT)."""
+    return paths.campaigns_dir()
+
+
+def templates_dir() -> pathlib.Path:
+    """The campaign file templates (skills/dnd/templates/)."""
+    return SKILL_DIR / "templates"
+
+
+def kokoro_voices() -> dict:
+    """The local Kokoro voices, {id: name} (skills/dnd/display/tts.py)."""
+    import tts
+    return dict(tts.KOKORO_VOICES)
+
+
+def default_narrator() -> str:
+    import tts
+    return tts.DEFAULT_NARRATOR
 
 
 def runtime_dir() -> pathlib.Path:

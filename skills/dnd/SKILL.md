@@ -161,7 +161,20 @@ The default tone of the *story* at this table (`story_tone: crawler`): a darkly 
 - **Punch at the fiction, not at real people:** no jokes about real-world groups, religions, ethnicities, bodies or disabilities, and the world never mocks a real player for being new.
 - A table's `## DM Style Notes` overrides this list in either direction ("keep it cleaner", "less gore", "more swearing is fine") — write it down the moment it's asked, as usual.
 
+**A campaign made on the MyDM site has a `## Table Settings` section in `state.md`** (see "Table Settings" below). Its content rating comes before this section: a Kids campaign gets none of the PG-13 lines above (no crude jokes, no swearing, no gore), and its tone comes from Table Settings, not from the comedy default.
+
 **`story_tone: classic`** in `state.md → ## Session Flags` turns this off for a campaign: the tone is then set purely by the campaign's Tone/Genre choice (dark, immersive, atmospheric by default). A campaign with no `story_tone` flag whose Tone is `horror` or `grimdark` asks the table once at `/dm:dnd load` which it wants, and records the answer.
+
+## Table Settings — set on the MyDM site
+
+A campaign created on the MyDM site has a `## Table Settings` section in `state.md`, written by the site (rating, ruleset, length, tone, story focus, setting, optional mechanics, narrator voice, response rule and the table's own words). Read `## Table Settings` at every load, before narrating anything, and obey it every turn as a standing instruction. Don't edit it yourself; the host changes it on the site.
+
+- **Precedence:** content rating, then ruleset, then the picked options, then the table's own words (free text). When two settings clash, the higher one wins, and you say so briefly if the table asks.
+- **The content rating wins over everything else in the campaign,** including `## Story Tone` and `## DM Style Notes`: a Kids rating is above Story Tone and above any style note, so no crude jokes, no swearing, no gore and no dark tone, whatever else says. Adult allows crude humour but is never explicit.
+- **Site campaigns carry `story_tone: classic`,** so the Tone line in Table Settings sets the mood, not the dungeon-crawl comedy default.
+- **Optional mechanics** listed there are house rules for this table; ones not listed are off.
+- **First load of a new site campaign** (`**Session count:** 0` and an untouched `world.md`, still the template): build the world from the Table Settings, following `/dm:dnd new` steps 6–13 in `SKILL-commands.md`, without asking the tone, setting or danger questions; take them from Table Settings (Tone, Setting, Story focus, and `difficulty` in Session Flags). Then open the first scene.
+- **Changes:** the site rewrites this section when a session starts, and a rating change arrives as a host note. Always follow the newest text.
 
 ## Table Dials — optional per-campaign tuning
 
