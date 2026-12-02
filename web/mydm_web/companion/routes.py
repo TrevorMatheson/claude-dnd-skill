@@ -10,6 +10,7 @@ from flask_login import current_user
 
 from .. import csrf
 from ..creation import rules
+from . import backend_for
 from .base import CompanionUnavailable
 from .chips import filter_chips
 
@@ -64,7 +65,7 @@ def creator():
         if isinstance(v, str) and v.strip():
             context[k] = v.strip()[:cap]
     try:
-        reply = current_app.extensions["mydm_companion"].reply(messages, context)
+        reply = backend_for(current_app, current_user).reply(messages, context)
     except CompanionUnavailable as exc:
         return jsonify({"unavailable": exc.reason})
     try:

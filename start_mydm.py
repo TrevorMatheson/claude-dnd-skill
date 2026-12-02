@@ -38,7 +38,8 @@ import paths  # noqa: E402  (stdlib only)
 import start_display  # noqa: E402  (stdlib only)
 
 # Everything the site and the game import. Module name, not package name.
-REQUIRED = ("flask", "flask_cors", "sqlalchemy", "alembic", "flask_login", "flask_wtf", "argon2")
+REQUIRED = ("flask", "flask_cors", "sqlalchemy", "alembic", "flask_login", "flask_wtf", "argon2",
+            "cryptography", "anthropic")
 PIP_LINE = "pip install -r requirements.txt"
 
 

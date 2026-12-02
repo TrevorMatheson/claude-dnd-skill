@@ -162,7 +162,8 @@ def test_migration_0002_adds_characters_table(app):
     assert ("guests", ("owner_guest_id",)) in fks
     with engine.connect() as conn:
         version = conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar()
-    assert version.startswith("0002"), f"head is {version}, expected 0002_characters"
+    # Later steps add migrations on top (0003_api_keys in S8b).
+    assert version >= "0002", f"head is {version}, expected 0002_characters or later"
 
 
 def test_migration_0002_file_revises_0001():

@@ -13,6 +13,12 @@ SCRIPTS_DIR = SKILL_DIR / "scripts"
 DATA_DIR = SKILL_DIR / "data"
 DISPLAY_STATIC = DISPLAY_DIR / "static"
 
+# scripts/ has a calendar.py (the campaign calendar) that shadows the standard
+# library's once scripts/ is on sys.path, and http.cookiejar (which the
+# anthropic SDK imports) needs the real one. Load the real one first so it is
+# the one cached in sys.modules (as dnd-display-app.py does).
+import calendar as _stdlib_calendar  # noqa: E402,F401
+
 for _p in (SCRIPTS_DIR, DISPLAY_DIR):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))

@@ -41,6 +41,9 @@ def create_app(config=None) -> Flask:
     from .creation.routes import bp as characters_bp
     app.register_blueprint(characters_bp)
 
+    from .account import bp as account_bp
+    app.register_blueprint(account_bp)
+
     from .companion import make_backend
     from .companion.routes import bp as companion_bp
     app.extensions["mydm_companion"] = make_backend(app.config["MYDM_COMPANION"])
