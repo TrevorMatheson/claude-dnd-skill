@@ -53,6 +53,41 @@ def default_narrator() -> str:
     return tts.DEFAULT_NARRATOR
 
 
+DEFAULT_NARRATOR = default_narrator()   # "bm_lewis"
+
+# The line the TV's own voice picker previews (skills/dnd/display/static/
+# layout/voices.js, `const PREVIEW_LINE = '...'`), read from there so the two
+# pickers always say the same words.
+VOICES_JS = DISPLAY_STATIC / "layout" / "voices.js"
+_PREVIEW_FALLBACK = "The lantern gutters, and something in the dark takes a breath."
+
+
+def _read_preview_line() -> str:
+    import re
+    try:
+        m = re.search(r"const PREVIEW_LINE = '([^']+)';", VOICES_JS.read_text(encoding="utf-8"))
+    except OSError:
+        m = None
+    return m.group(1) if m else _PREVIEW_FALLBACK
+
+
+PREVIEW_LINE = _read_preview_line()
+
+
+def tts_error():
+    """The exception class tts raises when a voice can't be made (tts.TtsError)."""
+    import tts
+    return tts.TtsError
+
+
+def kokoro_synthesize(text: str, voice: str) -> bytes:
+    """Read text with a local Kokoro voice: raw L16 PCM, 24 kHz, 16-bit mono.
+
+    Raises tts.TtsError when the game's Kokoro helper isn't running."""
+    import tts
+    return tts.kokoro_synthesize(text, voice)
+
+
 def runtime_dir() -> pathlib.Path:
     """The game's runtime folder (<data root>/.runtime, or DND_RUNTIME_DIR)."""
     return paths.runtime_dir()

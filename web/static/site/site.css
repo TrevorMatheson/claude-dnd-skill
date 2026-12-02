@@ -413,6 +413,24 @@ html.dv-lock, html.dv-lock body { overflow: hidden; }
 .clash-error { border-color: #ffb4a8; background: rgba(224, 106, 85, .10); color: #ffd9d2; }
 .clash-error::before { content: ""; }
 .suggest-ideas:empty { display: none; }
+/* S10: the narrator voice picker */
+.voice-list { position: relative; display: grid; gap: 0.35rem; max-height: 19rem; overflow-y: auto; padding: 0.15rem 0.25rem 0.15rem 0;
+  overscroll-behavior: contain; }
+.voice-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 0.4rem; align-items: stretch; }
+.voice-pick { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 0.55rem; align-items: center; min-height: 44px; padding: 0.3rem 0.7rem;
+  box-sizing: border-box; border: 1px solid var(--panel-line, rgba(241, 235, 225, .22)); border-radius: 10px; cursor: pointer; }
+.voice-pick input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent, #e06a55); }
+.voice-pick:has(input:checked) { border-color: var(--accent, #e06a55); background: rgba(224, 106, 85, .10); }
+.voice-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.5rem; min-width: 0; }
+.voice-name b { font-weight: 600; }
+.voice-name small { font-size: 0.82rem; opacity: 0.75; }
+.voice-play { min-width: 44px; min-height: 44px; border-radius: 10px; font: inherit; font-size: 1rem; cursor: pointer;
+  background: none; color: var(--accent, #e06a55); border: 1px solid var(--accent, #e06a55); }
+.voice-play:hover, .voice-play:focus-visible { background: rgba(224, 106, 85, .14); }
+.voice-play.is-playing { background: var(--accent, #e06a55); color: #1a1410; }
+.voice-play.is-loading { opacity: 0.7; cursor: progress; }
+.voice-status { margin: 0; padding: 0.5rem 0.75rem; border-radius: 10px; font-size: 0.92rem;
+  border: 1px solid #e8b04a; background: rgba(232, 176, 74, .10); color: #f6deb0; }
 .resp-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
 @media (min-width: 480px) { .resp-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .camp-title { overflow-wrap: anywhere; }

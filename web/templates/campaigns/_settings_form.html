@@ -86,16 +86,23 @@
   <div id="suggest-ideas" class="suggest-ideas"></div>
 </section>
 
-<section class="camp-block" aria-labelledby="voice-h">
+{% set voice_kinds = {"bm": "British, male", "bf": "British, female", "am": "American, male", "af": "American, female"} %}
+<section class="camp-block{% if 'narrator' in error_fields %} has-err{% endif %}" aria-labelledby="voice-h">
   <h2 id="voice-h" class="camp-h">Narrator voice</h2>
-  <label class="field">
-    <span class="aside">Who reads the story aloud on the TV. NPC voices stay automatic.</span>
-    <select name="narrator" id="f-narrator">
-      {% for vid, vname in voices.items() %}
-      <option value="{{ vid }}"{% if s.narrator == vid %} selected{% endif %}>{{ vname }} ({{ vid }})</option>
-      {% endfor %}
-    </select>
-  </label>
+  <p class="aside">Who reads the story aloud on the TV. Tap ▶ to hear a voice. NPC voices stay automatic.</p>
+  <div class="voice-list" id="voice-list" role="radiogroup" aria-labelledby="voice-h">
+    {% for vid, vname in voices.items() %}
+    <div class="voice-row">
+      <label class="voice-pick">
+        <input type="radio" name="narrator" value="{{ vid }}"{% if s.narrator == vid %} checked{% endif %}>
+        <span class="voice-name"><b>{{ vname }}</b><small>{{ voice_kinds.get(vid[:2], '') }}{% if vid == 'bm_lewis' %} · the default{% endif %}</small></span>
+      </label>
+      <button type="button" class="voice-play" data-voice="{{ vid }}" aria-label="Play a sample of {{ vname }}">▶</button>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="voice-status aside" id="voice-status" role="status" aria-live="polite" hidden></p>
+  <audio id="voice-audio" preload="none" hidden></audio>
   {{ err('narrator') }}
 </section>
 
