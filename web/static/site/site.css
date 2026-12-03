@@ -484,6 +484,37 @@ input::placeholder, textarea::placeholder { color: var(--ink-faint); }
 .sheet-page.has-hero .sec-identity, .sheet-page.has-hero .sec-abilities { display: none; }
 .sheet-page.has-hero .sec-combat .hp-row, .sheet-page.has-hero .sec-combat .stats { display: none; }
 .sheet-body .sec { border-color: var(--panel-2); }
+/* Sheet tabs (sheet-page.js sorts the drawn sections into them). */
+.sheet-tabs { position: relative; display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--panel-2); margin-bottom: -8px; scrollbar-width: none; }
+.sheet-tabs::-webkit-scrollbar { display: none; }
+.sheet-tab {
+  flex: none; padding: 12px 16px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none;
+  color: var(--ink-dim); font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; border-radius: 0;
+}
+.sheet-tab:hover { color: #fff; }
+.sheet-tab[aria-selected=true] { color: #fff; border-bottom-color: var(--accent); }
+.sheet-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sheet-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+.sheet-panel > .sec:last-child { border-bottom: 0; padding-bottom: 0; }
+/* Actions: each attack is a card, its to-hit and damage as chips. */
+.panel-actions .attacks { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.panel-actions .atk-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "roll dmg" "notes notes";
+  align-items: center; gap: 4px 10px; padding: 14px 16px; border: 0; border-radius: 16px; background: var(--panel-2);
+}
+.panel-actions .atk-row .roll-row { grid-area: roll; min-height: 0; padding: 0; gap: 10px; cursor: default; background: none; }
+.panel-actions .atk-row .roll-row .n { font-weight: 800; font-size: 16px; }
+.panel-actions .atk-row .roll-row .b, .panel-actions .atk-d {
+  padding: 8px 12px; border-radius: 10px; background: var(--bg); font-family: var(--f-ui); font-weight: 800; font-size: 14px; color: var(--ink);
+}
+.panel-actions .atk-row .roll-row .b::after { content: " to hit"; }
+.panel-actions .atk-d { grid-area: dmg; padding-left: 12px; white-space: nowrap; }
+.panel-actions .atk-d .dmg { border: 0; padding: 0; min-height: 0; font: inherit; color: inherit; background: none; cursor: default; }
+.panel-actions .atk-n { grid-area: notes; padding: 0; font-size: 13px; }
+@media (max-width: 480px) {
+  .panel-actions .atk-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "roll" "dmg" "notes"; }
+  .panel-actions .atk-d { justify-self: start; }
+}
 .sheet-body .sec-h h2 { font-family: var(--f-ui); font-style: normal; font-weight: 800; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); }
 
 /* ── The creator (S6, S8, S8a) ────────────────────────────────────────────── */

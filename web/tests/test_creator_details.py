@@ -488,3 +488,13 @@ def test_sheet_page_js_makes_names_openable():
     js = (WEB_DIR / "static" / "site" / "sheet-page.js").read_text(encoding="utf-8")
     assert "detailsSrc" in js or "details-src" in js, "sheet-page.js never reads data-details-src"
     assert "data-details" in js, "sheet-page.js marks no names as openable"
+
+
+def test_sheet_page_js_sorts_the_sheet_into_tabs():
+    """6b sheet: under the header, the sections sit in accessible tabs."""
+    js = (WEB_DIR / "static" / "site" / "sheet-page.js").read_text(encoding="utf-8")
+    for label in ("Actions", "Features & traits", "Skills", "Inventory", "Story"):
+        assert f"'{label}'" in js, f"no {label} tab"
+    for attr in ("role', 'tablist'", "role', 'tab'", "role', 'tabpanel'", "aria-selected", "aria-controls"):
+        assert attr in js, f"tabs miss {attr}"
+    assert "has-hero" in js, "tabs should only apply under the header card"
