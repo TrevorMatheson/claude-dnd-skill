@@ -5,7 +5,7 @@
   {% for e in errors if e.field == field %}<span class="field-err">{{ e.message }}</span>{% endfor %}
 {%- endmacro %}
 
-<section class="camp-block" aria-labelledby="rating-h">
+<section class="camp-block" id="sec-rating" aria-labelledby="rating-h">
   <h2 id="rating-h" class="camp-h">Content rating</h2>
   <p class="aside">Comes first: it wins over every other choice.</p>
   <div class="seg-pick seg-3" role="radiogroup" aria-labelledby="rating-h">
@@ -17,7 +17,7 @@
   {{ err('rating') }}
 </section>
 
-<section class="camp-block{% if 'tone' in error_fields %} has-err{% endif %}" aria-labelledby="tone-h">
+<section class="camp-block{% if 'tone' in error_fields %} has-err{% endif %}" id="sec-tone" aria-labelledby="tone-h">
   <h2 id="tone-h" class="camp-h">Tone</h2>
   <div class="chips" role="radiogroup" aria-labelledby="tone-h">
     {% for t in tones %}
@@ -87,7 +87,7 @@
 </section>
 
 {% set voice_kinds = {"bm": "British, male", "bf": "British, female", "am": "American, male", "af": "American, female"} %}
-<section class="camp-block{% if 'narrator' in error_fields %} has-err{% endif %}" aria-labelledby="voice-h">
+<section class="camp-block{% if 'narrator' in error_fields %} has-err{% endif %}" id="sec-voice" aria-labelledby="voice-h">
   <h2 id="voice-h" class="camp-h">Narrator voice</h2>
   <p class="aside">Who reads the story aloud on the TV. Tap ▶ to hear a voice. NPC voices stay automatic.</p>
   <div class="voice-list" id="voice-list" role="radiogroup" aria-labelledby="voice-h">
@@ -106,7 +106,7 @@
   {{ err('narrator') }}
 </section>
 
-<section class="camp-block{% if 'response' in error_fields %} has-err{% endif %}" aria-labelledby="resp-h">
+<section class="camp-block{% if 'response' in error_fields %} has-err{% endif %}" id="sec-response" aria-labelledby="resp-h">
   <h2 id="resp-h" class="camp-h">Who acts before the DM carries on</h2>
   <p class="aside">Outside combat. In combat, the current player's turn ends it, as always.</p>
   <div class="seg-pick seg-2" role="radiogroup" aria-labelledby="resp-h">

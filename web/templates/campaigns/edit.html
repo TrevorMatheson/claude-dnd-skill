@@ -1,19 +1,23 @@
 {% extends "base.html" %}
 {% block title %}{{ camp.name }} · Talecast{% endblock %}
 {% block content %}
+<div class="camp-layout">
+{% with name=camp.name, setting=s.setting, basics=False %}{% include "campaigns/_aside.html" %}{% endwith %}
 <section class="camp-page">
-  <nav class="crumbs"><a href="/campaigns">← Campaigns</a></nav>
-  <h1 class="page-title camp-title">{{ camp.name }}</h1>
-  <p class="camp-facts">
-    <span>D&amp;D {{ camp.ruleset }}</span>
-    <span>{{ difficulty_labels.get(camp.difficulty, camp.difficulty) }}</span>
-    <span>{{ length_labels.get(camp.length, camp.length) }}</span>
-  </p>
+  <div class="camp-intro">
+    <h1 class="page-title camp-title">{{ camp.name }}</h1>
+    <p class="camp-facts">
+      <span>D&amp;D {{ camp.ruleset }}</span>
+      <span>{{ difficulty_labels.get(camp.difficulty, camp.difficulty) }}</span>
+      <span>{{ length_labels.get(camp.length, camp.length) }}</span>
+    </p>
+  </div>
   {% for n in notices or [] %}<p class="notice" role="status">{{ n }}</p>{% endfor %}
 
   <form method="post" action="/campaigns/{{ camp.id }}/start" class="start-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn-primary">Start a session</button>
+    <button type="submit" class="btn-primary"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Start a session</button>
+    <span class="aside">The room code goes up on the TV.</span>
   </form>
 
   {% if errors %}
@@ -32,6 +36,7 @@
     {% include "campaigns/_settings_form.html" %}
 
     <div class="save-row">
+      <span class="aside">Changes apply at the next session start.</span>
       <button type="submit" class="btn-primary">Save settings</button>
     </div>
   </form>
@@ -45,5 +50,6 @@
     </form>
   </details>
 </section>
+</div>
 <script src="/static/site/settings.js" defer></script>
 {% endblock %}

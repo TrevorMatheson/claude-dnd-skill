@@ -4,14 +4,19 @@
 <div class="creator-wrap">
 <section class="creator">
   <nav class="crumbs"><a href="/characters">← My characters</a></nav>
-  <h1 class="page-title">New character</h1>
-  <p class="aside">Quick build: pick a class, species and background. Everything else is filled in for you, and you can change any of it under “More choices”. Rules: D&amp;D {{ ruleset }} (SRD 5.2.1). Every choice has a Details button with its full rules.</p>
-  <p class="premade-link"><a class="btn-secondary" href="/characters/premades">Pick a premade</a> <span class="aside">Ready-made heroes, one per class.</span></p>
+  <div class="creator-head">
+    <div>
+      <h1 class="page-title">New character</h1>
+      <p class="page-sub">Quick build: pick a class, species and background. Everything else is filled in for you, and you can change any of it under “More choices”. Rules: D&amp;D {{ ruleset }} (SRD 5.2.1). Every choice has a Details button with its full rules.</p>
+    </div>
+    <p class="premade-link"><a class="btn-secondary" href="/characters/premades">Pick a premade instead</a></p>
+  </div>
   <p class="companion-jump"><a href="#companion">Need ideas? Ask the companion</a></p>
 
   <div id="creator-errors" class="form-errors" role="alert" hidden></div>
 
   <form id="creator" class="creator-form" novalidate>
+   <section class="panel creator-basics" style="display: grid; gap: 16px">
     <label class="field" data-field="name">
       <span class="field-l">Name</span>
       <input name="name" maxlength="60" autocomplete="off" placeholder="What do people call you?" value="">
@@ -50,8 +55,9 @@
         <span class="field-err" hidden></span>
       </div>
     </div>
+   </section>
 
-    <fieldset class="field abil-box" data-field="scores">
+    <fieldset class="field abil-box panel" data-field="scores">
       <legend class="field-l">Ability scores</legend>
       <div class="seg-pick" role="radiogroup" aria-label="How to get your scores">
         <label><input type="radio" name="ability_method" value="standard" checked><span>Standard array</span></label>
@@ -102,8 +108,13 @@
 <div class="side">
 {% with dv_title='Details', dv_intro='Pick or point at a choice to see everything it gives at level 1.' %}{% include "characters/_details_view.html" %}{% endwith %}
 <aside id="companion" class="companion" aria-labelledby="companion-title">
-  <h2 id="companion-title" class="companion-title">Companion</h2>
-  <p class="aside companion-intro">A friend at the table with ideas. Its suggestions only change your character when you tap one.</p>
+  <div class="companion-head">
+    <span class="companion-badge" aria-hidden="true">C</span>
+    <div>
+      <h2 id="companion-title" class="companion-title">Companion</h2>
+      <p class="aside companion-intro">A friend at the table with ideas. Its suggestions only change your character when you tap one.</p>
+    </div>
+  </div>
   <ol id="companion-log" class="companion-log" aria-live="polite">
     <li class="cmsg cmsg-ai"><p>Hi! Tell me an idea for your character, like “a grumpy dwarf who used to be a baker”, or ask me about any choice.</p></li>
   </ol>

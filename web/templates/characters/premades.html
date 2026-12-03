@@ -1,34 +1,50 @@
 {% extends "base.html" %}
+{% from "_art.html" import avatar %}
 {% block title %}Pick a premade · Talecast{% endblock %}
 {% block content %}
 <section class="premades">
-  <nav class="crumbs"><a href="/characters/new">← New character</a></nav>
-  <h1 class="page-title">Pick a premade</h1>
-  <p class="aside">Twelve ready-to-play level-1 heroes, one for each class. Picking one copies it to your characters, where it's yours to rename and change. The original stays as it is.</p>
+  <nav class="crumbs" style="margin: 0"><a href="/characters/new">← New character</a></nav>
+  <div>
+    <h1 class="page-title">Pick a premade</h1>
+    <p class="page-sub">Twelve ready-to-play level-1 heroes, one for each class. Picking one copies it to your characters, where it's yours to rename and change. The original stays as it is.</p>
+  </div>
+
+  <div class="filters" role="group" aria-label="Show" data-filter-list="premade-list" style="margin: 0">
+    <button type="button" aria-pressed="true" data-filter="">All</button>
+    <button type="button" aria-pressed="false" data-filter="caster">Casts spells</button>
+    <button type="button" aria-pressed="false" data-filter="martial">No spells</button>
+  </div>
 
   <div id="premade-errors" class="form-errors" role="alert" hidden></div>
 
-  <ul class="premade-list">
+  <ul class="premade-list" id="premade-list">
     {% for p in premades %}
-    <li class="premade-card">
-      <h2 class="char-name">{{ p.name }}</h2>
-      <p class="char-line">{{ p.species }} · {{ p['class'] }} 1 · {{ p.background }}</p>
-      <p class="premade-stats">
-        <span>HP {{ p.hp }}</span><span>AC {{ p.ac }}</span><span>{{ "Casts spells" if p.caster else "No spells" }}</span>
-      </p>
-      <p class="premade-summary">{{ p.summary }}</p>
-      <details class="premade-story">
-        <summary>Backstory</summary>
-        <p>{{ p.backstory }}</p>
-      </details>
-      <form class="premade-pick" method="post" action="/characters/premades/{{ p.key }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="btn-primary">Play as {{ p.name.split(' ')[0] }}</button>
-      </form>
+    {%- set pt = portrait(p.name) %}
+    <li class="premade-card" data-tags="{{ 'caster' if p.caster else 'martial' }}">
+      <div class="premade-banner" style="--av-bg: {{ pt.bg }}">{{ avatar(p.name, 'md') }}</div>
+      <div class="premade-body">
+        <h2 class="char-name">{{ p.name }}</h2>
+        <p class="char-line">{{ p.species }} · {{ p['class'] }} 1 · {{ p.background }}</p>
+        <p class="premade-stats">
+          <span>HP {{ p.hp }}</span><span>AC {{ p.ac }}</span><span>{{ "Casts spells" if p.caster else "No spells" }}</span>
+        </p>
+        <p class="premade-summary">{{ p.summary }}</p>
+        <div class="premade-foot">
+          <form class="premade-pick" method="post" action="/characters/premades/{{ p.key }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-primary">Play as {{ p.name.split(' ')[0] }}</button>
+          </form>
+          <details class="premade-story">
+            <summary>Backstory</summary>
+            <p>{{ p.backstory }}</p>
+          </details>
+        </div>
+      </div>
     </li>
     {% endfor %}
   </ul>
   <p class="aside"><a href="/characters/new">Or build your own</a></p>
 </section>
 <script src="{{ url_for('static', filename='site/premades.js') }}"></script>
+<script src="{{ url_for('static', filename='site/filters.js') }}"></script>
 {% endblock %}

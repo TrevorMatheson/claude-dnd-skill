@@ -122,10 +122,10 @@ def _last_date(camp):
 
 # ── list and new ────────────────────────────────────────────────────────────
 
-@bp.get("")
-def index():
+def campaign_rows(uid):
+    """The account's campaigns as list rows, newest first (also used by the home page)."""
     with _sessions()() as s:
-        camps = list(s.scalars(sa.select(Campaign).where(Campaign.owner_id == _uid())
+        camps = list(s.scalars(sa.select(Campaign).where(Campaign.owner_id == uid)
                                .order_by(Campaign.created_at.desc(), Campaign.id.desc())))
         members = {}
         if camps:
@@ -136,14 +136,33 @@ def index():
     rows = []
     for c in camps:
         folder = game.campaigns_dir() / c.folder
+        settings = c.settings or {}
         rows.append({
             "id": c.id, "name": c.name, "folder": c.folder, "ruleset": c.ruleset,
             "party": files.party(folder, members.get(c.id, [])),
             "last": _last_date(c),
             "missing": not folder.is_dir(),
-            "rating": st.RATING_LABELS.get((c.settings or {}).get("rating"), ""),
+            "rating": st.RATING_LABELS.get(settings.get("rating"), ""),
+            "tone": TONE_LABELS.get(settings.get("tone"), ""),
+            "setting": settings.get("setting"),
         })
+    return rows
+
+
+def last_played(rows):
+    """The row to continue: the most recently played, else the newest."""
+    played = [r for r in rows if r["last"]]
+    if played:
+        return max(played, key=lambda r: r["last"])
+    return rows[0] if rows else None
+
+
+@bp.get("")
+def index():
+    rows = campaign_rows(_uid())
+    recent = last_played(rows)
     return render_template("campaigns/list.html", campaigns=rows,
+                           recent_id=recent["id"] if recent and recent["last"] else None,
                            notices=get_flashed_messages())
 
 

@@ -31,6 +31,9 @@ def create_app(config=None) -> Flask:
     db.init_app(app)
     csrf.init_app(app)
 
+    from . import art
+    art.init_app(app)
+
     from .auth import bp as auth_bp, login_manager
     login_manager.init_app(app)
     app.register_blueprint(auth_bp)

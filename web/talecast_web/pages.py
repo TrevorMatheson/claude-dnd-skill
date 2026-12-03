@@ -1,6 +1,7 @@
 """Plain pages: /healthz and the read-only game theme files."""
 from flask import (Blueprint, abort, current_app, jsonify, render_template,
                    send_from_directory)
+from flask_login import current_user
 from werkzeug.security import safe_join
 
 from . import db, game
@@ -10,8 +11,15 @@ bp = Blueprint("pages", __name__)
 
 @bp.get("/")
 def home():
-    """The home screen (D9). S3 fills in the phone, host and signed-out options."""
-    return render_template("home.html")
+    """The home screen (D9): a welcome page signed out; signed in, the campaign to
+    continue, the campaigns and the cast (host view), or join-first (phone view)."""
+    if not current_user.is_authenticated:
+        return render_template("home.html")
+    from .campaigns.routes import campaign_rows, last_played
+    from .creation.routes import character_rows
+    camps = campaign_rows(current_user.id)
+    return render_template("home.html", campaigns=camps, recent=last_played(camps),
+                           characters=character_rows(current_user.id))
 
 
 @bp.get("/healthz")

@@ -86,22 +86,32 @@ def _own(char_id) -> Character:
 
 # ── Pages ───────────────────────────────────────────────────────────────────
 
-@bp.get("")
-def index():
+def character_rows(uid):
+    """The account's characters as list rows, last changed first (also used by the home page)."""
     with _sessions()() as s:
         chars = list(s.scalars(sa.select(Character)
-                               .where(Character.owner_user_id == _uid())
+                               .where(Character.owner_user_id == uid)
                                .order_by(Character.updated_at.desc(), Character.id.desc())))
     rows = []
     for ch in chars:
         built = (ch.data or {}).get("built") or {}
+        hp = built.get("hp")
         rows.append({
             "id": ch.id, "name": ch.name,
             "line": " · ".join(x for x in (built.get("species"), built.get("class") and
                                             f"{built['class']} {built.get('level', 1)}",
                                             built.get("background")) if x),
+            "short": built.get("class") and f"{built['class']} {built.get('level', 1)}" or "",
+            "hp": hp.get("max") if isinstance(hp, dict) else hp,
+            "ac": built.get("ac"),
+            "caster": bool(built.get("spellcasting")),
         })
-    return render_template("characters/list.html", characters=rows)
+    return rows
+
+
+@bp.get("")
+def index():
+    return render_template("characters/list.html", characters=character_rows(_uid()))
 
 
 def _equipment_text(opt):

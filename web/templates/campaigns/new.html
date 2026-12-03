@@ -1,10 +1,13 @@
 {% extends "base.html" %}
 {% block title %}New campaign · Talecast{% endblock %}
 {% block content %}
+<div class="camp-layout">
+{% with name=meta.name, setting=s.setting, basics=True %}{% include "campaigns/_aside.html" %}{% endwith %}
 <section class="camp-page">
-  <nav class="crumbs"><a href="/campaigns">← Campaigns</a></nav>
-  <h1 class="page-title">New campaign</h1>
-  <p class="aside">Pick the basics and shape the game. The DM builds the world from these choices at the first session.</p>
+  <div class="camp-intro">
+    <h1 class="page-title">New campaign</h1>
+    <p class="page-sub">Pick the basics and shape the game. The DM builds the world from these choices at the first session.</p>
+  </div>
 
   {% if errors %}
   <div class="form-errors" role="alert">
@@ -17,7 +20,7 @@
         data-check-url="/campaigns/settings/check" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-    <section class="camp-block" aria-labelledby="basics-h">
+    <section class="camp-block" id="sec-basics" aria-labelledby="basics-h">
       <h2 id="basics-h" class="camp-h">The basics</h2>
       <label class="field{% if 'name' in error_fields %} has-err{% endif %}">
         <span class="field-l">Name</span>
@@ -50,9 +53,12 @@
     {% include "campaigns/_settings_form.html" %}
 
     <div class="save-row">
+      <span class="aside">You can change any of this later.</span>
+      <a class="btn-secondary" href="/campaigns">Cancel</a>
       <button type="submit" class="btn-primary">Create campaign</button>
     </div>
   </form>
 </section>
+</div>
 <script src="/static/site/settings.js" defer></script>
 {% endblock %}

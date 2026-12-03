@@ -1,12 +1,52 @@
 {% extends "base.html" %}
+{% from "_art.html" import avatar %}
 {% block title %}{{ character.name }} · Talecast{% endblock %}
 {% block head %}
   <link rel="stylesheet" href="/game-static/phone/phone.css">
 {% endblock %}
 {% block content %}
-<section class="sheet-page">
+{%- set b = (character.data or {}).get('built') or {} -%}
+{%- set pt = portrait(character.name) -%}
+{%- macro signed(n) -%}{% if n is number %}{{ '+' if n >= 0 else '−' }}{{ n | abs }}{% else %}—{% endif %}{%- endmacro -%}
+<section class="sheet-page{% if b %} has-hero{% endif %}">
   <nav class="crumbs"><a href="/characters">← My characters</a></nav>
-  <h1 class="page-title sheet-title">{{ character.name }}</h1>
+
+  <section class="sheet-hero" aria-labelledby="sheet-h">
+    <div class="sheet-banner" style="--av-bg: {{ pt.bg }}"></div>
+    <div class="sheet-id">
+      {{ avatar(character.name, 'xl') }}
+      <div class="sheet-id-text">
+        <h1 id="sheet-h" class="page-title sheet-title">{{ character.name }}</h1>
+        {% if b %}<span class="sheet-line">{{ b.get('species') }} · {{ b.get('class') }} {{ b.get('level', 1) }} · {{ b.get('background') }}</span>{% endif %}
+      </div>
+    </div>
+    {% if b %}
+    <div class="sheet-stats">
+      {% set hp = b.get('hp') %}
+      <div class="stat-tile"><span>Hit points</span><b>{{ hp.get('max') if hp is mapping else (hp or '—') }}</b></div>
+      <div class="stat-tile"><span>Armor class</span><b>{{ b.get('ac', '—') }}</b></div>
+      <div class="stat-tile"><span>Speed</span><b>{{ b.get('speed', '—') }} ft</b></div>
+      <div class="stat-tile"><span>Initiative</span><b>{{ signed(b.get('initiative')) }}</b></div>
+      <div class="stat-tile"><span>Proficiency</span><b>{{ signed(b.get('proficiency_bonus')) }}</b></div>
+      {% if b.get('hit_dice') %}<div class="stat-tile"><span>Hit dice</span><b>{{ b.get('hit_dice') }}</b></div>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  {% if b.get('abilities') %}
+  <section class="abil-tiles" aria-label="Ability scores">
+    {% for a in ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] %}
+    {%- set ab = b.abilities.get(a) or {} -%}
+    {%- set sv = (b.get('saves') or {}).get(a) or {} -%}
+    <div class="abil-tile{% if sv.get('proficient') %} prof{% endif %}">
+      <div class="k">{{ a }}</div>
+      <div class="m">{{ signed(ab.get('mod')) }}</div>
+      <div class="s">{{ ab.get('score', '—') }} · save {{ signed(sv.get('bonus')) }}</div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
   <p class="aside sheet-hint">Tap a feature, trait, feat, spell or item name to read its rules.</p>
   <div id="sheet-body" class="sheet-body" data-src="/characters/{{ character.id }}/sheet.json"
        data-details-src="/characters/{{ character.id }}/details.json">

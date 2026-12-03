@@ -1,23 +1,52 @@
 {% extends "base.html" %}
+{% from "_art.html" import avatar %}
 {% block title %}My characters · Talecast{% endblock %}
 {% block content %}
 <section class="chars">
-  <div class="page-head">
-    <h1 class="page-title">My characters</h1>
-    <a class="btn-primary" href="/characters/new">New character</a>
+  <div class="page-head" style="margin: 0">
+    <div>
+      <h1 class="page-title">My characters</h1>
+      <p class="page-sub">Your heroes, ready to play in any campaign.</p>
+    </div>
   </div>
-  {% if characters %}
-    <ul class="char-list">
-      {% for ch in characters %}
-        <li><a class="char-card" href="/characters/{{ ch.id }}">
-          <span class="char-name">{{ ch.name }}</span>
-          <span class="char-line">{{ ch.line }}</span>
-        </a></li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="empty">No characters yet. <a href="/characters/new">Build your first one</a> — it takes a minute.</p>
-  {% endif %}
-  <p class="aside"><a href="/">Back home</a></p>
+
+  <div class="char-actions">
+    <a class="char-action hot" href="/characters/new">
+      <span class="char-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+      <span class="char-action-text"><b>New character</b><span>Quick build with a helper beside you</span></span>
+    </a>
+    <a class="char-action" href="/characters/premades">
+      <span class="char-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="11" height="15" rx="2"/><path d="M9 21h9a2 2 0 0 0 2-2V8"/></svg></span>
+      <span class="char-action-text"><b>Pick a premade</b><span>Twelve heroes, one per class</span></span>
+    </a>
+  </div>
+
+  <section aria-labelledby="cast-h">
+    <div class="section-h"><h2 id="cast-h">Your cast <small>{{ characters | length }}</small></h2></div>
+    {% if characters %}
+      <ul class="char-list">
+        {% for ch in characters %}
+          <li><a class="char-card" href="/characters/{{ ch.id }}">
+            <span class="char-card-top">
+              {{ avatar(ch.name, 'md') }}
+              <span class="char-card-id">
+                <span class="char-name">{{ ch.name }}</span>
+                <span class="char-line">{{ ch.line }}</span>
+              </span>
+            </span>
+            {% if ch.hp or ch.ac %}
+            <span class="stat-chips">
+              {% if ch.hp %}<span>HP {{ ch.hp }}</span>{% endif %}
+              {% if ch.ac %}<span>AC {{ ch.ac }}</span>{% endif %}
+              <span>{{ "Casts spells" if ch.caster else "No spells" }}</span>
+            </span>
+            {% endif %}
+          </a></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty">No characters yet. <a href="/characters/new">Build your first one</a> — it takes a minute.</p>
+    {% endif %}
+  </section>
 </section>
 {% endblock %}

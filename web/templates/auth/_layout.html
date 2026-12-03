@@ -1,0 +1,17 @@
+{# Shared frame for sign in and sign up: an art panel and a card with tabs. #}
+{% from "_art.html" import cover_svg %}
+{% macro auth_frame(active, kicker, line) -%}
+<div class="auth">
+  <div class="auth-art" aria-hidden="true">
+    {{ cover_svg('peaks') }}
+    <div class="auth-art-text"><span class="kicker">{{ kicker }}</span><b>{{ line }}</b></div>
+  </div>
+  <section class="auth-card">
+    <nav class="auth-tabs" aria-label="Account">
+      <a href="{{ url_for('auth.signin') }}"{% if active == 'in' %} aria-current="page"{% endif %}>Sign in</a>
+      <a href="{{ url_for('auth.signup') }}"{% if active == 'up' %} aria-current="page"{% endif %}>Sign up</a>
+    </nav>
+    {{ caller() }}
+  </section>
+</div>
+{%- endmacro %}
