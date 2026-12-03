@@ -17,7 +17,7 @@ how many, and makes none.
 
 --locations FILE is a JSON list of {"name": "...", "look": "..."}: the look is
 what the party sees on arriving, the place and never the people in it.
-Images go to <out>/<slug>.png (default <temp>/mydm-scene-trial) with an
+Images go to <out>/<slug>.png (default <temp>/talecast-scene-trial) with an
 index.json; ones already there are skipped unless --again. A 429 stops the
 run at once.
 
@@ -168,7 +168,7 @@ def _show(args) -> int:
 
 
 def _default_out() -> Path:
-    return Path(tempfile.gettempdir()) / "mydm-scene-trial"
+    return Path(tempfile.gettempdir()) / "talecast-scene-trial"
 
 
 def _load_locations(path: str) -> list:
@@ -205,7 +205,7 @@ def _parser() -> argparse.ArgumentParser:
                         "show: put made images on a running /tv")
     p.add_argument("--locations", help="JSON list of {name, look} (default: six samples)")
     p.add_argument("--style", action="append", help="art style text; repeat to compare styles")
-    p.add_argument("--out", help="output folder (default: <temp>/mydm-scene-trial)")
+    p.add_argument("--out", help="output folder (default: <temp>/talecast-scene-trial)")
     p.add_argument("--model", default=scene_gen.GEMINI_IMAGE_MODEL)
     p.add_argument("--max", type=int, default=DEFAULT_MAX,
                    help=f"refuse to make more than this many requests (default {DEFAULT_MAX})")

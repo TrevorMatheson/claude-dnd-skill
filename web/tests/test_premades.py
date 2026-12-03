@@ -7,7 +7,7 @@ tested here.
 CONTRACT these tests assume (the builder follows it)
 ====================================================
 
-File web/mydm_web/creation/premades_2024.json (UTF-8, read-only at runtime):
+File web/talecast_web/creation/premades_2024.json (UTF-8, read-only at runtime):
   a JSON list of exactly 12 entries, one per 2024 class:
     {
       "key":         str, unique, [a-z0-9_-]+ (used in URLs),
@@ -20,7 +20,7 @@ File web/mydm_web/creation/premades_2024.json (UTF-8, read-only at runtime):
     }
   Names are original (not famous characters) and unique.
 
-Module mydm_web.creation.premades:
+Module talecast_web.creation.premades:
   list_premades() -> [{"key", "name", "class", "species", "background",
                        "summary"}, ...]   12 rows, file order; "summary" is
                                           non-empty text (e.g. the personality)
@@ -67,7 +67,7 @@ RULESET = "2024"
 PASSWORD = "correct horse battery staple"
 CLASSES = ("Barbarian", "Bard", "Cleric", "Druid", "Fighter", "Monk", "Paladin",
            "Ranger", "Rogue", "Sorcerer", "Warlock", "Wizard")
-PREMADES_FILE = WEB_DIR / "mydm_web" / "creation" / "premades_2024.json"
+PREMADES_FILE = WEB_DIR / "talecast_web" / "creation" / "premades_2024.json"
 
 # Well-known characters a premade must not be named after (D36: original names).
 FAMOUS = {
@@ -89,13 +89,13 @@ def _email():
 
 @pytest.fixture(scope="module")
 def rules():
-    from mydm_web.creation import rules as r
+    from talecast_web.creation import rules as r
     return r
 
 
 @pytest.fixture(scope="module")
 def premades():
-    from mydm_web.creation import premades as p
+    from talecast_web.creation import premades as p
     return p
 
 
@@ -256,20 +256,20 @@ def _user(app, client, email=None):
     email = email or _email()
     resp = signup(client, email, PASSWORD)
     assert resp.status_code in (302, 303), f"sign-up gave {resp.status_code}"
-    from mydm_web.models import User
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import User
+    with app.extensions["talecast_sessions"]() as s:
         return s.scalar(sa.select(User).where(User.email == email))
 
 
 def _characters(app):
-    from mydm_web.models import Character
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Character
+    with app.extensions["talecast_sessions"]() as s:
         return list(s.scalars(sa.select(Character).order_by(Character.id)))
 
 
 def _character(app, char_id):
-    from mydm_web.models import Character
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Character
+    with app.extensions["talecast_sessions"]() as s:
         return s.get(Character, char_id)
 
 
@@ -381,8 +381,8 @@ def test_editing_the_copy_leaves_the_premade_untouched(signed_in, premades, raw)
     assert first.status_code == 201
     first_id = first.get_json()["id"]
 
-    from mydm_web.models import Character
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Character
+    with app.extensions["talecast_sessions"]() as s:
         ch = s.get(Character, first_id)
         ch.name = "Renamed by player"
         data = copy.deepcopy(ch.data)
@@ -427,8 +427,8 @@ def test_two_users_picking_get_independent_characters(two_users, raw):
     assert a.get(f"/characters/{idb}").status_code == 404
     assert b.get(f"/characters/{ida}").status_code == 404
 
-    from mydm_web.models import Character
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Character
+    with app.extensions["talecast_sessions"]() as s:
         ch = s.get(Character, ida)
         ch.name = "Only A's"
         s.commit()

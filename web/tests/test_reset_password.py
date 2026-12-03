@@ -1,9 +1,9 @@
 """S2: the local reset command (AC3, D7).
 
-    python -m mydm_web reset-password EMAIL --password-stdin
+    python -m talecast_web reset-password EMAIL --password-stdin
 
 Plan: docs/specs/2026-11-29-web-app.plan.md, step S2.
-Assumes mydm_web.__main__.main(argv) -> int (or SystemExit with the code):
+Assumes talecast_web.__main__.main(argv) -> int (or SystemExit with the code):
 0 on success, 2 for an unknown email. The new password is read from stdin
 (one line, trailing newline stripped). The command uses MYDM_DATABASE_URL.
 """
@@ -56,7 +56,7 @@ def _make_user(make_app, email):
 
 
 def _run_main(argv, stdin_text, monkeypatch):
-    from mydm_web.__main__ import main
+    from talecast_web.__main__ import main
     monkeypatch.setattr(sys, "stdin", io.StringIO(stdin_text))
     try:
         rc = main(argv)
@@ -129,7 +129,7 @@ def _cli(db_url, *args, stdin_text):
     env["MYDM_DATABASE_URL"] = db_url
     env["PYTHONPATH"] = str(WEB_DIR) + os.pathsep + env.get("PYTHONPATH", "")
     return subprocess.run(
-        [sys.executable, "-m", "mydm_web", *args],
+        [sys.executable, "-m", "talecast_web", *args],
         cwd=str(WEB_DIR), env=env, input=stdin_text, capture_output=True,
         text=True, timeout=30,
     )

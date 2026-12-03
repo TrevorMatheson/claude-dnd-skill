@@ -1,6 +1,6 @@
 """The one place the site reaches into the repo's game code.
 
-Everything else in mydm_web imports game helpers from here, so the rest of the
+Everything else in talecast_web imports game helpers from here, so the rest of the
 site never needs to know where the game code lives.
 """
 import pathlib

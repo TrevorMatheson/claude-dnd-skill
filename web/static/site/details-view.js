@@ -8,8 +8,8 @@
 //     drawer on a wide screen).
 //   - "panel": always on screen beside the form; the creator uses it on a
 //     wide screen (>= 701px) to show the highlighted option.
-// window.MyDMDetails.body(details) draws a rules.details() result (or a plain
-// {kind, name, text} entry) as HTML; MyDMDetails.view(el) wires an element.
+// window.TalecastDetails.body(details) draws a rules.details() result (or a plain
+// {kind, name, text} entry) as HTML; TalecastDetails.view(el) wires an element.
 (function (root) {
   'use strict';
 
@@ -256,5 +256,5 @@
     return { show, loading, open, close, isOpen, sheetMode, opener: () => opener };
   }
 
-  root.MyDMDetails = { body, view, esc, KIND, isWide };
+  root.TalecastDetails = { body, view, esc, KIND, isWide };
 })(window);

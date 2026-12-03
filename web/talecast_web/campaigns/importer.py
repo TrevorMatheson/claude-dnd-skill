@@ -130,7 +130,7 @@ def _has_run(session) -> bool:
 
 def run_once(app, owner_id) -> list:
     """Import for owner_id unless an import already ran; returns the folders imported."""
-    with _lock, app.extensions["mydm_sessions"]() as s:
+    with _lock, app.extensions["talecast_sessions"]() as s:
         if _has_run(s):
             return []
         done = _import_missing(s, owner_id)
@@ -144,7 +144,7 @@ def assign(app, owner_id) -> int:
 
     Records made on the site (imported=False) stay with their owners. Returns
     how many imported records owner_id now has."""
-    with _lock, app.extensions["mydm_sessions"]() as s:
+    with _lock, app.extensions["talecast_sessions"]() as s:
         done = _import_missing(s, owner_id)
         s.flush()
         s.execute(sa.update(Campaign).where(Campaign.imported.is_(True))

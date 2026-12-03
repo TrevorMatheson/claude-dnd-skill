@@ -8,7 +8,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from mydm_web.models import Base  # noqa: E402
+from talecast_web.models import Base  # noqa: E402
 
 config = context.config
 target_metadata = Base.metadata
@@ -17,7 +17,7 @@ target_metadata = Base.metadata
 def _url() -> str:
     url = config.get_main_option("sqlalchemy.url") or os.environ.get("MYDM_DATABASE_URL")
     if not url:
-        from mydm_web.config import default_database_url
+        from talecast_web.config import default_database_url
         url = default_database_url()
     return url
 

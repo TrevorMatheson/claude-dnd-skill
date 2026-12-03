@@ -19,7 +19,7 @@ CONTRACT these tests assume (the builder follows it)
 
 Dependencies: `anthropic` and `cryptography` in web/requirements.txt.
 
-mydm_web/secrets.py
+talecast_web/secrets.py
     encrypt(app, text: str) -> bytes | str
     decrypt(app, blob) -> str        raises on a blob made with another key
     The key is app.config["MYDM_SECRETS_KEY"] (a Fernet key: urlsafe base64
@@ -34,15 +34,15 @@ Storage: table `api_keys` (migration in web/migrations/versions/, model
     Saving again replaces the account's key.
 
 Injectable hooks on app.extensions (tests never touch the network):
-    app.extensions["mydm_anthropic_client"] = factory(api_key) -> client
+    app.extensions["talecast_anthropic_client"] = factory(api_key) -> client
         Default: anthropic.Anthropic(api_key=api_key). Used by the key check
         and by ApiCompanion built through backend_for().
-    app.extensions["mydm_key_check"] = check(api_key) -> None, or raises
+    app.extensions["talecast_key_check"] = check(api_key) -> None, or raises
         ValueError(reason) to refuse. Default (when absent): call
         factory(api_key).models.list(); any exception refuses the key with
         reason companion.api.map_error(exc).reason.
 
-Pages (blueprint in mydm_web/account.py):
+Pages (blueprint in talecast_web/account.py):
     GET  /account                 sign-in required (302 to /signin when
                                   signed out). Shows the Settings page: a
                                   form with a hidden csrf_token and an
@@ -59,7 +59,7 @@ Pages (blueprint in mydm_web/account.py):
     base.html shows a link to /account for a signed-in user.
     The raw key never appears in any response body or log record.
 
-Companion (mydm_web/companion/):
+Companion (talecast_web/companion/):
     __init__.py
       make_backend("none") -> a Companion whose reply() raises
           CompanionUnavailable(SETTINGS_MESSAGE) where
@@ -67,11 +67,11 @@ Companion (mydm_web/companion/):
       backend_for(app, user) -> Companion
           user: Flask-Login's current_user (has .id, a str) or None/anonymous.
           Works outside a request. With a saved key: an ApiCompanion holding
-          the decrypted key, built with app.extensions["mydm_anthropic_client"]
-          when set. Otherwise app.extensions["mydm_companion"] (the
+          the decrypted key, built with app.extensions["talecast_anthropic_client"]
+          when set. Otherwise app.extensions["talecast_companion"] (the
           MYDM_COMPANION backend; existing tests swap it).
       routes.py: POST /companion/creator uses backend_for(current_app,
-          current_user) instead of app.extensions["mydm_companion"].
+          current_user) instead of app.extensions["talecast_companion"].
     api.py
       DEFAULT_MODEL = "claude-opus-5-5"
       ApiCompanion(api_key, *, client_factory=None, model=None, account=None)
@@ -220,8 +220,8 @@ def signed_in(csrf_app, csrf_client):
     email = f"apikey{next(_n)}@example.com"
     resp = signup(csrf_client, email, PASSWORD)
     assert resp.status_code in (302, 303), f"sign-up gave {resp.status_code}"
-    csrf_app.extensions["mydm_key_check"] = _accept
-    csrf_app.extensions["mydm_anthropic_client"] = FakeFactory()
+    csrf_app.extensions["talecast_key_check"] = _accept
+    csrf_app.extensions["talecast_anthropic_client"] = FakeFactory()
     return csrf_app, csrf_client
 
 
@@ -253,12 +253,12 @@ def _key_rows(app, user_id=None):
     if user_id is not None:
         sql += " WHERE user_id = :uid"
         params["uid"] = int(user_id)
-    with app.extensions["mydm_db"].connect() as conn:
+    with app.extensions["talecast_db"].connect() as conn:
         return [dict(r._mapping) for r in conn.execute(sa.text(sql), params)]
 
 
 def _ctx():
-    from mydm_web.creation import rules
+    from talecast_web.creation import rules
     d = rules.defaults("2024", "Fighter", "Human", "Soldier")
     d["name"] = "Brannoc"
     return {"ruleset": "2024", "draft": d, "options": rules.options("2024", d),
@@ -276,7 +276,7 @@ def _meta_csrf(html):
 
 
 def _ask(client):
-    from mydm_web.creation import rules
+    from talecast_web.creation import rules
     token = _meta_csrf(client.get("/characters/new").get_data(as_text=True))
     d = rules.defaults("2024", "Fighter", "Human", "Soldier")
     return client.post("/companion/creator", json={"messages": _msgs(), "draft": d},
@@ -290,7 +290,7 @@ def _fernet_key():
 # ── secrets.py ───────────────────────────────────────────────────────────────
 
 def test_secrets_round_trip_and_ciphertext_hides_the_key(make_app):
-    from mydm_web import secrets as site_secrets
+    from talecast_web import secrets as site_secrets
     app = make_app(MYDM_SECRETS_KEY=_fernet_key())
     try:
         key = _new_key()
@@ -304,7 +304,7 @@ def test_secrets_round_trip_and_ciphertext_hides_the_key(make_app):
 
 
 def test_secrets_key_from_config_is_used(make_app, tmp_path):
-    from mydm_web import secrets as site_secrets
+    from talecast_web import secrets as site_secrets
     shared = _fernet_key()
     a = make_app(MYDM_SECRETS_KEY=shared)
     b = make_app(MYDM_SECRETS_KEY=shared)
@@ -330,7 +330,7 @@ def test_secrets_env_var_reaches_config(make_app, monkeypatch):
 
 
 def test_secrets_key_file_made_once_in_runtime_dir(make_app):
-    from mydm_web import secrets as site_secrets
+    from talecast_web import secrets as site_secrets
     a = make_app()
     b = make_app()
     try:
@@ -401,7 +401,7 @@ def test_raw_key_is_not_in_the_db_file(signed_in, db_path):
 
 def test_saved_key_decrypts_to_what_was_typed(signed_in):
     app, client = signed_in
-    from mydm_web import secrets as site_secrets
+    from talecast_web import secrets as site_secrets
     key = _new_key()
     _save_key(client, key)
     rows = _key_rows(app, signed_in_user_id(client))
@@ -440,7 +440,7 @@ def test_key_is_trimmed_and_blank_is_refused(signed_in):
 
 def test_refused_key_is_not_saved_and_the_page_says_why(signed_in):
     app, client = signed_in
-    app.extensions["mydm_key_check"] = _refuse("That key was turned down by Claude.")
+    app.extensions["talecast_key_check"] = _refuse("That key was turned down by Claude.")
     key = _new_key()
     resp = _save_key(client, key)
     body = resp.get_data(as_text=True)
@@ -453,7 +453,7 @@ def test_refused_key_is_not_saved_and_the_page_says_why(signed_in):
 def test_check_is_called_with_the_typed_key(signed_in):
     app, client = signed_in
     seen = []
-    app.extensions["mydm_key_check"] = seen.append
+    app.extensions["talecast_key_check"] = seen.append
     key = _new_key()
     _save_key(client, "  " + key + "  ")
     assert seen == [key]
@@ -461,9 +461,9 @@ def test_check_is_called_with_the_typed_key(signed_in):
 
 def test_default_check_lists_models_with_the_key(signed_in):
     app, client = signed_in
-    del app.extensions["mydm_key_check"]
+    del app.extensions["talecast_key_check"]
     factory = FakeFactory()
-    app.extensions["mydm_anthropic_client"] = factory
+    app.extensions["talecast_anthropic_client"] = factory
     key = _new_key()
     assert _save_key(client, key).status_code in (302, 303)
     assert factory.keys and factory.keys[-1] == key
@@ -473,8 +473,8 @@ def test_default_check_lists_models_with_the_key(signed_in):
 
 def test_default_check_refuses_a_401_with_plain_words(signed_in):
     app, client = signed_in
-    del app.extensions["mydm_key_check"]
-    app.extensions["mydm_anthropic_client"] = FakeFactory(FakeClient(
+    del app.extensions["talecast_key_check"]
+    app.extensions["talecast_anthropic_client"] = FakeFactory(FakeClient(
         list_error=FakeStatusError(401, "invalid x-api-key")))
     key = _new_key()
     resp = _save_key(client, key)
@@ -501,7 +501,7 @@ def test_remove_needs_csrf(signed_in):
 
 
 def test_save_needs_sign_in(csrf_app, csrf_client):
-    csrf_app.extensions["mydm_key_check"] = _accept
+    csrf_app.extensions["talecast_key_check"] = _accept
     token = form_token(csrf_client, "/signin")
     resp = csrf_client.post("/account/api-key",
                             data={"csrf_token": token, "api_key": _new_key()})
@@ -547,7 +547,7 @@ def test_raw_key_not_written_to_data_files(signed_in):
 # ── account deletion ─────────────────────────────────────────────────────────
 
 def test_api_keys_table_cascades_from_users(app):
-    insp = sa.inspect(app.extensions["mydm_db"])
+    insp = sa.inspect(app.extensions["talecast_db"])
     assert "api_keys" in insp.get_table_names()
     fks = [fk for fk in insp.get_foreign_keys("api_keys") if fk["referred_table"] == "users"]
     assert fks, "api_keys has no foreign key to users"
@@ -560,7 +560,7 @@ def test_deleting_the_account_deletes_the_key(signed_in):
     _save_key(client, _new_key())
     uid = int(signed_in_user_id(client))
     assert len(_key_rows(app, uid)) == 1
-    with app.extensions["mydm_db"].begin() as conn:
+    with app.extensions["talecast_db"].begin() as conn:
         conn.execute(sa.text("DELETE FROM users WHERE id = :uid"), {"uid": uid})
     assert _key_rows(app, uid) == []
 
@@ -569,12 +569,12 @@ def test_deleting_the_account_deletes_the_key(signed_in):
 
 def test_backend_for_user_with_a_key_is_the_api_backend(signed_in):
     app, client = signed_in
-    from mydm_web.companion import backend_for
-    from mydm_web.companion.api import ApiCompanion
+    from talecast_web.companion import backend_for
+    from talecast_web.companion.api import ApiCompanion
     key = _new_key()
     _save_key(client, key)
     factory = FakeFactory()
-    app.extensions["mydm_anthropic_client"] = factory
+    app.extensions["talecast_anthropic_client"] = factory
     backend = backend_for(app, _user(client))
     assert isinstance(backend, ApiCompanion)
     backend.reply(_msgs(), _ctx())
@@ -583,31 +583,31 @@ def test_backend_for_user_with_a_key_is_the_api_backend(signed_in):
 
 def test_backend_for_user_without_a_key_is_the_server_backend(signed_in):
     app, client = signed_in
-    from mydm_web.companion import backend_for
-    from mydm_web.companion.fake import FakeCompanion
+    from talecast_web.companion import backend_for
+    from talecast_web.companion.fake import FakeCompanion
     server = FakeCompanion()
-    app.extensions["mydm_companion"] = server
+    app.extensions["talecast_companion"] = server
     assert backend_for(app, _user(client)) is server
     assert backend_for(app, None) is server
 
 
 def test_backend_after_remove_is_the_server_backend(signed_in):
     app, client = signed_in
-    from mydm_web.companion import backend_for
+    from talecast_web.companion import backend_for
     _save_key(client, _new_key())
     _remove_key(client)
-    assert backend_for(app, _user(client)) is app.extensions["mydm_companion"]
+    assert backend_for(app, _user(client)) is app.extensions["talecast_companion"]
 
 
 def test_route_uses_the_accounts_key(signed_in):
     app, client = signed_in
-    from mydm_web.companion.fake import FakeCompanion
+    from talecast_web.companion.fake import FakeCompanion
     server = FakeCompanion()
-    app.extensions["mydm_companion"] = server
+    app.extensions["talecast_companion"] = server
     key = _new_key()
     _save_key(client, key)
     factory = FakeFactory()
-    app.extensions["mydm_anthropic_client"] = factory
+    app.extensions["talecast_anthropic_client"] = factory
     resp = _ask(client)
     assert resp.status_code == 200
     body = resp.get_json()
@@ -617,13 +617,13 @@ def test_route_uses_the_accounts_key(signed_in):
     assert server.calls == [], "the server backend was used although the account has a key"
 
 
-def test_route_without_a_key_uses_mydm_companion(signed_in):
+def test_route_without_a_key_uses_talecast_companion(signed_in):
     app, client = signed_in
-    from mydm_web.companion.fake import FakeCompanion
+    from talecast_web.companion.fake import FakeCompanion
     server = FakeCompanion()
-    app.extensions["mydm_companion"] = server
+    app.extensions["talecast_companion"] = server
     factory = FakeFactory()
-    app.extensions["mydm_anthropic_client"] = factory
+    app.extensions["talecast_anthropic_client"] = factory
     resp = _ask(client)
     assert resp.status_code == 200 and "text" in resp.get_json()
     assert len(server.calls) == 1
@@ -631,9 +631,9 @@ def test_route_without_a_key_uses_mydm_companion(signed_in):
 
 
 def test_keys_are_per_account(csrf_app):
-    csrf_app.extensions["mydm_key_check"] = _accept
-    from mydm_web.companion import backend_for
-    from mydm_web.companion.api import ApiCompanion
+    csrf_app.extensions["talecast_key_check"] = _accept
+    from talecast_web.companion import backend_for
+    from talecast_web.companion.api import ApiCompanion
     a, b = csrf_app.test_client(), csrf_app.test_client()
     signup(a, f"keya{next(_n)}@example.com", PASSWORD)
     signup(b, f"keyb{next(_n)}@example.com", PASSWORD)
@@ -646,8 +646,8 @@ def test_keys_are_per_account(csrf_app):
 # ── MYDM_COMPANION=none ──────────────────────────────────────────────────────
 
 def test_make_backend_none_says_add_a_key():
-    from mydm_web.companion import make_backend
-    from mydm_web.companion.base import Companion, CompanionUnavailable
+    from talecast_web.companion import make_backend
+    from talecast_web.companion.base import Companion, CompanionUnavailable
     backend = make_backend("none")
     assert isinstance(backend, Companion)
     with pytest.raises(CompanionUnavailable) as ei:
@@ -670,9 +670,9 @@ def test_none_route_gives_the_settings_message(make_app):
 def test_none_with_a_key_uses_the_key(make_app):
     app = make_app(WTF_CSRF_ENABLED=True, MYDM_COMPANION="none")
     try:
-        app.extensions["mydm_key_check"] = _accept
+        app.extensions["talecast_key_check"] = _accept
         factory = FakeFactory()
-        app.extensions["mydm_anthropic_client"] = factory
+        app.extensions["talecast_anthropic_client"] = factory
         client = app.test_client()
         signup(client, f"nonekey{next(_n)}@example.com", PASSWORD)
         _save_key(client, _new_key())
@@ -686,7 +686,7 @@ def test_none_with_a_key_uses_the_key(make_app):
 # ── ApiCompanion: the request ────────────────────────────────────────────────
 
 def _api(client=None, **kw):
-    from mydm_web.companion.api import ApiCompanion
+    from talecast_web.companion.api import ApiCompanion
     factory = FakeFactory(client)
     kw.setdefault("account", f"acct{next(_n)}")
     return ApiCompanion("sk-ant-test-key", client_factory=factory, **kw), factory
@@ -694,7 +694,7 @@ def _api(client=None, **kw):
 
 def test_api_request_shape(monkeypatch):
     monkeypatch.delenv("MYDM_COMPANION_MODEL", raising=False)
-    from mydm_web.companion.prompts import creator_system_prompt
+    from talecast_web.companion.prompts import creator_system_prompt
     backend, factory = _api()
     reply = backend.reply(_msgs("I want to play a grumpy baker."), _ctx())
     assert reply.text == "A dwarf baker! Why did they leave?"
@@ -723,8 +723,8 @@ def test_api_model_from_env(monkeypatch):
 
 
 def test_api_garbled_answer_is_a_friendly_reason():
-    from mydm_web.companion.base import CompanionUnavailable
-    from mydm_web.companion.cli import GARBLED
+    from talecast_web.companion.base import CompanionUnavailable
+    from talecast_web.companion.cli import GARBLED
     backend, _ = _api(FakeClient(response=_text_response("not json at all")))
     with pytest.raises(CompanionUnavailable) as ei:
         backend.reply(_msgs(), _ctx())
@@ -732,7 +732,7 @@ def test_api_garbled_answer_is_a_friendly_reason():
 
 
 def test_api_refusal_stop_reason():
-    from mydm_web.companion.base import CompanionUnavailable
+    from talecast_web.companion.base import CompanionUnavailable
     refused = SimpleNamespace(
         content=[], stop_reason="refusal", model="claude-opus-5-5",
         stop_details=SimpleNamespace(type="refusal", category="cyber", explanation="no"))
@@ -743,8 +743,8 @@ def test_api_refusal_stop_reason():
 
 
 def test_api_at_most_three_at_once_per_account():
-    from mydm_web.companion.api import ApiCompanion
-    from mydm_web.companion.base import CompanionUnavailable
+    from talecast_web.companion.api import ApiCompanion
+    from talecast_web.companion.base import CompanionUnavailable
     gate = threading.Event()
     client = FakeClient(gate=gate)
     factory = FakeFactory(client)
@@ -774,8 +774,8 @@ def test_api_at_most_three_at_once_per_account():
 
 
 def test_api_slot_freed_after_an_error():
-    from mydm_web.companion.api import ApiCompanion
-    from mydm_web.companion.base import CompanionUnavailable
+    from talecast_web.companion.api import ApiCompanion
+    from talecast_web.companion.base import CompanionUnavailable
     acct = f"err{next(_n)}"
     bad = FakeFactory(FakeClient(error=FakeStatusError(429, "rate limited")))
     for _ in range(5):
@@ -800,21 +800,21 @@ def test_api_slot_freed_after_an_error():
      NO_CREDIT),
 ])
 def test_map_error_by_status(exc, expected):
-    from mydm_web.companion.api import map_error
-    from mydm_web.companion.base import CompanionUnavailable
+    from talecast_web.companion.api import map_error
+    from talecast_web.companion.base import CompanionUnavailable
     out = map_error(exc)
     assert isinstance(out, CompanionUnavailable)
     assert out.reason == expected
 
 
 def test_map_error_rate_limit_is_busy():
-    from mydm_web.companion.api import map_error
+    from talecast_web.companion.api import map_error
     out = map_error(FakeStatusError(429, "rate_limit_error"))
     assert "busy" in out.reason.lower()
 
 
 def test_map_error_other_400_is_not_credit():
-    from mydm_web.companion.api import map_error
+    from talecast_web.companion.api import map_error
     out = map_error(FakeStatusError(400, "messages: field required"))
     assert out.reason not in (NO_CREDIT, REFUSED_KEY)
     assert out.reason and "Traceback" not in out.reason
@@ -840,7 +840,7 @@ def _sdk():
 
 def test_sdk_errors_map_through_the_backend():
     anthropic, req, status = _sdk()
-    from mydm_web.companion.base import CompanionUnavailable
+    from talecast_web.companion.base import CompanionUnavailable
     cases = [
         (status(anthropic.AuthenticationError, 401, "invalid x-api-key"), REFUSED_KEY),
         (status(anthropic.BadRequestError, 400, "Error code: 400 - " + CREDIT_MSG,
@@ -862,6 +862,6 @@ def test_sdk_errors_map_through_the_backend():
 
 def test_sdk_connection_error_maps_directly():
     anthropic, req, _ = _sdk()
-    from mydm_web.companion.api import map_error
+    from talecast_web.companion.api import map_error
     assert map_error(anthropic.APIConnectionError(request=req)).reason == NO_NETWORK
 

@@ -4,7 +4,7 @@ GET /voices                 the local Kokoro voices (single voices only: no
                             blends, no Gemini NPC voices), default bm_lewis.
 GET /voices/<id>/preview    the TV picker's preview line read in that voice,
                             as a WAV. Kokoro runs inside the game
-                            (start_mydm.py), so when it isn't running the
+                            (start_talecast.py), so when it isn't running the
                             answer is a 503 that says so.
 
 Previews are cached per app in memory: a voice is synthesized once. A 503 is
@@ -20,7 +20,7 @@ from . import game
 
 bp = Blueprint("voices", __name__, url_prefix="/voices")
 
-DOWN_TEXT = "Start the game (start_mydm.py) to hear voices."
+DOWN_TEXT = "Start the game (start_talecast.py) to hear voices."
 RATE = 24000          # Kokoro's L16 PCM: 24 kHz, 16-bit, mono
 BITS = 16
 CHANNELS = 1
@@ -47,7 +47,7 @@ def wav_from_pcm(pcm: bytes, rate: int = RATE, bits: int = BITS, channels: int =
 
 
 def _cache() -> dict:
-    return current_app.extensions.setdefault("mydm_voice_previews", {})
+    return current_app.extensions.setdefault("talecast_voice_previews", {})
 
 
 @bp.get("")

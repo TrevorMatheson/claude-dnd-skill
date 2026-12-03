@@ -54,7 +54,7 @@ def _guard():
 
 
 def _sessions():
-    return current_app.extensions["mydm_sessions"]
+    return current_app.extensions["talecast_sessions"]
 
 
 def _uid() -> int:

@@ -323,14 +323,14 @@ class TestSend(SceneTestBase):
                 self.assertIn(phrase, low)
             self.assertIn("16:9", json.dumps(body))
 
-    def test_default_out_is_tempdir_mydm_scene_trial(self):
+    def test_default_out_is_tempdir_talecast_scene_trial(self):
         fake_tmp = self.tmp / "systemp"
         fake_tmp.mkdir()
         stub = _Stub()
         with mock.patch.object(tempfile, "tempdir", str(fake_tmp)):
             code, out, err = self.run_main(["--locations", self.locs, "--send"], stub)
         self.assertEqual(code, 0, out + err)
-        self.assertEqual(sorted(self.pngs(fake_tmp / "mydm-scene-trial")),
+        self.assertEqual(sorted(self.pngs(fake_tmp / "talecast-scene-trial")),
                          sorted(s + ".png" for s in SIX_SLUGS))
 
     def test_429_on_third_call_stops_with_exit_3(self):

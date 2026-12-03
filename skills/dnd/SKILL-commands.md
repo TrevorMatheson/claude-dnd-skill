@@ -11,7 +11,7 @@ Full step-by-step procedures for all `/dm:dnd` slash commands. Load this file at
 ---
 
 ## `/dm:dnd new <campaign-name> [theme]`
-> **Campaigns made on the MyDM site skip this command.** The site creates the folder with a `## Table Settings` section in `state.md`; the first `/dm:dnd load` builds the world from it (steps 6–13 below, taking Tone, Setting and Story focus from Table Settings instead of asking). See SKILL.md "Table Settings".
+> **Campaigns made on the Talecast site skip this command.** The site creates the folder with a `## Table Settings` section in `state.md`; the first `/dm:dnd load` builds the world from it (steps 6–13 below, taking Tone, Setting and Story focus from Table Settings instead of asking). See SKILL.md "Table Settings".
 
 1. **Session setup — call `AskUserQuestion`** with **two questions**:
 
@@ -126,7 +126,7 @@ Full step-by-step procedures for all `/dm:dnd` slash commands. Load this file at
 
 4. Read SKILL-scripts.md (for script syntax this session)
 5. **Mark this campaign active** (for the autosave hook): write `{"name": "<campaign-name>"}` to `$(python3 ${CLAUDE_SKILL_DIR}/scripts/paths.py runtime-dir)/active-campaign.json`. This is what `autosave_checkpoint.py` reads to know which campaign to checkpoint; a stale marker is harmless. Then read state.md, world.md, npcs.md (index only), and all characters/*.md
-   - **state.md contains `## Table Settings`** (campaigns made on the MyDM site) — read it first and obey it all session. Content rating, then ruleset, then the picked options, then the table's own words; the rating wins over `## Story Tone` and `## DM Style Notes`. If `**Session count:** 0` and `world.md` is still the untouched template, build the world from it now (`/dm:dnd new` steps 6–13, no tone questions). See SKILL.md "Table Settings".
+   - **state.md contains `## Table Settings`** (campaigns made on the Talecast site) — read it first and obey it all session. Content rating, then ruleset, then the picked options, then the table's own words; the rating wins over `## Story Tone` and `## DM Style Notes`. If `**Session count:** 0` and `world.md` is still the untouched template, build the world from it now (`/dm:dnd new` steps 6–13, no tone questions). See SKILL.md "Table Settings".
    - **state.md contains `## DM Style Notes`** — read and internalize before narrating anything. These are table-specific calibration patterns that override default DM instincts.
    - **state.md contains `## Glossary`** (tables playing in a language other than English) — use exactly these translations for game terms all session; add a line the first time a new term comes up.
    - **state.md contains `## Pinned Facts`** — read and keep hot for the whole session. These are stable soft facts the table has chosen never to forget (a promise made, a dead relative's name, a house rule, a running joke, a detail the player flagged as mattering). Unlike Live State Flags, they don't change turn-to-turn — they are standing canon. Weave them in when relevant and never contradict one; if a pinned fact is now wrong, correct it via `/dm:dnd pin` rather than silently overriding it. If the section reads *(none pinned yet)*, there's nothing to load.

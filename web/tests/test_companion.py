@@ -9,7 +9,7 @@ swap-out interface, "thinking…", unavailable reasons).
 CONTRACT these tests assume (the builder follows it)
 ====================================================
 
-Package mydm_web.companion
+Package talecast_web.companion
 
   base.py
     @dataclass Reply(text: str, chips: list[dict])
@@ -68,7 +68,7 @@ Package mydm_web.companion
         "chips" (each chip: field, value, reason), may suggest a name. Names
         the ruleset. When `tone` is given, the prompt contains it verbatim.
 
-  app.extensions["mydm_companion"]: the backend picked by MYDM_COMPANION
+  app.extensions["talecast_companion"]: the backend picked by MYDM_COMPANION
   ("fake" -> FakeCompanion, "cli" -> CliCompanion). Tests swap it.
 
 Route (blueprint with the same sign-in-then-CSRF guard as /characters):
@@ -136,7 +136,7 @@ _n = itertools.count()
 
 @pytest.fixture(scope="module")
 def rules():
-    from mydm_web.creation import rules as r
+    from talecast_web.creation import rules as r
     return r
 
 
@@ -180,21 +180,21 @@ def signed_in(csrf_app, csrf_client):
 
 
 def _install_fake(app, **kw):
-    from mydm_web.companion.fake import FakeCompanion
+    from talecast_web.companion.fake import FakeCompanion
     fake = FakeCompanion(**kw)
-    app.extensions["mydm_companion"] = fake
+    app.extensions["talecast_companion"] = fake
     return fake
 
 
 def _reply(text, chips):
-    from mydm_web.companion.base import Reply
+    from talecast_web.companion.base import Reply
     return Reply(text=text, chips=chips)
 
 
 # ── base / fake / app wiring ─────────────────────────────────────────────────
 
 def test_base_interface():
-    from mydm_web.companion import base
+    from talecast_web.companion import base
     r = base.Reply(text="Hi", chips=[_chip("species", "Dwarf")])
     assert r.text == "Hi" and r.chips[0]["value"] == "Dwarf"
     assert callable(getattr(base.Companion, "reply", None))
@@ -205,8 +205,8 @@ def test_base_interface():
 
 
 def test_fake_backend_is_a_companion_and_records_calls():
-    from mydm_web.companion.base import Companion, CompanionUnavailable
-    from mydm_web.companion.fake import FakeCompanion
+    from talecast_web.companion.base import Companion, CompanionUnavailable
+    from talecast_web.companion.fake import FakeCompanion
     fake = FakeCompanion(reply=_reply("Hello", []))
     assert isinstance(fake, Companion)
     ctx = {"ruleset": RULESET, "draft": {}, "options": {}, "tone": None}
@@ -219,13 +219,13 @@ def test_fake_backend_is_a_companion_and_records_calls():
 
 
 def test_config_picks_the_backend(make_app):
-    from mydm_web.companion.cli import CliCompanion
-    from mydm_web.companion.fake import FakeCompanion
+    from talecast_web.companion.cli import CliCompanion
+    from talecast_web.companion.fake import FakeCompanion
     fake_app = make_app()   # conftest sets MYDM_COMPANION=fake
     cli_app = make_app(MYDM_COMPANION="cli")
     try:
-        assert isinstance(fake_app.extensions.get("mydm_companion"), FakeCompanion)
-        assert isinstance(cli_app.extensions.get("mydm_companion"), CliCompanion)
+        assert isinstance(fake_app.extensions.get("talecast_companion"), FakeCompanion)
+        assert isinstance(cli_app.extensions.get("talecast_companion"), CliCompanion)
     finally:
         dispose_app(fake_app)
         dispose_app(cli_app)
@@ -234,7 +234,7 @@ def test_config_picks_the_backend(make_app):
 # ── chips.py ─────────────────────────────────────────────────────────────────
 
 def test_filter_drops_invalid_species(rules):
-    from mydm_web.companion.chips import filter_chips
+    from talecast_web.companion.chips import filter_chips
     d = _draft(rules)
     kept = filter_chips(RULESET, d, [
         _chip("species", "Dwarf"), _chip("class", "Wizard"), _chip("species", "Warforged")])
@@ -242,7 +242,7 @@ def test_filter_drops_invalid_species(rules):
 
 
 def test_filter_drops_fields_the_creator_does_not_have(rules):
-    from mydm_web.companion.chips import filter_chips
+    from talecast_web.companion.chips import filter_chips
     d = _draft(rules)
     kept = filter_chips(RULESET, d, [
         _chip("alignment", "Lawful Good"), _chip("deity", "Moradin"),
@@ -252,7 +252,7 @@ def test_filter_drops_fields_the_creator_does_not_have(rules):
 
 
 def test_filter_multi_pick_accepts_one_allowed_item(rules):
-    from mydm_web.companion.chips import filter_chips
+    from talecast_web.companion.chips import filter_chips
     d = _draft(rules)
     opts = rules.options(RULESET, d)
     spec = opts["skills"]
@@ -269,7 +269,7 @@ def test_filter_multi_pick_accepts_one_allowed_item(rules):
 
 
 def test_filter_canonical_spelling_and_needs_a_reason(rules):
-    from mydm_web.companion.chips import filter_chips
+    from talecast_web.companion.chips import filter_chips
     d = _draft(rules)
     kept = filter_chips(RULESET, d, [
         _chip("species", "dwarf"),
@@ -281,7 +281,7 @@ def test_filter_canonical_spelling_and_needs_a_reason(rules):
 
 
 def test_filter_name_chip(rules):
-    from mydm_web.companion.chips import filter_chips
+    from talecast_web.companion.chips import filter_chips
     d = _draft(rules)
     kept = filter_chips(RULESET, d, [
         _chip("name", "Thorga Flourbeard"), _chip("name", ""), _chip("name", "x" * 61)])
@@ -291,7 +291,7 @@ def test_filter_name_chip(rules):
 def test_filter_is_relative_to_the_draft(rules):
     """Chips are checked against options() for the draft sent, so a Wizard's
     skill list differs from a Fighter's."""
-    from mydm_web.companion.chips import filter_chips
+    from talecast_web.companion.chips import filter_chips
     fighter = _draft(rules, cls="Fighter")
     wizard = _draft(rules, cls="Wizard")
     fs = set(rules.options(RULESET, fighter)["skills"]["values"])
@@ -395,12 +395,12 @@ def test_bad_body_is_400(signed_in, payload):
 
 
 def test_malformed_claude_output_is_unavailable_not_500(signed_in, rules, monkeypatch):
-    from mydm_web.companion import cli
+    from talecast_web.companion import cli
     app, client = signed_in
     monkeypatch.setattr(cli.shutil, "which", lambda name: "C:/bin/claude.cmd")
     monkeypatch.setattr(cli.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(
         a[0] if a else k.get("args"), 0, stdout="Sure! How about a dwarf?", stderr=""))
-    app.extensions["mydm_companion"] = cli.CliCompanion()
+    app.extensions["talecast_companion"] = cli.CliCompanion()
     resp = _ask(client, {"messages": _msgs(), "draft": _draft(rules)})
     assert resp.status_code == 200
     body = resp.get_json()
@@ -425,7 +425,7 @@ GOOD = json.dumps({"text": "What did they bake?",
 @pytest.fixture
 def cli_env(monkeypatch):
     """Patch shutil.which and subprocess.run inside companion/cli.py."""
-    from mydm_web.companion import cli
+    from talecast_web.companion import cli
     state = {"which": "C:/bin/claude.cmd", "run": lambda cmd, **kw: _completed(GOOD), "calls": []}
     monkeypatch.setattr(cli.shutil, "which", lambda name: state["which"])
 
@@ -581,7 +581,7 @@ def test_cli_failures_free_their_slots(cli_env, rules):
 # ── prompts.py ───────────────────────────────────────────────────────────────
 
 def test_system_prompt_is_a_table_mate_asking_for_json():
-    from mydm_web.companion.prompts import creator_system_prompt
+    from talecast_web.companion.prompts import creator_system_prompt
     p = creator_system_prompt(RULESET)
     low = p.lower()
     assert re.search(r"table[- ]?mate", low), "D20: a friendly table-mate"
@@ -596,7 +596,7 @@ def test_system_prompt_is_a_table_mate_asking_for_json():
 
 
 def test_system_prompt_carries_the_campaign_tone():
-    from mydm_web.companion.prompts import creator_system_prompt
+    from talecast_web.companion.prompts import creator_system_prompt
     tone = "grim and gritty, with dark humour"
     assert tone in creator_system_prompt(RULESET, tone=tone)
     assert tone not in creator_system_prompt(RULESET)

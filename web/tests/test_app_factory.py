@@ -97,7 +97,7 @@ def test_second_start_leaves_schema_unchanged(make_app, db_url):
 
 
 def test_database_url_comes_from_environment(monkeypatch, tmp_path):
-    from mydm_web import create_app
+    from talecast_web import create_app
 
     env_db = tmp_path / "from-env.db"
     monkeypatch.setenv("MYDM_DATABASE_URL", "sqlite:///" + env_db.as_posix())
@@ -107,7 +107,7 @@ def test_database_url_comes_from_environment(monkeypatch, tmp_path):
 
 
 def test_models_expose_user_and_guest():
-    from mydm_web import models
+    from talecast_web import models
 
     assert hasattr(models, "User")
     assert hasattr(models, "Guest")
@@ -162,7 +162,7 @@ def _repo_files():
 
 
 def test_default_database_lives_under_data_root_not_repo(sandbox, monkeypatch):
-    from mydm_web import create_app
+    from talecast_web import create_app
 
     monkeypatch.delenv("MYDM_DATABASE_URL", raising=False)
     before = _repo_files()
@@ -180,7 +180,7 @@ def test_default_database_lives_under_data_root_not_repo(sandbox, monkeypatch):
 
 
 def test_secret_key_is_not_written_into_repo(sandbox, monkeypatch, db_url):
-    from mydm_web import create_app
+    from talecast_web import create_app
 
     before = _repo_files()
     app = create_app({"TESTING": True, "MYDM_DATABASE_URL": db_url})

@@ -197,8 +197,8 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.25); color: inherit;
 }
 .creator textarea[name=backstory], .companion-form textarea { resize: vertical; line-height: 1.4; }
-@keyframes mydm-flash { from { background: rgba(224, 106, 85, .28); } to { background: transparent; } }
-.creator .flash { animation: mydm-flash 1.6s ease-out; border-radius: 8px; }
+@keyframes talecast-flash { from { background: rgba(224, 106, 85, .28); } to { background: transparent; } }
+.creator .flash { animation: talecast-flash 1.6s ease-out; border-radius: 8px; }
 
 .companion {
   display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; box-sizing: border-box;

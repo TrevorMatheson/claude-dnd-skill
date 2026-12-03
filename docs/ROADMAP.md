@@ -1,4 +1,4 @@
-# Roadmap — MyDM (fork of claude-dnd-skill)
+# Roadmap — Talecast (fork of claude-dnd-skill)
 
 Written 2026-11-13 from a full live test on Windows: 2024 rules, a 4-player
 couch setup with a TV display, phones, a Gemini voice, D&D Beyond character

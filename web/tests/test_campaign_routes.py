@@ -42,8 +42,8 @@ def _user(app, client):
     email = _email()
     resp = signup(client, email, PASSWORD)
     assert resp.status_code in (302, 303), f"sign-up gave {resp.status_code}"
-    from mydm_web.models import User
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import User
+    with app.extensions["talecast_sessions"]() as s:
         return s.scalar(sa.select(User).where(User.email == email))
 
 
@@ -91,14 +91,14 @@ def _create(client, token=None, **over):
 
 
 def _campaigns(app):
-    from mydm_web.models import Campaign
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Campaign
+    with app.extensions["talecast_sessions"]() as s:
         return list(s.scalars(sa.select(Campaign).order_by(Campaign.id)))
 
 
 def _one(app, cid):
-    from mydm_web.models import Campaign
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Campaign
+    with app.extensions["talecast_sessions"]() as s:
         return s.get(Campaign, cid)
 
 
@@ -133,7 +133,7 @@ def test_create_makes_the_record_and_the_folder(host, root):
     assert camp.folder == "The-Lost-Mine"
     assert (camp.difficulty, camp.length, camp.ruleset) == ("hard", "short", "2024")
     assert camp.imported is False
-    from mydm_web.campaigns import settings as st
+    from talecast_web.campaigns import settings as st
     expected = {
         "tone": "serious", "focus": ["combat", "mystery"], "rating": "teen",
         "narrator": "bm_lewis", "setting": "pirates", "setting_custom": "",
@@ -401,8 +401,8 @@ def test_list_shows_party_from_members_and_character_files(host, root):
     chars = root / "campaigns" / camp.folder / "characters"
     for n in ("Havoc", "Brin"):
         (chars / f"{n}.md").write_text(f"# {n}\n", encoding="utf-8")
-    from mydm_web.models import Character, Membership
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Character, Membership
+    with app.extensions["talecast_sessions"]() as s:
         ch = Character(owner_user_id=user.id, name="Mira Quickfoot", data={})
         s.add(ch)
         s.commit()
@@ -421,8 +421,8 @@ def test_list_last_session_from_the_state_header(host, root):
     assert "**Last session:** —" in text
     state.write_text(text.replace("**Last session:** —", "**Last session:** 2026-11-20"),
                      encoding="utf-8")
-    from mydm_web.models import Campaign
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Campaign
+    with app.extensions["talecast_sessions"]() as s:
         c = s.get(Campaign, camp.id)
         c.last_session_at = dt.datetime(2025, 1, 2, tzinfo=dt.timezone.utc)
         s.commit()
@@ -434,8 +434,8 @@ def test_list_last_session_from_the_state_header(host, root):
 def test_list_last_session_falls_back_to_the_record(host, root):
     app, client, _ = host
     camp = _created(app, client, name="Record Date")
-    from mydm_web.models import Campaign
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Campaign
+    with app.extensions["talecast_sessions"]() as s:
         c = s.get(Campaign, camp.id)
         c.last_session_at = dt.datetime(2026, 10, 5, 20, 30, tzinfo=dt.timezone.utc)
         s.commit()
@@ -472,9 +472,9 @@ def _has_choice(html, name, value):
 def test_new_form_offers_every_allowed_value(host, root):
     app, client, _ = host
     html = client.get("/campaigns/new").get_data(as_text=True)
-    from mydm_web import game  # noqa: F401
+    from talecast_web import game  # noqa: F401
     import tts
-    from mydm_web.campaigns import settings as st
+    from talecast_web.campaigns import settings as st
     checks = [("difficulty", v) for v in ("easy", "standard", "hard", "deadly")]
     checks += [("length", v) for v in ("one-shot", "short", "ongoing")]
     checks += [("ruleset", v) for v in ("2014", "2024")]

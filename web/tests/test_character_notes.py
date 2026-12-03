@@ -22,7 +22,7 @@ _n = itertools.count()
 
 @pytest.fixture(scope="module")
 def rules():
-    from mydm_web.creation import rules as r
+    from talecast_web.creation import rules as r
     return r
 
 
@@ -42,8 +42,8 @@ def _draft(rules, name="Thorga Flourbeard"):
 
 
 def _characters(app):
-    from mydm_web.models import Character
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Character
+    with app.extensions["talecast_sessions"]() as s:
         return list(s.scalars(sa.select(Character)))
 
 
@@ -96,7 +96,7 @@ def test_bad_notes_are_refused_and_nothing_saved(signed_in, rules, key, value):
 
 
 def test_companion_may_suggest_personality_and_backstory(rules):
-    from mydm_web.companion.chips import filter_chips
+    from talecast_web.companion.chips import filter_chips
     d = _draft(rules)
     chip = lambda f, v: {"field": f, "value": v, "reason": "Fits."}   # noqa: E731
     kept = filter_chips(RULESET, d, [
@@ -111,7 +111,7 @@ def test_companion_may_suggest_personality_and_backstory(rules):
 
 def test_companion_prompt_lists_the_allowed_values(rules):
     """Suggestions stay valid: the prompt carries each field's allowed values."""
-    from mydm_web.companion.prompts import creator_prompt
+    from talecast_web.companion.prompts import creator_prompt
     d = _draft(rules)
     opts = rules.options(RULESET, d)
     p = creator_prompt([{"role": "user", "content": "a baker"}],

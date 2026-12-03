@@ -1,4 +1,4 @@
-# Everything MyDM needs on the laptop: the game server and the site.
+# Everything Talecast needs on the laptop: the game server and the site.
 #   pip install -r requirements.txt
 -r skills/dnd/display/requirements.txt
 -r web/requirements.txt

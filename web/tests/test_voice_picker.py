@@ -7,7 +7,7 @@ verify-mode browser check, not a unit test.
 PROPOSED INTERFACE (the builder follows it)
 ===========================================
 
---- mydm_web/game.py (the only place the site touches game code) -------------
+--- talecast_web/game.py (the only place the site touches game code) -------------
 
     kokoro_voices() -> dict          tts.KOKORO_VOICES (id -> label), in its
                                      order. Single Kokoro voices only: no
@@ -44,7 +44,7 @@ Kokoro is never called.
         The WAV is cached: a second request for the same voice does not
         call kokoro_synthesize again.
         Kokoro down (kokoro_synthesize raises tts.TtsError) -> 503 whose
-        body contains "Start the game (start_mydm.py) to hear voices".
+        body contains "Start the game (start_talecast.py) to hear voices".
         A 503 is never cached: once Kokoro is up, the same voice plays.
 
 --- static ------------------------------------------------------------------
@@ -66,13 +66,13 @@ from conftest import REPO_ROOT, WEB_DIR, signup
 PASSWORD = "correct horse battery staple"
 VOICES_JS = REPO_ROOT / "skills" / "dnd" / "display" / "static" / "layout" / "voices.js"
 SETTINGS_JS = WEB_DIR / "static" / "site" / "settings.js"
-DOWN_TEXT = "Start the game (start_mydm.py) to hear voices"
+DOWN_TEXT = "Start the game (start_talecast.py) to hear voices"
 
 _n = itertools.count()
 
 
 def _tts():
-    from mydm_web import game  # noqa: F401  (puts skills/dnd/display on sys.path)
+    from talecast_web import game  # noqa: F401  (puts skills/dnd/display on sys.path)
     import tts
     return tts
 
@@ -110,7 +110,7 @@ def signed_in(app):
 
 @pytest.fixture
 def kokoro(monkeypatch):
-    from mydm_web import game
+    from talecast_web import game
     fake = FakeKokoro()
     monkeypatch.setattr(game, "kokoro_synthesize", fake, raising=False)
     return fake
@@ -134,7 +134,7 @@ def _parse_wav(body):
 # ── game.py wrappers ─────────────────────────────────────────────────────────
 
 def test_game_exposes_the_kokoro_voices_and_default():
-    from mydm_web import game
+    from talecast_web import game
     tts = _tts()
     assert callable(getattr(game, "kokoro_voices", None)), "game.kokoro_voices() is missing"
     assert dict(game.kokoro_voices()) == dict(tts.KOKORO_VOICES)
@@ -143,7 +143,7 @@ def test_game_exposes_the_kokoro_voices_and_default():
 
 
 def test_game_kokoro_synthesize_wraps_tts(monkeypatch):
-    from mydm_web import game
+    from talecast_web import game
     tts = _tts()
     assert callable(getattr(game, "kokoro_synthesize", None)), \
         "game.kokoro_synthesize(text, voice) is missing"
@@ -159,7 +159,7 @@ def test_game_kokoro_synthesize_wraps_tts(monkeypatch):
 
 
 def test_game_preview_line_is_the_tv_pickers_line():
-    from mydm_web import game
+    from talecast_web import game
     assert getattr(game, "PREVIEW_LINE", None) == _preview_line()
 
 
@@ -222,7 +222,7 @@ def test_preview_is_cached(signed_in, kokoro):
 
 
 def test_kokoro_down_is_a_503_with_the_start_the_game_text(signed_in, monkeypatch):
-    from mydm_web import game
+    from talecast_web import game
     fake = FakeKokoro(down=True)
     monkeypatch.setattr(game, "kokoro_synthesize", fake, raising=False)
     _, client = signed_in
@@ -233,7 +233,7 @@ def test_kokoro_down_is_a_503_with_the_start_the_game_text(signed_in, monkeypatc
 
 
 def test_a_503_is_not_cached(signed_in, monkeypatch):
-    from mydm_web import game
+    from talecast_web import game
     _, client = signed_in
     monkeypatch.setattr(game, "kokoro_synthesize", FakeKokoro(down=True), raising=False)
     assert client.get("/voices/af_river/preview").status_code == 503

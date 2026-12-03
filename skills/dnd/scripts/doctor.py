@@ -188,7 +188,7 @@ def check_firewall(results):
          'in an administrator terminal: netsh advfirewall firewall add rule name="DnD display" '
          "dir=in action=allow protocol=TCP localport=5001 profile=private"),
         (5000, "phones can't reach the site",
-         'in an administrator terminal: netsh advfirewall firewall add rule name="MyDM site" '
+         'in an administrator terminal: netsh advfirewall firewall add rule name="Talecast site" '
          "dir=in action=allow protocol=TCP localport=5000 profile=private"),
     )
     for port, blocked, fix in checks:

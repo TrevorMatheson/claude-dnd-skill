@@ -14,9 +14,9 @@ The three S9 test files share the contract below:
 CONTRACT these tests assume (the builder follows it)
 ====================================================
 
-Package mydm_web/campaigns/ with __init__.py, settings.py, files.py, routes.py.
+Package talecast_web/campaigns/ with __init__.py, settings.py, files.py, routes.py.
 
---- mydm_web/campaigns/settings.py -------------------------------------------
+--- talecast_web/campaigns/settings.py -------------------------------------------
 
 Allowed values (module constants):
     TONES        = ("silly", "lighthearted", "serious", "dark")             D28
@@ -99,7 +99,7 @@ dm_text(settings: dict, ruleset: str, length: str | None = None) -> str
     "\n" (files.py converts to the file's line ending). Exact shape:
 
         ## Table Settings
-        *Set on the MyDM site. Read at every load and obey every turn.*
+        *Set on the Talecast site. Read at every load and obey every turn.*
         **Precedence:** content rating, then ruleset, then the picked options, then the table's own words.
         - **Content rating:** <Kids|Teen|Adult> — <rule>
         - **Ruleset:** <2014|2024>
@@ -120,7 +120,7 @@ dm_text(settings: dict, ruleset: str, length: str | None = None) -> str
     line: newlines become spaces and a leading "#" can't start a line, so
     the table's words can never open a new section of state.md.
 
---- models (mydm_web/models.py) + migration 0004 ----------------------------
+--- models (talecast_web/models.py) + migration 0004 ----------------------------
 
 web/migrations/versions/0004_campaigns.py: revision "0004_campaigns",
 down_revision "0003_api_keys"; one alembic head.
@@ -134,7 +134,7 @@ down_revision "0003_api_keys"; one alembic head.
               md_name (the character's name in characters/<md_name>.md),
               created_at.
 
---- mydm_web/campaigns/files.py  (see test_campaign_files.py) ----------------
+--- talecast_web/campaigns/files.py  (see test_campaign_files.py) ----------------
 
     folder_name(name) -> str
         The campaign folder for a name: whitespace runs -> "-", every other
@@ -171,7 +171,7 @@ down_revision "0003_api_keys"; one alembic head.
         The "**Last session:**" header value, or None when it is "—", "-",
         empty, missing, or the file is absent.
 
---- mydm_web/campaigns/routes.py  (see test_campaign_routes.py) --------------
+--- talecast_web/campaigns/routes.py  (see test_campaign_routes.py) --------------
 
 Blueprint "campaigns", url_prefix "/campaigns". Guard like characters: GET
 signed out -> 302 to /signin; POST signed out -> 401 (or 302 to /signin),
@@ -266,7 +266,7 @@ PRECEDENCE = ("**Precedence:** content rating, then ruleset, then the picked opt
 
 @pytest.fixture(scope="module")
 def st():
-    from mydm_web.campaigns import settings
+    from talecast_web.campaigns import settings
     return settings
 
 
@@ -394,7 +394,7 @@ def test_every_listed_value_is_accepted(st):
 
 
 def test_narrator_accepts_every_kokoro_voice(st):
-    from mydm_web import game  # noqa: F401  (puts the display code on sys.path)
+    from talecast_web import game  # noqa: F401  (puts the display code on sys.path)
     import tts
     for voice in tts.KOKORO_VOICES:
         assert st.validate(_full(st, narrator=voice)) == [], voice
@@ -649,7 +649,7 @@ def test_migration_0004_file_revises_0003():
 
 
 def test_migration_0004_adds_campaigns_and_memberships(app):
-    engine = app.extensions["mydm_db"]
+    engine = app.extensions["talecast_db"]
     insp = sa.inspect(engine)
     tables = insp.get_table_names()
     assert "campaigns" in tables and "memberships" in tables, tables
@@ -671,8 +671,8 @@ def test_migration_0004_adds_campaigns_and_memberships(app):
 
 
 def test_campaign_folder_is_unique(app):
-    from mydm_web.models import Campaign, User
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Campaign, User
+    with app.extensions["talecast_sessions"]() as s:
         u = User(email="owner-unique@example.com", password_hash="x", age_confirmed=True)
         s.add(u)
         s.commit()
@@ -684,8 +684,8 @@ def test_campaign_folder_is_unique(app):
 
 
 def test_deleting_a_campaign_deletes_its_memberships(app):
-    from mydm_web.models import Campaign, Membership, User
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Campaign, Membership, User
+    with app.extensions["talecast_sessions"]() as s:
         u = User(email="owner-cascade@example.com", password_hash="x", age_confirmed=True)
         s.add(u)
         s.commit()

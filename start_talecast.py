@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-start_mydm.py — start, stop or check MyDM on this computer: the site and the game.
+start_talecast.py — start, stop or check Talecast on this computer: the site and the game.
 
-    python start_mydm.py              # start both, reachable from phones on this network
-    python start_mydm.py --no-lan     # this computer only
-    python start_mydm.py status       # exit 0 when both answer, 1 otherwise
-    python start_mydm.py stop
+    python start_talecast.py              # start both, reachable from phones on this network
+    python start_talecast.py --no-lan     # this computer only
+    python start_talecast.py status       # exit 0 when both answer, 1 otherwise
+    python start_talecast.py stop
 
 The site (accounts, characters, campaigns, room codes) runs on :5000 and the
 game (TV and phones) on :5001 (spec 2026-11-29, D25). They are separate
@@ -124,7 +124,7 @@ def _start_site(lan: bool) -> int:
                                | subprocess.CREATE_NO_WINDOW)
     else:
         kw["start_new_session"] = True
-    proc = subprocess.Popen([sys.executable, "-m", "mydm_web"], stdout=log,
+    proc = subprocess.Popen([sys.executable, "-m", "talecast_web"], stdout=log,
                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                             env=env, cwd=str(WEB_DIR), **kw)
     _pid_file().write_text(str(proc.pid), encoding="utf-8")
@@ -147,7 +147,7 @@ def _start_site(lan: bool) -> int:
 def start(lan: bool = True) -> int:
     missing = missing_packages()
     if missing:
-        print(f"MyDM needs some Python packages first (missing: {', '.join(missing)}).")
+        print(f"Talecast needs some Python packages first (missing: {', '.join(missing)}).")
         print(f"From {REPO}, run once:")
         print(f"    {PIP_LINE}")
         return 1
@@ -167,7 +167,7 @@ def start(lan: bool = True) -> int:
             if not _answers(f"http://{ip}:{port}/healthz", timeout=2):
                 print("  ! That address doesn't answer from this machine - check the firewall "
                       "(`python skills/dnd/scripts/doctor.py` explains the rule).")
-    print("Stop both with: python start_mydm.py stop")
+    print("Stop both with: python start_talecast.py stop")
     return 0
 
 
@@ -187,8 +187,8 @@ def status() -> int:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(prog="python start_mydm.py",
-                                description="Start, stop or check MyDM: the site (:5000) and the game (:5001).")
+    p = argparse.ArgumentParser(prog="python start_talecast.py",
+                                description="Start, stop or check Talecast: the site (:5000) and the game (:5001).")
     p.add_argument("action", nargs="?", default="start", choices=["start", "stop", "status"],
                    help="start (default), stop or status")
     p.add_argument("--no-lan", action="store_true",

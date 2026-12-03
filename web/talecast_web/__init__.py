@@ -1,4 +1,4 @@
-"""MyDM's site: accounts, characters, campaigns and room codes (spec 2026-11-29)."""
+"""Talecast's site: accounts, characters, campaigns and room codes (spec 2026-11-29)."""
 import pathlib
 
 from flask import Flask
@@ -52,6 +52,6 @@ def create_app(config=None) -> Flask:
 
     from .companion import make_backend
     from .companion.routes import bp as companion_bp
-    app.extensions["mydm_companion"] = make_backend(app.config["MYDM_COMPANION"])
+    app.extensions["talecast_companion"] = make_backend(app.config["MYDM_COMPANION"])
     app.register_blueprint(companion_bp)
     return app

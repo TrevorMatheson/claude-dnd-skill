@@ -48,6 +48,6 @@ def backend_for(app, user):
         key = saved_key(app, uid)
         if key:
             from .api import ApiCompanion
-            return ApiCompanion(key, client_factory=app.extensions.get("mydm_anthropic_client"),
+            return ApiCompanion(key, client_factory=app.extensions.get("talecast_anthropic_client"),
                                 account=str(uid))
-    return app.extensions["mydm_companion"]
+    return app.extensions["talecast_companion"]

@@ -1,7 +1,7 @@
-"""python -m mydm_web                 run the site (0.0.0.0:5000 by default)
-python -m mydm_web reset-password EMAIL [--password-stdin]
+"""python -m talecast_web                 run the site (0.0.0.0:5000 by default)
+python -m talecast_web reset-password EMAIL [--password-stdin]
                                     set a new password for an account (D7)
-python -m mydm_web import-campaigns --owner EMAIL
+python -m talecast_web import-campaigns --owner EMAIL
                                     import the campaign folders that have no
                                     record yet and give every imported
                                     campaign to that account (D14)
@@ -52,7 +52,7 @@ def _import_campaigns(args) -> int:
     email = normalise_email(args.owner)
     app = create_app()
     try:
-        with app.extensions["mydm_sessions"]() as s:
+        with app.extensions["talecast_sessions"]() as s:
             user = find_user(s, email)
             uid = user.id if user else None
         if uid is None:
@@ -67,7 +67,7 @@ def _import_campaigns(args) -> int:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m mydm_web")
+    parser = argparse.ArgumentParser(prog="python -m talecast_web")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("run", help="run the site (the default)")
     reset = sub.add_parser("reset-password", help="set a new password for an account")

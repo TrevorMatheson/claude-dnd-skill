@@ -10,7 +10,7 @@ CONTRACT these tests assume (the builder follows it)
 
 Table `characters` (migration web/migrations/versions/0002_characters.py,
 revises 0001_users; still exactly one alembic head), model
-mydm_web.models.Character:
+talecast_web.models.Character:
   id, owner_user_id (FK users.id, nullable), owner_guest_id (FK guests.id,
   nullable), name, data (JSON), premade_key (nullable), created_at,
   updated_at.  No `ruleset` column (D17).
@@ -82,7 +82,7 @@ def _email():
 
 @pytest.fixture(scope="module")
 def rules():
-    from mydm_web.creation import rules as r
+    from talecast_web.creation import rules as r
     return r
 
 
@@ -108,14 +108,14 @@ def _user(app, client, email=None):
     email = email or _email()
     resp = signup(client, email, PASSWORD)
     assert resp.status_code in (302, 303), f"sign-up gave {resp.status_code}"
-    from mydm_web.models import User
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import User
+    with app.extensions["talecast_sessions"]() as s:
         return s.scalar(sa.select(User).where(User.email == email))
 
 
 def _characters(app):
-    from mydm_web.models import Character
-    with app.extensions["mydm_sessions"]() as s:
+    from talecast_web.models import Character
+    with app.extensions["talecast_sessions"]() as s:
         return list(s.scalars(sa.select(Character).order_by(Character.id)))
 
 
@@ -148,7 +148,7 @@ def signed_in(csrf_app, csrf_client):
 # ── migration 0002 ───────────────────────────────────────────────────────────
 
 def test_migration_0002_adds_characters_table(app):
-    engine = app.extensions["mydm_db"]
+    engine = app.extensions["talecast_db"]
     insp = sa.inspect(engine)
     assert "characters" in insp.get_table_names(), "no characters table after upgrade head"
     cols = {c["name"] for c in insp.get_columns("characters")}
@@ -176,8 +176,8 @@ def test_migration_0002_file_revises_0001():
 
 def test_migration_0002_downgrades(app, db_url):
     from alembic import command
-    from mydm_web import db
-    engine = app.extensions["mydm_db"]
+    from talecast_web import db
+    engine = app.extensions["talecast_db"]
     cfg = db.alembic_config(db_url)
     with engine.begin() as conn:
         cfg.attributes["connection"] = conn
@@ -187,8 +187,8 @@ def test_migration_0002_downgrades(app, db_url):
 
 
 def test_character_model_exists():
-    from mydm_web import models
-    assert hasattr(models, "Character"), "mydm_web.models.Character is missing"
+    from talecast_web import models
+    assert hasattr(models, "Character"), "talecast_web.models.Character is missing"
     assert models.Character.__tablename__ == "characters"
 
 
@@ -488,8 +488,8 @@ def test_nonexistent_character_is_404(signed_in, suffix):
 
 def test_sheet_json_is_parsed_rendered_md(signed_in, rules):
     app, client, _ = signed_in
-    from mydm_web.creation.render import render_md
-    from mydm_web.game import sheet_parse
+    from talecast_web.creation.render import render_md
+    from talecast_web.game import sheet_parse
     draft = _draft(rules, "Wizard", "Gnome", "Sage", name="Quill Ashdown")
     assert _create(client, draft).status_code == 201
     [ch] = _characters(app)

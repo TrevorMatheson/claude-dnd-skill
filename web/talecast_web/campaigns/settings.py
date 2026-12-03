@@ -312,7 +312,7 @@ def dm_text(settings, ruleset, length=None) -> str:
 
     lines = [
         "## Table Settings",
-        "*Set on the MyDM site. Read at every load and obey every turn.*",
+        "*Set on the Talecast site. Read at every load and obey every turn.*",
         PRECEDENCE_LINE,
         f"- **Content rating:** {RATING_LABELS.get(rating, 'Teen')} — "
         f"{RATING_RULES.get(rating, RATING_RULES['teen'])}",

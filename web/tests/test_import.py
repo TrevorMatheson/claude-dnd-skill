@@ -20,7 +20,7 @@ down_revision "0004_campaigns"; one alembic head.
     ImportRun  table "import_runs": id, owner_id (FK users.id, nullable),
                count (int), ran_at (DateTime tz). One row per run.
 
---- mydm_web/campaigns/importer.py -------------------------------------------
+--- talecast_web/campaigns/importer.py -------------------------------------------
 
     candidates() -> list[str]
         Folder names under game.campaigns_dir() (= paths.campaigns_dir(), so
@@ -59,7 +59,7 @@ down_revision "0004_campaigns"; one alembic head.
 
 --- __main__.py ---------------------------------------------------------------
 
-    python -m mydm_web import-campaigns --owner EMAIL
+    python -m talecast_web import-campaigns --owner EMAIL
         EMAIL matched like sign-in (trimmed, case-insensitive).
         Unknown email -> exit 2, a message on stderr naming the email,
         nothing changes. Else importer.assign(); prints a line with the
@@ -143,16 +143,16 @@ def _tree_hashes(root: pathlib.Path):
 # ── db helpers ───────────────────────────────────────────────────────────────
 
 def _models():
-    from mydm_web import models
+    from talecast_web import models
     return models
 
 
 def _sessions(app):
-    return app.extensions["mydm_sessions"]
+    return app.extensions["talecast_sessions"]
 
 
 def _make_user(app, email):
-    from mydm_web.auth import hash_password
+    from talecast_web.auth import hash_password
     User = _models().User
     with _sessions(app)() as s:
         u = User(email=email, password_hash=hash_password(PASSWORD), age_confirmed=True)
@@ -177,7 +177,7 @@ def _import_runs(app):
 
 
 def _add_site_campaign(app, owner_id, folder, name="Site Made"):
-    from mydm_web.campaigns import settings as cs
+    from talecast_web.campaigns import settings as cs
     Campaign = _models().Campaign
     with _sessions(app)() as s:
         s.add(Campaign(owner_id=owner_id, name=name, folder=folder, difficulty="standard",
@@ -219,7 +219,7 @@ def test_migration_0005_file_revises_0004():
 
 
 def test_migration_adds_import_runs(app):
-    insp = sa.inspect(app.extensions["mydm_db"])
+    insp = sa.inspect(app.extensions["talecast_db"])
     assert "import_runs" in insp.get_table_names()
     cols = {c["name"] for c in insp.get_columns("import_runs")}
     assert {"id", "owner_id", "count", "ran_at"} <= cols
@@ -227,7 +227,7 @@ def test_migration_adds_import_runs(app):
 
 def test_one_alembic_head():
     from alembic.script import ScriptDirectory
-    from mydm_web import db
+    from talecast_web import db
     script = ScriptDirectory.from_config(db.alembic_config("sqlite://"))
     assert script.get_heads() == ["0005_import_run"]
 
@@ -235,7 +235,7 @@ def test_one_alembic_head():
 # ── the importer ─────────────────────────────────────────────────────────────
 
 def test_candidates_are_folders_with_state_md(scratch):
-    from mydm_web.campaigns import importer
+    from talecast_web.campaigns import importer
     assert importer.candidates() == ["old-road", "sunken-crown"]
 
 
@@ -251,13 +251,13 @@ def _add_backup(root, name="sunken-crown.backup-20261112-221717"):
 def test_folders_with_invalid_names_are_not_candidates(scratch, name):
     """D14 refined 2026-12-01: only valid folder names ([A-Za-z0-9_-], as
     files.folder_name gives them) are campaigns; the backups are skipped."""
-    from mydm_web.campaigns import importer
+    from talecast_web.campaigns import importer
     _add_backup(scratch, name)
     assert importer.candidates() == ["old-road", "sunken-crown"]
 
 
 def test_backup_folder_is_not_imported(imp_app, scratch):
-    from mydm_web.campaigns import importer
+    from talecast_web.campaigns import importer
     _add_backup(scratch, "camp.backup-20261112-221717")
     before = _tree_hashes(scratch)
     done = importer.run_once(imp_app, _make_user(imp_app, _email()))
@@ -267,8 +267,8 @@ def test_backup_folder_is_not_imported(imp_app, scratch):
 
 
 def test_first_run_imports_two_and_keeps_their_rulesets(imp_app):
-    from mydm_web.campaigns import importer
-    from mydm_web.campaigns import settings as cs
+    from talecast_web.campaigns import importer
+    from talecast_web.campaigns import settings as cs
     uid = _make_user(imp_app, _email())
     done = importer.run_once(imp_app, uid)
     assert sorted(done) == ["old-road", "sunken-crown"]
@@ -290,15 +290,15 @@ def test_first_run_imports_two_and_keeps_their_rulesets(imp_app):
 
 
 def test_ruleset_matches_paths_campaign_ruleset(imp_app):
-    from mydm_web.campaigns import importer
-    from mydm_web import game
+    from talecast_web.campaigns import importer
+    from talecast_web import game
     importer.run_once(imp_app, _make_user(imp_app, _email()))
     for r in _campaigns(imp_app):
         assert r["ruleset"] == game.paths.campaign_ruleset(r["folder"])
 
 
 def test_second_run_imports_none(imp_app):
-    from mydm_web.campaigns import importer
+    from talecast_web.campaigns import importer
     a = _make_user(imp_app, _email())
     b = _make_user(imp_app, _email())
     importer.run_once(imp_app, a)
@@ -313,7 +313,7 @@ def test_second_run_imports_none(imp_app):
 
 
 def test_folder_with_a_record_is_skipped(imp_app):
-    from mydm_web.campaigns import importer
+    from talecast_web.campaigns import importer
     uid = _make_user(imp_app, _email())
     other = _make_user(imp_app, _email())
     _add_site_campaign(imp_app, other, "sunken-crown")
@@ -325,7 +325,7 @@ def test_folder_with_a_record_is_skipped(imp_app):
 
 
 def test_name_falls_back_to_the_folder(make_app, tmp_path, monkeypatch):
-    from mydm_web.campaigns import importer
+    from talecast_web.campaigns import importer
     root = tmp_path / "bare"
     (root / "campaigns" / "no-header").mkdir(parents=True)
     (root / "campaigns" / "no-header" / "state.md").write_text(
@@ -342,7 +342,7 @@ def test_name_falls_back_to_the_folder(make_app, tmp_path, monkeypatch):
 
 
 def test_import_writes_nothing_to_disk(imp_app, scratch):
-    from mydm_web.campaigns import importer
+    from talecast_web.campaigns import importer
     before = _tree_hashes(scratch)
     importer.run_once(imp_app, _make_user(imp_app, _email()))
     assert len(_campaigns(imp_app)) == 2
@@ -434,7 +434,7 @@ def test_loopback_signup_imports_for_the_new_account(imp_app):
 
 
 def test_signin_still_works_when_the_import_fails(imp_app, monkeypatch):
-    from mydm_web.campaigns import importer
+    from talecast_web.campaigns import importer
 
     def boom(*a, **k):
         raise RuntimeError("disk on fire")
@@ -458,7 +458,7 @@ def no_server(monkeypatch):
 
 
 def _run_cli(argv, monkeypatch, db_url):
-    from mydm_web.__main__ import main
+    from talecast_web.__main__ import main
     monkeypatch.setenv("MYDM_DATABASE_URL", db_url)
     monkeypatch.setenv("MYDM_SECRET_KEY", "test-secret-key")
     out, err = io.StringIO(), io.StringIO()

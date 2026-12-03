@@ -59,7 +59,7 @@ Required file: skills/dnd/data/creation_2024.json (UTF-8 JSON object)
      "cantrips" (count 2), "spell" (count 1), "ability" (INT/WIS/CHA).
      Skilled: one choice with count 3.
 
-Loader: web/mydm_web/creation/data.py
+Loader: web/talecast_web/creation/data.py
   load(ruleset="2024") -> dict   parsed file; cached (same object each call);
                                  reads with encoding="utf-8" explicitly;
                                  an unknown ruleset raises ValueError.
@@ -491,9 +491,9 @@ def test_magic_initiate_lists_are_available(data):
 
 def _loader():
     try:
-        from mydm_web.creation import data as mod
+        from talecast_web.creation import data as mod
     except ImportError as exc:
-        pytest.fail(f"S4 not built: mydm_web.creation.data cannot be imported ({exc})")
+        pytest.fail(f"S4 not built: talecast_web.creation.data cannot be imported ({exc})")
     return mod
 
 
@@ -523,7 +523,7 @@ def test_loader_works_under_an_ascii_locale():
     })
     code = (
         "import sys; sys.path.insert(0, sys.argv[1]);\n"
-        "from mydm_web.creation.data import load\n"
+        "from talecast_web.creation.data import load\n"
         "d = load()\n"
         "print(len(d['classes']), len(d['species']), len(d['backgrounds']), len(d['origin_feats']))\n"
     )

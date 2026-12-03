@@ -8,7 +8,7 @@ Names these tests assume (the build must provide them):
   routes   GET/POST /signup, GET/POST /signin, POST /signout
   fields   email, password, over_13 (sign-up checkbox), csrf_token
   session  Flask-Login's "_user_id" in the session cookie "mydm_session"
-  clock    mydm_web.auth.clock() -> float seconds; the failed-login limiter
+  clock    talecast_web.auth.clock() -> float seconds; the failed-login limiter
            reads time only through it, so tests can move time forward.
 
 CSRF is ON in every test here (csrf_app passes WTF_CSRF_ENABLED=True).
@@ -192,7 +192,7 @@ def test_json_post_accepts_x_csrftoken_header(csrf_app, csrf_client):
     """Plan S2: CSRFProtect covers JSON POSTs via the X-CSRFToken header."""
     email = _email()
     signup(csrf_client, email, PASSWORD)
-    token = csrf_client.mydm_last_csrf  # read from the sign-up form, same session
+    token = csrf_client.talecast_last_csrf  # read from the sign-up form, same session
     resp = csrf_client.post("/signout", headers={"X-CSRFToken": token})
     assert resp.status_code != 400
     assert signed_in_user_id(csrf_client) is None
@@ -210,9 +210,9 @@ class _Clock:
 
 @pytest.fixture
 def clock(monkeypatch):
-    from mydm_web import auth
+    from talecast_web import auth
     assert callable(getattr(auth, "clock", None)), \
-        "mydm_web.auth.clock() is the limiter's time source"
+        "talecast_web.auth.clock() is the limiter's time source"
     fake = _Clock()
     monkeypatch.setattr(auth, "clock", fake)
     return fake

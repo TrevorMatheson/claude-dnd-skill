@@ -121,7 +121,7 @@ All foundation steps this needs (`/tv`, the background layer, `/layout`, `displa
     - It refuses (exit 2) when N > `--max`, and when there is no key.
     - It skips images that already exist unless `--again`.
     - On a 429 it stops at once and exits 3, naming the quota and how many images it made.
-    - `--out` defaults to `<tempdir>/mydm-scene-trial`.
+    - `--out` defaults to `<tempdir>/talecast-scene-trial`.
     - N = locations × styles.
   - **`scene_trial.py list-models`:** a GET-only check of which image models the key can see. It is explicit too.
   - **The real `--send` run spends the user's free quota.** The user runs it, or the main session runs it with the user's go-ahead, once. QA never does.

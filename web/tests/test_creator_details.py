@@ -93,7 +93,7 @@ def _email():
 
 @pytest.fixture(scope="module")
 def rules():
-    from mydm_web.creation import rules as r
+    from talecast_web.creation import rules as r
     return r
 
 

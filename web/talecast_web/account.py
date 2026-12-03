@@ -7,8 +7,8 @@ character or campaign file.
 
 Hooks on app.extensions (tests set them; nothing here touches the network
 when they are set):
-    mydm_anthropic_client  factory(api_key) -> client   (default: anthropic.Anthropic)
-    mydm_key_check         check(api_key) -> None, or raises ValueError(reason)
+    talecast_anthropic_client  factory(api_key) -> client   (default: anthropic.Anthropic)
+    talecast_key_check         check(api_key) -> None, or raises ValueError(reason)
 
 Guard: sign-in first (redirect to /signin), then CSRF (400).
 """
@@ -39,7 +39,7 @@ def _guard():
 
 
 def _sessions(app=None):
-    return (app or current_app).extensions["mydm_sessions"]
+    return (app or current_app).extensions["talecast_sessions"]
 
 
 def _row(session, user_id):
@@ -59,12 +59,12 @@ def saved_key(app, user_id):
 
 
 def _check(api_key):
-    check = current_app.extensions.get("mydm_key_check")
+    check = current_app.extensions.get("talecast_key_check")
     if check is not None:
         check(api_key)
         return
     from .companion.api import check_key
-    check_key(api_key, current_app.extensions.get("mydm_anthropic_client"))
+    check_key(api_key, current_app.extensions.get("talecast_anthropic_client"))
 
 
 def _page(error=None, status=200):

@@ -4,7 +4,7 @@ Plan: docs/specs/2026-11-29-web-app.plan.md, step S5 (D12: the campaign's
 .md copy; plan fact 8: the parser is skills/dnd/display/sheet.py parse()).
 
 CONTRACT these tests assume
-  mydm_web.creation.render.render_md(character) -> str
+  talecast_web.creation.render.render_md(character) -> str
       character is rules.build()'s output (see test_rules_2024.py).
       The text follows skills/dnd/templates/character-sheet.md. Every `## `
       heading must be one sheet.parse() reads (Identity, Ability Scores,
@@ -16,7 +16,7 @@ CONTRACT these tests assume
       Casters write their spellcasting ability, spell save DC and spell
       attack in the slots or spells section so parse()["spellcasting"]
       finds them; non-casters write no "save DC".
-  mydm_web.game.sheet_parse(text) -> dict
+  talecast_web.game.sheet_parse(text) -> dict
       game.py is the only file that imports repo game code (plan "Shape"),
       so the parser is reached through it: a thin wrapper over
       skills/dnd/display/sheet.py parse().
@@ -46,25 +46,25 @@ CASE = {   # class: (species, background)
 @pytest.fixture(scope="module")
 def rules():
     try:
-        return importlib.import_module("mydm_web.creation.rules")
+        return importlib.import_module("talecast_web.creation.rules")
     except ImportError as e:
-        pytest.fail(f"S5 not built: mydm_web.creation.rules can't be imported ({e})")
+        pytest.fail(f"S5 not built: talecast_web.creation.rules can't be imported ({e})")
 
 
 @pytest.fixture(scope="module")
 def render():
     try:
-        return importlib.import_module("mydm_web.creation.render")
+        return importlib.import_module("talecast_web.creation.render")
     except ImportError as e:
-        pytest.fail(f"S5 not built: mydm_web.creation.render can't be imported ({e})")
+        pytest.fail(f"S5 not built: talecast_web.creation.render can't be imported ({e})")
 
 
 @pytest.fixture(scope="module")
 def sheet_parse():
-    from mydm_web import game
+    from talecast_web import game
     fn = getattr(game, "sheet_parse", None)
     if fn is None:
-        pytest.fail("S5 not built: mydm_web.game.sheet_parse (wrapper over sheet.parse) is missing")
+        pytest.fail("S5 not built: talecast_web.game.sheet_parse (wrapper over sheet.parse) is missing")
     return fn
 
 
@@ -77,7 +77,7 @@ def built(rules, cls, gold=False):
     draft = rules.defaults(RULESET, cls, species, bg)
     draft["name"] = f"Test {cls}"
     if gold:
-        from mydm_web.creation import data as d
+        from talecast_web.creation import data as d
         opts = d.load(RULESET)["classes"][cls]["equipment"]["options"]
         draft["class_equipment"] = [o["id"] for o in opts if not o["items"]][0]
         draft["background_equipment"] = "B"

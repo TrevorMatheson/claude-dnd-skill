@@ -34,13 +34,13 @@ def root(tmp_path, monkeypatch):
 
 @pytest.fixture(scope="module")
 def fl():
-    from mydm_web.campaigns import files
+    from talecast_web.campaigns import files
     return files
 
 
 @pytest.fixture(scope="module")
 def st():
-    from mydm_web.campaigns import settings
+    from talecast_web.campaigns import settings
     return settings
 
 
@@ -156,7 +156,7 @@ def test_created_state_md_session_flags(fl, st, root):
 @pytest.mark.parametrize("ruleset", ["2014", "2024"])
 def test_created_campaign_round_trips_through_paths(fl, st, root, ruleset):
     _create(fl, st, folder=f"Rt-{ruleset}", ruleset=ruleset)
-    from mydm_web import game
+    from talecast_web import game
     assert game.paths.campaign_ruleset(f"Rt-{ruleset}") == ruleset
 
 

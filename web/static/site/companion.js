@@ -3,7 +3,7 @@
 // The player pitches an idea or asks a question; POST /companion/creator
 // sends the conversation and the draft so far, and answers {text, chips} or
 // {unavailable: reason}. A reply never changes the character: each chip is a
-// tap target, and a tap goes through creator.js (window.MyDMCreator.applyChip,
+// tap target, and a tap goes through creator.js (window.TalecastCreator.applyChip,
 // built on its applyChip), the same setters the form's own controls use.
 // While waiting the panel shows "thinking…"; when the companion is
 // unavailable it says why, and the form keeps working by hand.
@@ -18,7 +18,7 @@
   const input = document.getElementById('companion-input');
   const send = document.getElementById('companion-send');
   const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
-  const creator = () => window.MyDMCreator;
+  const creator = () => window.TalecastCreator;
 
   const MAX_SENT = 20;          // the newest messages go to the server
   const messages = [];          // [{role, content}] — the conversation so far

@@ -89,7 +89,7 @@ def check_password(stored_hash: str, password: str) -> bool:
 
 
 def _sessions():
-    return current_app.extensions["mydm_sessions"]
+    return current_app.extensions["talecast_sessions"]
 
 
 def find_user(session, email: str):
@@ -206,7 +206,7 @@ def signout():
 
 def reset_password(app, email: str, password: str) -> bool:
     """Set a new password for an account. False when there is no such account."""
-    with app.extensions["mydm_sessions"]() as s:
+    with app.extensions["talecast_sessions"]() as s:
         user = find_user(s, email)
         if user is None:
             return False

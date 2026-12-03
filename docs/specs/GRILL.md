@@ -1,4 +1,4 @@
-# Grill setup — MyDM
+# Grill setup — Talecast
 
 Read by `/grill-me` before it starts. It sets when to grill, what every grill
 must cover, and where the spec goes. The spec's shape is `TEMPLATE.md` here.

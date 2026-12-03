@@ -99,7 +99,7 @@ _n = itertools.count()
 
 @pytest.fixture(scope="module")
 def schema():
-    from mydm_web.campaigns import settings as s
+    from talecast_web.campaigns import settings as s
     return s
 
 
@@ -108,14 +108,14 @@ def _chip(field, value, reason="Fits your table."):
 
 
 def _reply(text, chips):
-    from mydm_web.companion.base import Reply
+    from talecast_web.companion.base import Reply
     return Reply(text=text, chips=chips)
 
 
 def _install_fake(app, **kw):
-    from mydm_web.companion.fake import FakeCompanion
+    from talecast_web.companion.fake import FakeCompanion
     fake = FakeCompanion(**kw)
-    app.extensions["mydm_companion"] = fake
+    app.extensions["talecast_companion"] = fake
     return fake
 
 
@@ -154,7 +154,7 @@ GOOD_CHIPS = [
 # ── filter_settings_chips (unit) ────────────────────────────────────────────
 
 def test_filter_keeps_valid_chips_with_reasons(schema):
-    from mydm_web.companion.chips import filter_settings_chips
+    from talecast_web.companion.chips import filter_settings_chips
     out = filter_settings_chips(schema.defaults(), GOOD_CHIPS)
     assert out == [dict(c, reason=c["reason"].strip()) for c in GOOD_CHIPS]
 
@@ -177,18 +177,18 @@ def test_filter_keeps_valid_chips_with_reasons(schema):
     None,
 ])
 def test_filter_drops_invalid_field_or_value(schema, chip):
-    from mydm_web.companion.chips import filter_settings_chips
+    from talecast_web.companion.chips import filter_settings_chips
     assert filter_settings_chips(schema.defaults(), [chip]) == []
 
 
 def test_filter_never_raises_on_junk(schema):
-    from mydm_web.companion.chips import filter_settings_chips
+    from talecast_web.companion.chips import filter_settings_chips
     for junk in (None, "chips", 3, {"field": "tone"}):
         assert filter_settings_chips(schema.defaults(), junk) == []
 
 
 def test_filter_drops_dark_under_kids_only(schema):
-    from mydm_web.companion.chips import filter_settings_chips
+    from talecast_web.companion.chips import filter_settings_chips
     kids = dict(schema.defaults(), rating="kids")
     teen = dict(schema.defaults(), rating="teen")
     dark = [_chip("tone", "dark", "Grim fits.")]
@@ -198,7 +198,7 @@ def test_filter_drops_dark_under_kids_only(schema):
 
 
 def test_filter_canonical_spelling(schema):
-    from mydm_web.companion.chips import filter_settings_chips
+    from talecast_web.companion.chips import filter_settings_chips
     label = schema.SETTINGS["pirates"]
     mech_label = schema.MECHANICS["flanking"]["label"]
     out = filter_settings_chips(schema.defaults(), [
@@ -214,7 +214,7 @@ def test_filter_canonical_spelling(schema):
 # ── prompts ──────────────────────────────────────────────────────────────────
 
 def test_settings_prompt_lists_the_allowed_values(schema):
-    from mydm_web.companion import prompts
+    from talecast_web.companion import prompts
     ctx = {"kind": "settings", "ruleset": "2024", "settings": schema.defaults()}
     text = prompts.settings_prompt([{"role": "user", "content": "Ideas?"}], ctx)
     for key in schema.SETTINGS:
@@ -231,7 +231,7 @@ def test_settings_prompt_lists_the_allowed_values(schema):
 
 
 def test_settings_prompt_leaves_dark_out_under_kids(schema):
-    from mydm_web.companion import prompts
+    from talecast_web.companion import prompts
     ctx = {"kind": "settings", "ruleset": "2024",
            "settings": dict(schema.defaults(), rating="kids", tone="silly")}
     text = prompts.settings_prompt([{"role": "user", "content": "Ideas?"}], ctx)
@@ -283,8 +283,8 @@ def test_route_drops_dark_under_kids(signed_in):
 
 def test_none_backend_gives_the_settings_message(signed_in):
     app, client = signed_in
-    from mydm_web.companion import SETTINGS_MESSAGE, make_backend
-    app.extensions["mydm_companion"] = make_backend("none")
+    from talecast_web.companion import SETTINGS_MESSAGE, make_backend
+    app.extensions["talecast_companion"] = make_backend("none")
     resp = _suggest(client, {"settings": {}, "ruleset": "2024"})
     assert resp.status_code == 200
     assert resp.get_json() == {"unavailable": SETTINGS_MESSAGE}
@@ -303,10 +303,10 @@ def test_route_uses_the_accounts_own_key(signed_in, schema):
     the settings prompts, and its chips are filtered the same way."""
     from types import SimpleNamespace
     from conftest import form_token
-    from mydm_web.companion import prompts
+    from talecast_web.companion import prompts
     app, client = signed_in
     server = _install_fake(app)
-    app.extensions["mydm_key_check"] = lambda key: None
+    app.extensions["talecast_key_check"] = lambda key: None
     key = "sk-ant-api03-" + "k" * 80 + "S11"
     resp = client.post("/account/api-key",
                        data={"csrf_token": form_token(client, "/account"), "api_key": key})
@@ -330,7 +330,7 @@ def test_route_uses_the_accounts_own_key(signed_in, schema):
         keys.append(api_key)
         return client_obj
 
-    app.extensions["mydm_anthropic_client"] = factory
+    app.extensions["talecast_anthropic_client"] = factory
     resp = _suggest(client, {"settings": {"rating": "teen"}, "ruleset": "2014"})
     assert resp.status_code == 200, resp.get_data(as_text=True)
     body = resp.get_json()

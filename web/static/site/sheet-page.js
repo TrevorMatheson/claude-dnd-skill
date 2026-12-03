@@ -12,7 +12,7 @@
   const el = document.getElementById('sheet-body');
   const S = window.PH && window.PH.sheet;
   if (!el || !S) return;
-  const D = window.MyDMDetails;
+  const D = window.TalecastDetails;
   const dvEl = document.getElementById('details-view');
   const viewer = D && dvEl ? D.view(dvEl, { modal: 'always' }) : null;
   const detailsSrc = el.dataset.detailsSrc;

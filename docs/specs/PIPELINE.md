@@ -1,4 +1,4 @@
-# Build pipeline — MyDM
+# Build pipeline — Talecast
 
 How a feature goes from idea to merge. Each role works in its own context
 and hands the next one a file, so nothing depends on one long chat.

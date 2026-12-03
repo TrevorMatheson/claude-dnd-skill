@@ -1,9 +1,9 @@
-"""S3: the one launcher, start_mydm.py (D25, AC1 unit part), and the doctor's
+"""S3: the one launcher, start_talecast.py (D25, AC1 unit part), and the doctor's
 firewall check for the site's port 5000.
 
 Plan: docs/specs/2026-11-29-web-app.plan.md, step S3 and "Shape".
 
-What these tests assume about start_mydm.py (repo root):
+What these tests assume about start_talecast.py (repo root):
   * `main(argv=None) -> int` parses `[start|stop|status] [--no-lan]`
     (default start); it may return the code or raise SystemExit with it.
   * module-level callables `start`, `stop`, `status`.
@@ -17,7 +17,7 @@ What these tests assume about start_mydm.py (repo root):
   * `status` exits 0 only when both the site and the game answer, else 1.
     It reads the site port from MYDM_PORT (default 5000) and the game's
     internal URL from MYDM_GAME_URL (default http://127.0.0.1:5001), the
-    same settings mydm_web/config.py uses. The status test points both at
+    same settings talecast_web/config.py uses. The status test points both at
     closed ports, so a real game or site running on this machine can't make
     it pass. web.pid/web.log live in the runtime dir, which tests/__init__.py
     sandboxes (DND_RUNTIME_DIR).
@@ -42,7 +42,7 @@ import unittest
 from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-LAUNCHER = REPO / "start_mydm.py"
+LAUNCHER = REPO / "start_talecast.py"
 sys.path.insert(0, str(REPO / "skills" / "dnd" / "display"))
 sys.path.insert(0, str(REPO / "skills" / "dnd" / "scripts"))
 
@@ -66,13 +66,13 @@ def _env(**extra):
 
 
 def _load_launcher():
-    """Import start_mydm fresh from the repo root."""
+    """Import start_talecast fresh from the repo root."""
     if not LAUNCHER.exists():
         raise AssertionError(f"{LAUNCHER} does not exist")
-    sys.modules.pop("start_mydm", None)
+    sys.modules.pop("start_talecast", None)
     if str(REPO) not in sys.path:
         sys.path.insert(0, str(REPO))
-    return importlib.import_module("start_mydm")
+    return importlib.import_module("start_talecast")
 
 
 def _run_main(mod, argv):
@@ -93,15 +93,15 @@ def _forbid(*_a, **_k):
 class TestLauncherShape(unittest.TestCase):
 
     def test_file_exists_at_repo_root(self):
-        self.assertTrue(LAUNCHER.exists(), "start_mydm.py is missing from the repo root")
+        self.assertTrue(LAUNCHER.exists(), "start_talecast.py is missing from the repo root")
 
     def test_exposes_start_stop_status_and_main(self):
         mod = _load_launcher()
         for name in ("start", "stop", "status", "main"):
-            self.assertTrue(callable(getattr(mod, name, None)), f"start_mydm.{name} missing")
+            self.assertTrue(callable(getattr(mod, name, None)), f"start_talecast.{name} missing")
 
     def test_help_lists_actions_and_no_lan(self):
-        self.assertTrue(LAUNCHER.exists(), "start_mydm.py is missing")
+        self.assertTrue(LAUNCHER.exists(), "start_talecast.py is missing")
         r = subprocess.run([sys.executable, str(LAUNCHER), "--help"], capture_output=True,
                            text=True, encoding="utf-8", errors="replace", timeout=60,
                            env=_env(), cwd=str(REPO))
@@ -111,14 +111,14 @@ class TestLauncherShape(unittest.TestCase):
 
     def test_imports_without_site_packages(self):
         """Import with flask/sqlalchemy/the site hidden: the dep check must still be reachable."""
-        self.assertTrue(LAUNCHER.exists(), "start_mydm.py is missing")
+        self.assertTrue(LAUNCHER.exists(), "start_talecast.py is missing")
         code = (
             "import sys\n"
             "for m in ('flask', 'flask_login', 'flask_wtf', 'sqlalchemy', 'alembic',"
-            " 'argon2', 'mydm_web'):\n"
+            " 'argon2', 'talecast_web'):\n"
             "    sys.modules[m] = None\n"
             f"sys.path.insert(0, {str(REPO)!r})\n"
-            "import start_mydm\n"
+            "import start_talecast\n"
             "print('imported')\n"
         )
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
@@ -131,7 +131,7 @@ class TestLauncherShape(unittest.TestCase):
 class TestStatus(unittest.TestCase):
 
     def test_status_with_nothing_running_exits_1(self):
-        self.assertTrue(LAUNCHER.exists(), "start_mydm.py is missing")
+        self.assertTrue(LAUNCHER.exists(), "start_talecast.py is missing")
         env = _env(MYDM_PORT=str(_free_port()), MYDM_GAME_URL="http://127.0.0.1:9")
         r = subprocess.run([sys.executable, str(LAUNCHER), "status"], capture_output=True,
                            text=True, encoding="utf-8", errors="replace", timeout=60,

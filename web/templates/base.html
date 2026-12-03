@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
-  <title>{% block title %}MyDM{% endblock %}</title>
+  <title>{% block title %}Talecast{% endblock %}</title>
   <link rel="stylesheet" href="/game-static/tv/tokens.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='site/site.css') }}">
   {% block head %}{% endblock %}
 </head>
 <body>
   <header class="site-head">
-    <a class="site-name" href="/">MyDM</a>
+    <a class="site-name" href="/">Talecast</a>
     <nav class="site-nav">
       {% if current_user is defined and current_user.is_authenticated %}
         <a href="/account" class="nav-link">Settings</a>

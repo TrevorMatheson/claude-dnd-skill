@@ -548,7 +548,7 @@ function applyChip(draft, options, chip) {
     return { field: PLAIN[f] || fieldLabel(f), value: valueLabel(f, chip.value) };
   }
 
-  window.MyDMCreator = {
+  window.TalecastCreator = {
     draft: () => sendable(),
     notes: () => ({ personality: form.elements.personality.value, backstory: form.elements.backstory.value }),
     applyChip: tapChip,
@@ -560,7 +560,7 @@ function applyChip(draft, options, chip) {
   // button; on a wide screen the side panel shows the highlighted option.
   // Choose goes through the form's own controls (a change event on the
   // select or checkbox), so picking works the same with or without Details.
-  const DV = window.MyDMDetails;
+  const DV = window.TalecastDetails;
   const dvEl = document.getElementById('details-view');
   const catalog = boot.catalog || {};
   const inCat = (kind, v) => Array.isArray(catalog[kind]) && catalog[kind].indexOf(v) >= 0;

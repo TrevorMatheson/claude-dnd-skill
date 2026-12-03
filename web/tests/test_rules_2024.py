@@ -1,4 +1,4 @@
-"""S5: the 2024 rules engine (web/mydm_web/creation/rules.py).
+"""S5: the 2024 rules engine (web/talecast_web/creation/rules.py).
 
 Plan: docs/specs/2026-11-29-web-app.plan.md, step S5. Covers AC5 (unit), D15
 (quick build defaults), D16 (level 1 only; standard array, point buy, 4d6).
@@ -6,7 +6,7 @@ Plan: docs/specs/2026-11-29-web-app.plan.md, step S5. Covers AC5 (unit), D15
 CONTRACT these tests assume (the builder follows it)
 ====================================================
 
-Module: mydm_web.creation.rules
+Module: talecast_web.creation.rules
 
   options(ruleset, draft)   -> {field: {"values": [...], "pick": int}}
   validate(ruleset, draft)  -> [error, ...]   ([] when valid; never raises on a
@@ -118,14 +118,14 @@ ROLLED_DESC = [17, 14, 12, 11, 9, 6]
 @pytest.fixture(scope="module")
 def rules():
     try:
-        return importlib.import_module("mydm_web.creation.rules")
+        return importlib.import_module("talecast_web.creation.rules")
     except ImportError as e:
-        pytest.fail(f"S5 not built: mydm_web.creation.rules can't be imported ({e})")
+        pytest.fail(f"S5 not built: talecast_web.creation.rules can't be imported ({e})")
 
 
 @pytest.fixture(scope="module")
 def data():
-    from mydm_web.creation import data as d
+    from talecast_web.creation import data as d
     return d.load(RULESET)
 
 
@@ -236,7 +236,7 @@ def test_quick_build_is_valid_and_matches_hand_worked_values(rules, cls, method)
 
 
 def rules_data_ability(cls):
-    from mydm_web.creation import data as d
+    from talecast_web.creation import data as d
     return d.load(RULESET)["classes"][cls]["spellcasting"]["ability"]
 
 

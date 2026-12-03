@@ -49,8 +49,8 @@ def init_app(app) -> None:
     if app.config["MYDM_AUTO_MIGRATE"]:
         upgrade(engine, url)
     app.config["MYDM_ENGINE"] = engine
-    app.extensions["mydm_db"] = engine
-    app.extensions["mydm_sessions"] = sessionmaker(bind=engine, expire_on_commit=False)
+    app.extensions["talecast_db"] = engine
+    app.extensions["talecast_sessions"] = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 def check(engine: sa.Engine) -> bool:

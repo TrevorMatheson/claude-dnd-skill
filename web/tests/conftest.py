@@ -1,11 +1,11 @@
 """pytest setup for the web app: keep every test away from real data.
 
 This mirrors tests/__init__.py for the game suite. At import time (before any
-test module imports mydm_web) it points the data root, runtime dir, TTS cache
+test module imports talecast_web) it points the data root, runtime dir, TTS cache
 and home directory at a throwaway temp directory, so neither the site nor the
 repo game code it imports can touch ~/.claude/dnd or the code folder.
 
-It also puts web/ on sys.path so tests can `import mydm_web`.
+It also puts web/ on sys.path so tests can `import talecast_web`.
 
 Run from the repo (worktree) root:
 
@@ -32,7 +32,7 @@ if str(WEB_DIR) not in sys.path:
 REAL_HOME = os.path.expanduser("~")
 
 if not os.environ.get("DND_TEST_SANDBOX"):
-    _sandbox = pathlib.Path(tempfile.mkdtemp(prefix="mydm-web-tests-"))
+    _sandbox = pathlib.Path(tempfile.mkdtemp(prefix="talecast-web-tests-"))
     _home = _sandbox / "home"
     _home.mkdir()
     os.environ["DND_TEST_SANDBOX"] = str(_sandbox)
@@ -75,7 +75,7 @@ def sandbox():
 
 @pytest.fixture
 def db_path(tmp_path):
-    return tmp_path / "mydm-test.db"
+    return tmp_path / "talecast-test.db"
 
 
 @pytest.fixture
@@ -86,7 +86,7 @@ def db_url(db_path):
 @pytest.fixture
 def make_app(db_url):
     """Build an app on a temp SQLite file; extra config overrides defaults."""
-    from mydm_web import create_app
+    from talecast_web import create_app
 
     def _make(**overrides):
         config = {
@@ -136,7 +136,7 @@ def form_token(client, path: str) -> str:
     resp = client.get(path)
     assert resp.status_code == 200, f"GET {path} gave {resp.status_code}"
     token = csrf_from(resp.get_data(as_text=True))
-    client.mydm_last_csrf = token
+    client.talecast_last_csrf = token
     return token
 
 
@@ -164,7 +164,7 @@ def signout(client):
     if resp.status_code == 200 and "csrf_token" in resp.get_data(as_text=True):
         token = csrf_from(resp.get_data(as_text=True))
     else:
-        token = getattr(client, "mydm_last_csrf", None)
+        token = getattr(client, "talecast_last_csrf", None)
         assert token, "no CSRF token available to sign out with"
     return client.post("/signout", data={"csrf_token": token})
 
@@ -187,9 +187,9 @@ def dispose_app(app):
 
 
 def users_by_email(app, email):
-    from mydm_web.models import User
+    from talecast_web.models import User
     import sqlalchemy as _sa
-    with app.extensions["mydm_sessions"]() as s:
+    with app.extensions["talecast_sessions"]() as s:
         return list(s.scalars(_sa.select(User).where(User.email == email)))
 
 
