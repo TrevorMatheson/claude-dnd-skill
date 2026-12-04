@@ -28,11 +28,15 @@ _lock = threading.RLock()
 _session: dict | None = None
 _seats: list = []
 _used: dict = {}          # jti -> time first redeemed
+# Identities the host removed this session (D40, Phase 5 verify F1). They are
+# refused a seat until the session ends: the host re-admits someone only by
+# starting a new session (a new code), which forgets this list.
+_removed: list = []
 
 
 class Refused(Exception):
     """A ticket that can't seat anyone. `reason` is one of: no_session,
-    expired, bad, used, code, campaign, taken."""
+    expired, bad, used, code, campaign, taken, removed."""
 
     def __init__(self, reason: str, message: str = ""):
         super().__init__(message or reason)
@@ -44,19 +48,21 @@ def _path() -> str:
 
 
 def _load() -> None:
-    global _session, _seats, _used
+    global _session, _seats, _used, _removed
     try:
         with open(_path(), encoding="utf-8") as f:
             data = json.load(f)
     except (OSError, ValueError):
         data = None
     if not isinstance(data, dict) or not isinstance(data.get("session"), dict):
-        _session, _seats, _used = None, [], {}
+        _session, _seats, _used, _removed = None, [], {}, []
         return
     _session = data["session"]
     _seats = [s for s in (data.get("seats") or []) if isinstance(s, dict) and s.get("id")]
     used = data.get("used") or {}
     _used = {str(k): float(v) for k, v in used.items()} if isinstance(used, dict) else {}
+    removed = data.get("removed") or []
+    _removed = [str(x) for x in removed] if isinstance(removed, list) else []
 
 
 def _save() -> None:
@@ -70,7 +76,8 @@ def _save() -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".session.", suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump({"session": _session, "seats": _seats, "used": _used}, f, ensure_ascii=False)
+        json.dump({"session": _session, "seats": _seats, "used": _used,
+                   "removed": _removed}, f, ensure_ascii=False)
     os.replace(tmp, path)
 
 
@@ -80,8 +87,9 @@ def _copy(d):
 
 def start(code: str, campaign: str, site_url: str, host_identity: str, rule=None) -> dict:
     """Begin a session. A new code clears the old session's seats; starting
-    the same code again (a retried call) keeps them."""
-    global _session, _seats, _used
+    the same code again (a retried call) keeps them, and keeps the removed
+    list; a new code forgets it."""
+    global _session, _seats, _used, _removed
     code = str(code or "").strip().upper()
     with _lock:
         same = _session is not None and _session.get("code") == code \
@@ -92,7 +100,7 @@ def start(code: str, campaign: str, site_url: str, host_identity: str, rule=None
                     "rule": rule if isinstance(rule, dict) else {},
                     "started": time.time()}
         if not same:
-            _seats, _used = [], {}
+            _seats, _used, _removed = [], {}, []
         _save()
         return _copy(_session)
 
@@ -138,6 +146,8 @@ def redeem(ticket: str) -> dict:
         identity = str(data.get("identity") or "").strip()
         if not character or not identity:
             raise Refused("bad", "ticket has no character or identity")
+        if identity in _removed:
+            raise Refused("removed", "the host removed this player from the game")
         holder = _for_character(character)
         if holder is not None and holder["identity"] != identity:
             raise Refused("taken", f"{holder['character']} is already taken")
@@ -174,20 +184,29 @@ def all() -> list:  # noqa: A001 (the plan's name)
 
 
 def remove(seat_id: str) -> bool:
+    """Free the seat and keep its holder out for the rest of the session."""
     global _seats
     with _lock:
-        before = len(_seats)
-        _seats = [s for s in _seats if s["id"] != seat_id]
-        if len(_seats) == before:
+        gone = next((s for s in _seats if s["id"] == seat_id), None)
+        if gone is None:
             return False
+        _seats = [s for s in _seats if s["id"] != seat_id]
+        ident = str(gone.get("identity") or "")
+        if ident and ident not in _removed:
+            _removed.append(ident)
         _save()
         return True
 
 
-def end() -> None:
-    global _session, _seats, _used
+def removed(identity: str) -> bool:
     with _lock:
-        _session, _seats, _used = None, [], {}
+        return bool(identity) and str(identity) in _removed
+
+
+def end() -> None:
+    global _session, _seats, _used, _removed
+    with _lock:
+        _session, _seats, _used, _removed = None, [], {}, []
         _save()
 
 

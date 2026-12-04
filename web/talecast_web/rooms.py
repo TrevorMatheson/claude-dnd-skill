@@ -305,15 +305,40 @@ def _live_campaign(session, code):
         _failed()
         return None, _code_page(NO_GAME, code, 404)
     try:
-        status = game_client().status()
+        live = still_running(session, camp)
     except game.GameError:
         return None, (render_template("game_down.html", message=GAME_DOWN), 502)
-    if not status.get("active") or normalise(status.get("code")) != normalise(camp.room_code):
-        mark_ended(session, camp.room_code)
-        camp.room_code = None
-        session.commit()
+    if not live:
         return None, _code_page(ENDED, code, 410)
     return camp, None
+
+
+def still_running(session, camp) -> bool:
+    """Ask the game whether camp's room code still runs. A code the game no
+    longer runs (inactive, or another code) is marked ended and cleared, and
+    committed. Raises game.GameError when the game can't be asked."""
+    if not camp.room_code:
+        return False
+    status = game_client().status()
+    if status.get("active") and normalise(status.get("code")) == normalise(camp.room_code):
+        return True
+    mark_ended(session, camp.room_code)
+    camp.room_code = None
+    session.commit()
+    return False
+
+
+def check_running(session, camp) -> bool:
+    """For the host's pages: clear camp's code if the game ended it (from the
+    Host tab or /host). True when the game couldn't be reached, so the page
+    keeps showing the session with a short note."""
+    if not camp.room_code:
+        return False
+    try:
+        still_running(session, camp)
+    except game.GameError:
+        return True
+    return False
 
 
 @bp.get("/join")
@@ -379,6 +404,9 @@ def _char_line(ch) -> str:
     return " ".join(([f"Level {level}"] if level else []) + bits)
 
 
+REMOVED = "The host removed you from this game."
+
+
 @bp.get("/join/<code>")
 def join_code(code):
     code = normalise(code)
@@ -386,6 +414,13 @@ def join_code(code):
         camp, problem = _live_campaign(s, code)
         if problem:
             return problem
+        if request.args.get("removed") == "1":
+            # D40 (Phase 5 verify F1): the game sends a removed player here,
+            # from Remove itself or from a ticket it refused as removed. No
+            # seat is offered: the game keeps that identity out until the host
+            # starts a new session (a new code), the only way to re-admit them.
+            return render_template("join_pick.html", code=camp.room_code, camp_name=camp.name,
+                                   who=identity(s), removed=REMOVED)
         who = identity(s)
         if who is None:
             return render_template("join_name.html", code=camp.room_code, camp_name=camp.name,

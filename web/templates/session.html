@@ -4,6 +4,7 @@
 <section class="session-page" data-join-url="{{ join_url }}">
   <p class="crumbs"><a href="/campaigns/{{ camp.id }}">← {{ camp.name }}</a></p>
   {% for n in notices or [] %}<p class="notice" role="status">{{ n }}</p>{% endfor %}
+  {% if game_unreachable %}<p class="notice game-unreachable" role="status">Last we knew: can&#39;t reach the game right now to check.</p>{% endif %}
 
   <div class="session-hero">
     <div class="session-code-card">

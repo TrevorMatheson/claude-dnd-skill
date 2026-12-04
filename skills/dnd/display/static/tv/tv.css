@@ -273,13 +273,16 @@ body { font-family: var(--f-body); overflow: hidden; }
 /* The code after the last "/" stays whole: the URL breaks before it (N2). */
 .room-url-code { white-space: nowrap; }
 
-/* ── "Paused" (web app S17): the host paused narration; top centre. ── */
+/* ── "Paused" (web app S17): the host paused narration. Bottom right, clear
+      of the place title (Phase 5 verify N3); with the room card up it sits
+      just above the card, which is the QR's height (11.7rem) tall. ── */
 .tv-paused {
-  position: absolute; left: 50%; top: 1.5rem; transform: translateX(-50%); z-index: 7;
+  position: absolute; right: 1.5rem; bottom: 1.5rem; z-index: 7;
   padding: .5rem 1.5rem; font-family: var(--f-display); font-size: 1.5rem; font-weight: 600;
   color: var(--ink); background: rgba(10, 7, 5, .85); border: 1px solid var(--accent);
   border-top: 2px solid var(--accent); pointer-events: none;
 }
+#tv-room:not([hidden]) ~ .tv-paused { bottom: 14rem; }
 
 /* ── "Reconnecting…" badge (AC12), top left, clear of the feed and roll card. ── */
 .reconnect {

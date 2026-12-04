@@ -359,6 +359,27 @@ class TestRemove(_HostBase):
     def test_laptop(self):
         self._works("laptop")
 
+    def test_removed_player_cannot_come_straight_back(self):
+        """Phase 5 verify F1 (D40): a fresh ticket for the removed identity
+        sends the phone to the join page marked removed, with no seat."""
+        r = self.post("host", f"/host/seats/{self.mira_id}/remove")
+        self.assertLess(r.status_code, 300)
+        for character in ("Mira", "Brakka"):
+            t = self.st.make_ticket(self.secret, {
+                "jti": os.urandom(8).hex(), "campaign": self.camp_name, "code": CODE,
+                "character": character, "identity": "guest:k2", "name": "Sam", "host": False})
+            back = self.redeem(self.app.app.test_client(), t, PLAYER_IP)
+            self.assertEqual(back.status_code, 302, back.get_data(as_text=True)[:200])
+            self.assertEqual(back.headers["Location"], JOIN + "?removed=1")
+            self.assertIsNone(self.seat_cookie(back), "a removed player got a seat cookie")
+            self.assertIsNone(self.seats.for_character(character))
+        # Someone else can still take the character.
+        t = self.st.make_ticket(self.secret, {
+            "jti": os.urandom(8).hex(), "campaign": self.camp_name, "code": CODE,
+            "character": "Mira", "identity": "guest:k3", "name": "Robin", "host": False})
+        ok = self.redeem(self.app.app.test_client(), t, 52)
+        self.assertIn("char=Mira", ok.headers["Location"])
+
     def test_unknown_seat_is_404(self):
         r = self.post("host", "/host/seats/no-such-seat/remove")
         self.assertEqual(r.status_code, 404)

@@ -980,3 +980,111 @@ def test_host_controls_link_defaults_to_localhost_5001(root, make_app):
         assert 'href="http://localhost:5001/host"' in main
     finally:
         dispose_app(app)
+
+
+# ── Phase 5 verify F1: a removed player stays out (D40) ─────────────────────
+
+REMOVED = "The host removed you from this game."
+
+
+def test_removed_join_page_says_so_and_offers_no_seat(table, root):
+    app = table["app"]
+    camp = _campaign(app, table["host"])
+    code = _resumed(app, table["host"], camp)
+    c = app.test_client()
+    _guest(c, code)
+    _ticket_of(_seat(c, code, premade=_premade_key("Mira Quickcoin")))
+    # The game refused the ticket as removed (or the host's Remove sent the
+    # phone here): the page says so and doesn't offer the seat back.
+    resp = c.get(f"/join/{code}?removed=1")
+    text = _text(resp)
+    assert REMOVED in _main(text), _main(text)[:600]
+    assert "Back to your seat" not in text
+    assert f'action="/join/{code}/seat"' not in text, "a removed player was offered a seat"
+
+
+def test_removed_page_for_someone_signed_out(table, root):
+    app = table["app"]
+    camp = _campaign(app, table["host"])
+    code = _resumed(app, table["host"], camp)
+    text = _text(app.test_client().get(f"/join/{code}?removed=1"))
+    assert REMOVED in _main(text)
+    assert "Back to your seat" not in text
+
+
+def test_without_removed_the_seat_is_still_offered(table, root):
+    app = table["app"]
+    camp = _campaign(app, table["host"])
+    code = _resumed(app, table["host"], camp)
+    c = app.test_client()
+    _guest(c, code)
+    _ticket_of(_seat(c, code, premade=_premade_key("Mira Quickcoin")))
+    text = _text(c.get(f"/join/{code}"))
+    assert REMOVED not in text
+    assert "Back to your seat as Mira Quickcoin" in _first_button(text)
+
+
+# ── Phase 5 verify F2: a session the game ended stops showing as running ───
+
+def test_campaign_page_clears_a_session_the_game_ended(table, root):
+    app, host, fake = table["app"], table["host"], table["game"]
+    camp = _campaign(app, host)
+    code = _resumed(app, host, camp)
+    assert f"Session running · {code}" in _text(host.get(f"/campaigns/{camp.id}"))
+    fake.active = None                         # ended from the Host tab or /host
+    text = _text(host.get(f"/campaigns/{camp.id}"))
+    assert "Session running" not in text
+    assert "Start a session" in text
+    assert _one(app, camp.id).room_code is None
+    assert "That code has ended" in _text(app.test_client().get(f"/join/{code}"))
+
+
+def test_campaign_page_clears_a_code_the_game_replaced(table, root):
+    app, host, fake = table["app"], table["host"], table["game"]
+    camp = _campaign(app, host)
+    code = _resumed(app, host, camp)
+    fake.active = "QRST" if code != "QRST" else "VWXZ"
+    text = _text(host.get(f"/campaigns/{camp.id}"))
+    assert "Session running" not in text
+    assert _one(app, camp.id).room_code is None
+
+
+def test_session_page_clears_a_session_the_game_ended(table, root):
+    app, host, fake = table["app"], table["host"], table["game"]
+    camp = _campaign(app, host)
+    code = _resumed(app, host, camp)
+    fake.active = None
+    resp = host.get(f"/campaigns/{camp.id}/session")
+    assert resp.status_code in (302, 303), resp.status_code
+    assert resp.headers["Location"].endswith(f"/campaigns/{camp.id}")
+    assert _one(app, camp.id).room_code is None
+    assert code not in _text(host.get(f"/campaigns/{camp.id}"))
+
+
+def test_unreachable_game_keeps_the_session_with_a_note(table, root):
+    from talecast_web import game
+    app, host, fake = table["app"], table["host"], table["game"]
+    camp = _campaign(app, host)
+    code = _resumed(app, host, camp)
+
+    def down():
+        raise game.GameError("the game isn't reachable", unreachable=True)
+    fake.status = down
+    text = _text(host.get(f"/campaigns/{camp.id}"))
+    assert f"Session running · {code}" in text
+    assert "can't reach the game" in text
+    resp = host.get(f"/campaigns/{camp.id}/session")
+    assert resp.status_code == 200
+    page = _text(resp)
+    assert code in page and "can't reach the game" in page
+    assert _one(app, camp.id).room_code == code
+
+
+def test_live_session_shows_no_unreachable_note(table, root):
+    app, host = table["app"], table["host"]
+    camp = _campaign(app, host)
+    code = _resumed(app, host, camp)
+    text = _text(host.get(f"/campaigns/{camp.id}"))
+    assert f"Session running · {code}" in text
+    assert "can't reach the game" not in text
+    assert "can't reach the game" not in _text(host.get(f"/campaigns/{camp.id}/session"))

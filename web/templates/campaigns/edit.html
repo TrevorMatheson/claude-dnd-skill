@@ -18,6 +18,7 @@
   <div class="start-form live-row">
     <a class="btn-accent" href="/campaigns/{{ camp.id }}/session">Session running · {{ camp.room_code }}</a>
     <span class="aside">Open the session page for the code, the link and the steps.</span>
+    {% if game_unreachable %}<span class="aside game-unreachable" role="status">Last we knew: can&#39;t reach the game right now to check.</span>{% endif %}
   </div>
   {% else %}
   <form method="post" action="/campaigns/{{ camp.id }}/start" class="start-form">

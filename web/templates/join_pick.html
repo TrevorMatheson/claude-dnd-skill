@@ -11,6 +11,10 @@
 <section class="join-page">
   <span class="kicker">Room {{ code }}</span>
   <h1 class="page-title">{{ camp_name }}</h1>
+  {% if removed %}
+  <p class="form-errors join-msg" role="alert">{{ removed }}</p>
+  <p class="aside">Ask the host if you think this was a mistake.</p>
+  {% else %}
   <p class="page-sub">Playing as {{ who.name }}. Pick who you'll play; your phone becomes their sheet.</p>
   {% if error %}<p class="form-errors join-msg" role="alert">{{ error }}</p>{% endif %}
 
@@ -47,6 +51,7 @@
   <p class="aside">You'll come back here when it's saved.</p>
   {% else %}
   <p class="aside">Building a character needs an account. <a href="/signup">Sign up</a>, or pick a ready-made one above.</p>
+  {% endif %}
   {% endif %}
 </section>
 {% endblock %}

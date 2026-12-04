@@ -238,6 +238,66 @@ class TestTaken(_SeatsBase):
         self.assertEqual(other["character"], "Havoc")
 
 
+class TestRemovedStaysOut(_SeatsBase):
+    """Phase 5 verify F1 (D40): a removed identity can't take a seat again for
+    the rest of that session; a new session (a new code) forgets the list."""
+
+    def _remove(self, identity="guest:k2", character="Mira"):
+        seat = self.seats.redeem(self.ticket(character=character, identity=identity, name="Sam"))
+        self.assertTrue(self.seats.remove(seat["id"]))
+        return seat
+
+    def test_removed_identity_is_refused_as_removed(self):
+        self._remove()
+        with self.assertRaises(self.seats.Refused) as cm:
+            self.seats.redeem(self.ticket(character="Mira", identity="guest:k2", name="Sam"))
+        self.assertEqual(cm.exception.reason, "removed")
+        self.assertIsNone(self.seats.for_character("Mira"))
+
+    def test_removed_identity_is_refused_another_character_too(self):
+        self._remove()
+        with self.assertRaises(self.seats.Refused) as cm:
+            self.seats.redeem(self.ticket(character="Brakka", identity="guest:k2", name="Sam"))
+        self.assertEqual(cm.exception.reason, "removed")
+        self.assertEqual(self.seats.all(), [])
+
+    def test_others_still_seat(self):
+        self._remove()
+        other = self.seats.redeem(self.ticket(character="Mira", identity="guest:k3", name="Robin"))
+        self.assertEqual(other["character"], "Mira")
+
+    def test_restarting_the_same_code_keeps_them_out(self):
+        self._remove()
+        self.seats.start("ABCD", "qa-camp", SITE, "user:1", rule={"need": "all"})
+        with self.assertRaises(self.seats.Refused) as cm:
+            self.seats.redeem(self.ticket(character="Mira", identity="guest:k2", name="Sam"))
+        self.assertEqual(cm.exception.reason, "removed")
+
+    def test_survives_a_restart_of_the_game_server(self):
+        self._remove()
+        again = _fresh_seats()
+        t = self.st.make_ticket(self.secret, {
+            "jti": uuid.uuid4().hex, "campaign": "qa-camp", "code": "ABCD",
+            "character": "Mira", "identity": "guest:k2", "name": "Sam", "host": False})
+        with self.assertRaises(again.Refused) as cm:
+            again.redeem(t)
+        self.assertEqual(cm.exception.reason, "removed")
+
+    def test_a_new_session_forgets_the_list(self):
+        self._remove()
+        self.seats.start("WXYZ", "qa-camp", SITE, "user:1", rule={"need": "all"})
+        seat = self.seats.redeem(self.ticket(character="Mira", identity="guest:k2",
+                                             code="WXYZ", name="Sam"))
+        self.assertEqual(seat["character"], "Mira")
+
+    def test_ending_forgets_the_list(self):
+        self._remove()
+        self.seats.end()
+        self.seats.start("ABCD", "qa-camp", SITE, "user:1", rule={"need": "all"})
+        seat = self.seats.redeem(self.ticket(character="Mira", identity="guest:k2", name="Sam"))
+        self.assertEqual(seat["character"], "Mira")
+
+
 # ─── host notes ──────────────────────────────────────────────────────────────
 
 def _run(script: str, timeout: int = 60) -> str:

@@ -313,5 +313,39 @@ class UrlWrapStatic(unittest.TestCase):
         self.assertRegex(m.group(1), r"white-space\s*:\s*nowrap")
 
 
+# ── the "Paused" badge keeps clear of the place title (Phase 5 verify N3) ────
+
+class PausedBadgePlace(unittest.TestCase):
+    """At 1920x1080 the badge sat top centre, on "— The Inn —". It now sits
+    bottom right, just above the room card when the card is up (the card is
+    the QR's height, 11.7rem, from 1.5rem off the bottom)."""
+
+    def rule(self, selector_re):
+        css = re.sub(r"/\*.*?\*/", "", TV_CSS.read_text(encoding="utf-8"), flags=re.S)
+        hits = [body for sel, body in re.findall(r"([^{}]*)\{([^}]*)\}", css)
+                if re.search(selector_re, sel)]
+        return hits
+
+    def test_badge_is_not_at_the_top(self):
+        bodies = self.rule(r"^\s*\.tv-paused\s*$")
+        self.assertTrue(bodies, "tv.css has no .tv-paused rule")
+        body = " ".join(bodies)
+        self.assertNotRegex(body, r"(^|[;\s])top\s*:", "the badge is still anchored to the top")
+        self.assertRegex(body, r"bottom\s*:")
+        self.assertRegex(body, r"right\s*:")
+
+    def test_badge_moves_above_the_room_card(self):
+        bodies = self.rule(r"#tv-room:not\(\[hidden\]\)\s*~\s*(#tv-paused|\.tv-paused)")
+        self.assertTrue(bodies, "no rule lifts the badge above a showing room card")
+        m = re.search(r"bottom\s*:\s*([\d.]+)rem", " ".join(bodies))
+        self.assertIsNotNone(m)
+        self.assertGreaterEqual(float(m.group(1)), 1.5 + 11.7, "the badge would overlap the room card")
+
+    def test_badge_follows_the_room_card_in_the_page(self):
+        html = TV_HTML.read_text(encoding="utf-8")
+        self.assertLess(html.index('id="tv-room"'), html.index('id="tv-paused"'),
+                        "the ~ selector needs #tv-paused after #tv-room")
+
+
 if __name__ == "__main__":
     unittest.main()

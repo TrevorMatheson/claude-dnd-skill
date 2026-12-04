@@ -255,7 +255,7 @@ def create():
 
 # ── edit, delete, start ─────────────────────────────────────────────────────
 
-def _edit_page(camp, settings, errors=(), status=200):
+def _edit_page(camp, settings, errors=(), status=200, game_unreachable=False):
     meta = {"name": camp.name, "difficulty": camp.difficulty, "length": camp.length,
             "ruleset": camp.ruleset}
     pending = (camp.applied_settings or None) != (camp.settings or None)
@@ -267,14 +267,18 @@ def _edit_page(camp, settings, errors=(), status=200):
     return render_template("campaigns/edit.html",
                            **_form_ctx(settings, meta=meta, errors=list(errors), camp=camp,
                                        pending=pending, members=members,
+                                       game_unreachable=game_unreachable,
                                        folder_path=str(game.campaigns_dir() / camp.folder))), status
 
 
 @bp.get("/<int:cid>")
 def edit(cid):
+    from .. import rooms
     with _sessions()() as s:
         camp = _owned(s, cid)
-    return _edit_page(camp, camp.settings)
+        # Phase 5 verify F2: a session the game ended stops showing as running.
+        unreachable = rooms.check_running(s, camp)
+    return _edit_page(camp, camp.settings, game_unreachable=unreachable)
 
 
 @bp.post("/<int:cid>")
@@ -412,12 +416,13 @@ def session_page(cid):
     from .. import rooms
     with _sessions()() as s:
         camp = _owned(s, cid)
+        unreachable = rooms.check_running(s, camp)   # Phase 5 verify F2
     if not camp.room_code:
         flash("No session is running. Press Start a session to make a room code.")
         return redirect(f"/campaigns/{cid}", code=303)
     return render_template("session.html", camp=camp, code=camp.room_code,
                            join_url=rooms.join_url(camp.room_code), tv_url=rooms.tv_url(),
-                           host_url=rooms.host_url(),
+                           host_url=rooms.host_url(), game_unreachable=unreachable,
                            notices=get_flashed_messages())
 
 

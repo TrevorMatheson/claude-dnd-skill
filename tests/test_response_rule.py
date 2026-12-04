@@ -375,6 +375,34 @@ class Combat(_Base):
         self.at(90)
         self.assertEqual(self.queued(), "", "a fight started: the old deadline must not carry on")
 
+    def end_fight(self):
+        r = self.client.post("/stats", json={"turn_order": None})
+        self.assertLess(r.status_code, 300)
+
+    def test_fight_ending_gives_a_held_action_its_deadline_back(self):
+        """Phase 5 verify F3: an action held through a fight gets a new
+        deadline when the fight ends, and carries on when it runs out."""
+        self.send("Mira")
+        self.fight("Goblin")
+        self.at(31)
+        self.assertEqual(self.responses()[-1], None, "precondition: the fight ended the deadline")
+        self.end_fight()
+        self.assertIsNotNone(self.responses()[-1], f"no new deadline after the fight: {self.responses()}")
+        self.assertEqual(self.responses()[-1].get("limit_s"), 90)
+        self.at(31 + 89)
+        self.assertEqual(self.queued(), "", "carried on before the new deadline ran out")
+        self.at(31 + 90)
+        self.assertEqual(self.queued_names(), ["Mira"], self.queued())
+
+    def test_fight_ending_carries_on_when_the_rule_is_met(self):
+        self.start_session(_rule("at_least", 2, 90))
+        self.fight("Goblin")
+        self.send("Havoc")
+        self.send("Mira")
+        self.assertEqual(self.queued(), "", "precondition: on the goblin's turn nobody carries on")
+        self.end_fight()
+        self.assertEqual(sorted(self.queued_names()), ["Havoc", "Mira"], self.queued())
+
 
 # ── No session ──────────────────────────────────────────────────────────────
 

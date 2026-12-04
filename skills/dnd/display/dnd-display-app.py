@@ -1935,7 +1935,10 @@ def _redeem_ticket(ticket: str):
     before = {s["id"] for s in seats.all()}
     try:
         seat = seats.redeem(ticket)
-    except seats.Refused:
+    except seats.Refused as r:
+        if r.reason == "removed":        # D40: the host removed them this session
+            join = seats.join_url()
+            return redirect(join + "?removed=1" if join else "/phone", 302)
         mine, _ck = _request_seat()      # e.g. Back to an already used ticket URL
         if mine is not None:
             return redirect("/phone?char=" + _url_quote(mine["character"], safe=""), 302)
@@ -2993,7 +2996,13 @@ def stats():
     global _expected_count
     with _stats_lock:
         players = _current_stats.get("players", [])
+        fight_over = _combat_flipped and not _combat_on(_current_stats.get("turn_order"))
     _expected_count = max(1, len(players))
+
+    # A fight ended: an action held through it gets its deadline back, or
+    # carries on now if it meets the rule (Phase 5 verify F3).
+    if fight_over:
+        _check_auto_trigger()
 
     return "", 204
 
