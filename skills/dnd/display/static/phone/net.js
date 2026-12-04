@@ -16,12 +16,14 @@
     return `ph-${kind}-${Date.now().toString(36)}-${(++seq).toString(36)}-${rand}`;
   }
 
-  // opts: fetch, headers() → object, onChange(items), onPending(kind)
+  // opts: fetch, headers() → object, onChange(items), onPending(kind),
+  // onSeat(body) for a 403 from the seat gate ({"seat": "removed"|"other", "join"}).
   function makeNet(opts) {
     opts = opts || {};
     const doFetch = opts.fetch || ((u, o) => root.fetch(u, o));
     const headers = opts.headers || (() => ({ 'Content-Type': 'application/json' }));
     const onChange = opts.onChange || (() => {});
+    const onSeat = opts.onSeat || (() => {});
     const items = [];          // the Not sent list, oldest first
     let nextId = 1;
 
@@ -41,6 +43,9 @@
         }))
         .then((res) => {
           if (res.status >= 500) throw Object.assign(new Error('server error ' + res.status), { res });
+          if (res.status === 403 && res.body && typeof res.body.seat === 'string') {
+            try { onSeat(res.body); } catch (_) { /* navigation only */ }
+          }
           return { ok: res.status >= 200 && res.status < 300, status: res.status, body: res.body };
         });
     }
@@ -86,6 +91,20 @@
   // ── Browser wiring ───────────────────────────────────────────────────────
   let net = null;
 
+  // Code sessions (web app S13, S17): a removed seat, or a write the seat
+  // gate refuses, sends the phone back to the site's join page.
+  function joinPage(join, removed) {
+    if (!join || typeof join !== 'string') return null;
+    return removed ? join + (join.includes('?') ? '&' : '?') + 'removed=1' : join;
+  }
+
+  function go(url) {
+    if (!url) return;
+    const loc = root.location;
+    if (loc && typeof loc.replace === 'function') loc.replace(url);
+    else if (loc) loc.href = url;
+  }
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -104,12 +123,22 @@
   }
 
   function start(app) {
-    net = makeNet({ headers: () => app.headers(), onChange: draw });
+    net = makeNet({
+      headers: () => app.headers(),
+      onChange: draw,
+      onSeat: (body) => go(joinPage(body.join, body.seat === 'removed')),
+    });
+    if (app && typeof app.on === 'function') {
+      app.on((p) => {
+        const r = p && p.seat_removed;
+        if (r && typeof r === 'object') go(joinPage(r.join, true));
+      });
+    }
     api.send = net.send;
     api.retry = net.retry;
     api.dismiss = net.dismiss;
     api.items = net.items;
-    const el = root.document.getElementById('unsent');
+    const el = root.document && root.document.getElementById('unsent');
     if (el) {
       el.addEventListener('click', (ev) => {
         const r = ev.target.closest('[data-retry]');

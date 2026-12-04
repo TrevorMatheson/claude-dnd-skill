@@ -53,7 +53,8 @@
     deviceId,
     headers,
     stats: {},
-    caps: { check: meta('map-check') === '1', board: meta('map-board') === '1' },
+    // host: the campaign owner's seat during a code session (web app S17).
+    caps: { check: meta('map-check') === '1', board: meta('map-board') === '1', host: meta('is-host') === '1' },
     layout: 'phone',
     tab: 'play',
     on(fn) { listeners.push(fn); },
@@ -85,6 +86,7 @@
     });
     // The Map pane exists in both layouts only while the Map tab is allowed.
     $('pane-map').hidden = !tabs.includes('map');
+    if ($('pane-host')) $('pane-host').hidden = !tabs.includes('host');
     if (!tabs.includes(app.tab)) setTab('play');
     doc.body.dataset.tab = app.tab;
   }
@@ -140,6 +142,12 @@
 
   function onPayload(p) {
     if (!p || typeof p !== 'object') return;
+    // The code session ended (web app S17): say so; the Host tab goes with it.
+    if (p.session_ended) {
+      const ended = $('session-ended');
+      if (ended) ended.hidden = false;
+      if (app.caps.host) { app.caps.host = false; drawTabs(); }
+    }
     if (p.stats && typeof p.stats === 'object') {
       app.stats = Object.assign({}, app.stats, p.stats);
       drawTabs();
@@ -158,7 +166,7 @@
     }
     applyLayout();
     // Modules start in the order they were loaded.
-    ['net', 'play', 'talk', 'sheet', 'maptab'].forEach((m) => {
+    ['net', 'play', 'talk', 'sheet', 'maptab', 'host'].forEach((m) => {
       if (PH[m] && typeof PH[m].start === 'function' && app.me) {
         try { PH[m].start(app); } catch (err) { console.error('phone: start failed', m, err); }
       }

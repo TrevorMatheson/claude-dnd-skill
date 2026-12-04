@@ -324,7 +324,11 @@ out({{ busy, reports, plays }});
         self.assertEqual(res["busy"][0].get("seq"), 5)
         self.assertIs(res["busy"][0].get("ok"), False)
         self.assertEqual(res["busy"][0].get("message"), BUSY)
-        self.assertNotIn("The bell tolls once over the chapel.", res["plays"][:3],
+        # The replay block's text is the same as the live narration's first
+        # sentence (S1), so "not in the first three plays" can never hold;
+        # the first three plays being exactly the live sentences, in order,
+        # is what shows the replay did not play over them.
+        self.assertEqual(res["plays"][:3], [S1.strip(), S2.strip(), S3.strip()],
                          "the replay played over live narration")
         # Once the TV is quiet the same request plays.
         self.assertEqual(len(res["reports"]), 2, res)

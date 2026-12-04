@@ -56,6 +56,11 @@
     let running = false;
     let gen = 0;           // bumped by reset(): anything older is dropped
     let waiters = [];
+    // Host Pause (web app S17): the pump holds before its next step, so the
+    // sentence playing finishes. `held` are the pumps waiting on resume().
+    let paused = false;
+    let held = [];
+    const release = () => { const h = held; held = []; h.forEach((f) => f()); };
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -122,6 +127,8 @@
       const g = gen;
       while (queue.length && g === gen) {
         for (const s of queue[0]) {
+          if (g !== gen) break;
+          if (paused) await new Promise((r) => held.push(r));
           if (g !== gen) break;
           try { await run(s, g); } catch (err) {
             if (typeof console !== 'undefined') console.error('tv voice: step failed', err);
@@ -205,7 +212,12 @@
         if (typeof s.volume === 'number' && isFinite(s.volume)) settings.volume = s.volume;
       },
       // Rewind and clear: drop everything waiting and stop what is playing.
-      reset() { stopReplay(); gen++; queue = []; if (d.stop) d.stop(); },
+      // A pause stays on; a pump held by it lets go so it can end.
+      reset() { stopReplay(); gen++; queue = []; if (d.stop) d.stop(); release(); },
+      // Host Pause / Resume (S17): at the next sentence, in order.
+      pause() { paused = true; },
+      resume() { if (!paused) return; paused = false; release(); },
+      paused() { return paused; },
       idle() {
         return !running && !queue.length ? Promise.resolve() : new Promise((r) => waiters.push(r));
       },
@@ -269,6 +281,9 @@
         if (g.cancelScheduledValues) g.cancelScheduledValues(ctx.currentTime);
         g.setTargetAtTime(duckTo, ctx.currentTime, 0.08);
       },
+      // Hold and restart all audio at once (the AudioContext's own clock).
+      suspend() { return ctx && ctx.suspend ? ctx.suspend().catch(() => {}) : Promise.resolve(); },
+      resume() { return ctx && ctx.resume ? ctx.resume().catch(() => {}) : Promise.resolve(); },
       // What the speakers get now: the clip's volume times the duck.
       level() { return (gain ? gain.gain.value : 1) * duckTo; },
     };

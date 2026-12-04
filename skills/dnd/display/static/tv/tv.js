@@ -45,10 +45,28 @@
   const showVoiceState = () => { stage.dataset.voice = voiceOn ? 'on' : 'off'; };
   showVoiceState();
 
+  // The Host tab's Replay (web app S17): the TV answers whether it played,
+  // and the server passes that on to the Host tab.
+  function reportHostReplay(r) {
+    fetch('/host/replay/result', { method: 'POST', headers: ttsHeaders, body: JSON.stringify(r) })
+      .catch(() => {});
+  }
   feed = TV.feed.mount(document.getElementById('tv-feed'), TV.feed.makeFeedModel(), {
     token, voice,
     unlockAudio: () => audio.unlock().then(() => { if (audio.isUnlocked()) tapBtn.hidden = true; }),
+    onHostReplay: reportHostReplay,
+    whyNoReplay: () => {
+      if (!voiceOn) return 'voice is off on the TV';
+      if (!audio.isUnlocked()) return 'the TV needs a tap for audio first';
+      return null;
+    },
   });
+  // Host Pause (S17): narration holds at the next sentence; "Paused" shows.
+  const pausedBadge = document.getElementById('tv-paused');
+  function setPaused(on) {
+    if (on) voice.pause(); else voice.resume();
+    if (pausedBadge) pausedBadge.hidden = !on;
+  }
   // Pass the mic (D6, D7): who's talking and who's next, and the narration
   // drops to about 30% while someone holds the mic. Text keeps typing.
   const micBadge = TV.mic.mount(document.getElementById('tv-mic'));
@@ -113,6 +131,7 @@
       if (!voiceOn) { feed.settle(); tapBtn.hidden = true; }
     }
     if (Array.isArray(p.read_actions)) voice.readActions(p.read_actions);
+    if (typeof p.narration_paused === 'boolean') setPaused(p.narration_paused);
     if (p.mic && typeof p.mic === 'object') {
       try {
         micBadge.apply(p.mic);

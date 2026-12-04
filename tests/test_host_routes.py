@@ -431,6 +431,31 @@ class TestHostTabOnPhone(_HostBase):
                 self.assertNotIn('id="pane-host"', html)
 
 
+# ─── the TV's answer to a replay (builder's addition; plan gap decided) ──────
+
+class TestReplayResult(_HostBase):
+    """POST /host/replay/result {seq, ok, message}: the TV's busy/ok answer,
+    token-gated like other TV writes, broadcast as host_replay_result."""
+
+    def test_tv_answer_is_broadcast(self):
+        r = self.post("laptop", "/host/replay/result",
+                      {"seq": SEQ, "ok": False, "message": "the TV is busy, try again"})
+        self.assertLess(r.status_code, 300, r.get_data(as_text=True)[:200])
+        self.assertEqual(self.keyed("host_replay_result"),
+                         [{"seq": SEQ, "ok": False, "message": "the TV is busy, try again"}])
+
+    def test_needs_the_token(self):
+        c, env = self.caller("laptop")
+        r = c.post("/host/replay/result", json={"seq": SEQ, "ok": True}, environ_base=env)
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.keyed("host_replay_result"), [])
+
+    def test_bad_seq_is_400(self):
+        r = self.post("laptop", "/host/replay/result", {"seq": "7", "ok": True})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.keyed("host_replay_result"), [])
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()

@@ -160,6 +160,8 @@
   // live block goes through the voice timeline: it appears when its turn
   // comes and types out — in step with its voice when it has one — while
   // later blocks wait (the old page's deferral queue). History shows whole.
+  // `opts.onHostReplay({seq, ok, message?})` hears how a host_replay went;
+  // `opts.whyNoReplay()` may name why the TV can't (audio locked, voice off).
   function mount(el, model, opts) {
     opts = opts || {};
     const headers = { 'Content-Type': 'application/json' };
@@ -367,10 +369,34 @@
       el.replaceChildren(frag);
     }
 
+    // The Host tab's Replay (web app S17): play block `seq` again, unless live
+    // voice is speaking (voice.replay's own rule), and tell the host.
+    const BUSY = 'the TV is busy, try again';
+    function hostReplay(req) {
+      const seq = req && req.seq;
+      const report = (r) => {
+        if (typeof opts.onHostReplay !== 'function') return;
+        try { opts.onHostReplay(Object.assign({ seq }, r)); } catch (err) {
+          if (typeof console !== 'undefined') console.error('tv feed: host replay report failed', err);
+        }
+      };
+      const b = typeof seq === 'number' ? model.view().blocks.find((x) => x.seq === seq) : null;
+      if (!b) { report({ ok: false, message: "the TV doesn't have that line" }); return; }
+      if (!voice || typeof voice.replay !== 'function') { report({ ok: false, message: 'the TV has no voice' }); return; }
+      if (voice.replaying && voice.replaying() === b) { report({ ok: true }); return; }   // already playing
+      if (voice.replay(b)) { report({ ok: true }); return; }
+      const why = typeof opts.whyNoReplay === 'function' ? opts.whyNoReplay() : null;
+      report({ ok: false, message: why || BUSY });
+    }
+
     render(true);
     let epoch = null;
     return {
       apply(p) {
+        if (p && typeof p === 'object' && p.host_replay && typeof p.host_replay === 'object') {
+          hostReplay(p.host_replay);
+          return;
+        }
         // A reconnect to the same server run replays only what was missed,
         // so the voice carries on; a new run (restart), rewind or clear
         // replaces the feed.

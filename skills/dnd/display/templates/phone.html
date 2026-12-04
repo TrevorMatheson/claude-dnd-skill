@@ -8,7 +8,8 @@
 <meta name="voice-on" content="{{ '1' if voice_on else '0' }}">
 <meta name="map-check" content="{{ '1' if map_check else '0' }}">
 <meta name="map-board" content="{{ '1' if map_board else '0' }}">
-<meta name="theme-color" content="#14100d">
+{% if is_host %}<meta name="is-host" content="1">
+{% endif %}<meta name="theme-color" content="#14100d">
 <title>DnD — Player</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/app_icon_32.png">
 <link rel="apple-touch-icon" href="/icons/app_icon_180.png">
@@ -31,6 +32,8 @@
   </section>
 
   <div id="unsent" class="unsent" hidden aria-live="polite"></div>
+  <!-- A code session ended (web app S17): play can't go on from this page. -->
+  <div id="session-ended" class="session-ended" hidden role="status">Session ended. Thanks for playing!</div>
 
   <main id="panes" class="panes">
     <section id="pane-play" class="pane" data-pane="play" aria-label="Play">
@@ -47,12 +50,19 @@
     <section id="pane-map" class="pane" data-pane="map" aria-label="Battle map" hidden>
       <div id="map-body" class="map-body"></div>
     </section>
+    {% if is_host %}<!-- The Host tab (web app S17, D38): only the campaign owner's seat. -->
+    <section id="pane-host" class="pane" data-pane="host" aria-label="Host controls">
+      <div id="host-body" class="host-body"></div>
+    </section>
+    {% endif %}
   </main>
 
   <nav id="tabbar" class="tabbar" aria-label="Sections">
     <button type="button" class="tab" data-tab="play">Play</button>
     <button type="button" class="tab" data-tab="sheet">Sheet</button>
     <button type="button" class="tab" data-tab="map" hidden>Map</button>
+    {% if is_host %}<button type="button" class="tab" data-tab="host" hidden>Host</button>
+    {% endif %}
   </nav>
 </div>
 <script src="/static/tv/stream.js"></script>
@@ -66,6 +76,7 @@
 <script src="/static/map/board.js"></script>
 <script src="/static/map/los.js"></script>
 {% endif %}<script src="/static/phone/maptab.js"></script>
-<script src="/static/phone/phone.js"></script>
+{% if is_host %}<script src="/static/phone/host.js"></script>
+{% endif %}<script src="/static/phone/phone.js"></script>
 </body>
 </html>

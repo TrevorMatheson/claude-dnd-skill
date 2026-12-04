@@ -2012,6 +2012,14 @@ def session_end():
     """Signed command {op:"end"}: the code closes and every seat goes."""
     if _session_command("end") is None:
         return jsonify({"ok": False, "reason": "forbidden"}), 403
+    _end_session()
+    return jsonify({"ok": True}), 200
+
+
+def _end_session() -> bool:
+    """Close the code and drop every seat; tell every screen. True when a
+    session was running. Narration un-pauses with it."""
+    global _narration_paused
     was = seats.current() is not None
     seats.end()
     _response_clear()
@@ -2019,7 +2027,10 @@ def session_end():
         _broadcast({"room": None})
         _broadcast({"seats": []})
         _broadcast({"session_ended": True})
-    return jsonify({"ok": True}), 200
+    if _narration_paused:
+        _narration_paused = False
+        _broadcast({"narration_paused": False})
+    return was
 
 
 @app.route("/session/note", methods=["POST"])
@@ -2034,6 +2045,130 @@ def session_note():
         return jsonify({"ok": False, "reason": "empty note"}), 400
     host_notes.add(os.path.dirname(QUEUE_FILE), text)
     return jsonify({"ok": True}), 200
+
+
+# ─── Host controls (web app plan S17) ─────────────────────────────────────────
+# The Host tab on the campaign owner's phone and /host on the laptop share
+# these routes: replay a block on the TV, pause narration, a private
+# correction for the DM, Remove a seat, end the session. Rewind reuses
+# /rewind. Each answers 403 unless the caller is the host's seat or the
+# laptop (loopback), and always needs the LAN token, like every write.
+
+# Narration held at the next sentence on the TV (Host tab Pause). Replayed
+# on /stream connect so a TV that reconnects stays paused.
+_narration_paused = False
+
+
+def _host_gate():
+    """None when this request may use the host controls, else a 403."""
+    if _token_ok() and (request.remote_addr in _LOOPBACK or _is_host_request()):
+        return None
+    return jsonify({"ok": False, "reason": "host only"}), 403
+
+
+def _json_body() -> dict:
+    data = request.get_json(force=True, silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+@app.route("/host", methods=["GET"])
+def host_page():
+    """The laptop's host controls: the same host.js as the phone's Host tab
+    (D38). Loopback only; the host's phone has its Host tab instead."""
+    if request.remote_addr not in _LOOPBACK:
+        return "Forbidden", 403
+    return render_template("host.html", **_page_vars())
+
+
+@app.route("/host/replay", methods=["POST"])
+def host_replay():
+    """Ask the TV to replay block `seq`. The TV answers on /host/replay/result
+    (it refuses while live voice speaks)."""
+    gate = _host_gate()
+    if gate is not None:
+        return gate
+    seq = _json_body().get("seq")
+    if not isinstance(seq, int) or isinstance(seq, bool):
+        return jsonify({"ok": False, "reason": "seq must be an integer"}), 400
+    _broadcast({"host_replay": {"seq": seq}})
+    return jsonify({"ok": True, "seq": seq}), 202
+
+
+@app.route("/host/replay/result", methods=["POST"])
+def host_replay_result():
+    """The TV's answer to a host replay: {seq, ok, message}, passed on to the
+    Host tab ("the TV is busy, try again"). Token-gated like other TV writes."""
+    if not _token_ok():
+        return "Forbidden", 403
+    data = _json_body()
+    seq = data.get("seq")
+    if not isinstance(seq, int) or isinstance(seq, bool):
+        return jsonify({"ok": False, "reason": "seq must be an integer"}), 400
+    out = {"seq": seq, "ok": bool(data.get("ok"))}
+    msg = " ".join(str(data.get("message") or "").split())[:200]
+    if msg:
+        out["message"] = msg
+    _broadcast({"host_replay_result": out})
+    return "", 204
+
+
+@app.route("/host/pause", methods=["POST"])
+def host_pause():
+    """Pause or resume narration on the TV; it takes effect at the next sentence."""
+    global _narration_paused
+    gate = _host_gate()
+    if gate is not None:
+        return gate
+    _narration_paused = bool(_json_body().get("paused"))
+    _broadcast({"narration_paused": _narration_paused})
+    return jsonify({"ok": True, "paused": _narration_paused}), 200
+
+
+@app.route("/host/correction", methods=["POST"])
+def host_correction():
+    """A private correction for the DM, in front of the next input. Never broadcast."""
+    gate = _host_gate()
+    if gate is not None:
+        return gate
+    text = " ".join(str(_json_body().get("text") or "").split())[:500]
+    if not text:
+        return jsonify({"ok": False, "reason": "empty correction"}), 400
+    host_notes.add(os.path.dirname(QUEUE_FILE), text)
+    return "", 204
+
+
+@app.route("/host/seats/<seat_id>/remove", methods=["POST"])
+def host_remove_seat(seat_id):
+    """Remove a seat (D40): its cookie stops working, its phone is sent to
+    the join page, and every screen gets the new seat list."""
+    gate = _host_gate()
+    if gate is not None:
+        return gate
+    if seats.current() is None or seats.get(seat_id) is None:
+        return jsonify({"ok": False, "reason": "no such seat"}), 404
+    seats.remove(seat_id)
+    told = {"seat_removed": {"seat": seat_id, "join": seats.join_url()}}
+    with _clients_lock:
+        for q, sid in list(_client_seats.items()):
+            if sid != seat_id:
+                continue
+            _client_seats.pop(q, None)
+            try:
+                q.put_nowait(told)
+            except queue.Full:
+                pass
+    _broadcast({"seats": _seats_payload()})
+    return jsonify({"ok": True}), 200
+
+
+@app.route("/host/end", methods=["POST"])
+def host_end():
+    """End the session from the Host tab: the code closes, every seat goes."""
+    gate = _host_gate()
+    if gate is not None:
+        return gate
+    was = _end_session()
+    return jsonify({"ok": True, "ended": was}), 200
 
 
 @app.route("/display-config", methods=["GET"])
@@ -5112,6 +5247,9 @@ def stream():
         # No session: say so, so a TV that missed the `room: null` broadcast
         # (same-epoch reconnect keeps its state) hides a stale code card.
         q.put_nowait({"room": None})
+    # Host Pause (S17): a screen connecting mid-pause is told.
+    if _session_on or _narration_paused:
+        q.put_nowait({"narration_paused": _narration_paused})
 
     # Send current queue status so the 'Queued' indicator survives page reload.
     with _queue_status_lock:

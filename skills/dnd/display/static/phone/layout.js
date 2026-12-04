@@ -5,7 +5,8 @@
 //   the desktop one; the device's saved "Desktop / Phone version" choice wins.
 // - combatOn: the same rule as the server's _combat_on.
 // - tabsFor: Play and Sheet always; Map only in combat, with a map, and only
-//   when the battle map's dry run and board are on this install.
+//   when the battle map's dry run and board are on this install; Host last
+//   for the campaign owner's seat during a code session.
 (function (root) {
   'use strict';
 
@@ -35,6 +36,8 @@
   function tabsFor(layout, stats, caps) {
     const tabs = ['play', 'sheet'];
     if (mapAllowed(stats, caps)) tabs.push('map');
+    // The Host tab (web app S17, D38): the campaign owner's seat only.
+    if (caps && caps.host === true) tabs.push('host');
     return tabs;
   }
 
