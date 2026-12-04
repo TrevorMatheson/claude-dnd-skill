@@ -281,5 +281,37 @@ class TvPageWiring(unittest.TestCase):
                         "the room card must be positioned absolutely so no panel moves")
 
 
+# ── the short URL never breaks inside the code (Phase 4 verify N2) ───────────
+
+class UrlParts(_RoomNode):
+    """urlParts(url) -> {base, code}: the URL up to and including its last "/",
+    and the code after it. mount() draws the code in its own nowrap span after
+    a <wbr>, so the line can only break before the code."""
+
+    def test_splits_before_the_code(self):
+        self.assertEqual(self.call("urlParts", "192.168.88.12:5532/join/JQCW"),
+                         {"base": "192.168.88.12:5532/join/", "code": "JQCW"})
+
+    def test_no_slash_is_all_code(self):
+        self.assertEqual(self.call("urlParts", "JQCW"), {"base": "", "code": "JQCW"})
+
+    def test_empty(self):
+        self.assertEqual(self.call("urlParts", ""), {"base": "", "code": ""})
+
+
+class UrlWrapStatic(unittest.TestCase):
+
+    def test_mount_draws_the_code_in_its_own_span_after_a_wbr(self):
+        src = ROOM_JS.read_text(encoding="utf-8")
+        self.assertIn("room-url-code", src)
+        self.assertIn("createElement('wbr')", src)
+
+    def test_css_keeps_the_code_on_one_line(self):
+        css = TV_CSS.read_text(encoding="utf-8")
+        m = re.search(r"\.room-url-code\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(m, "tv.css has no .room-url-code rule")
+        self.assertRegex(m.group(1), r"white-space\s*:\s*nowrap")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -288,8 +288,16 @@ def test_migration_0006_file_revises_0005():
     assert re.search(r'down_revision\s*=\s*"0005_import_run"', text)
 
 
-def test_one_alembic_head_is_0006():
+def test_migration_0007_file_revises_0006():
+    path = WEB_DIR / "migrations" / "versions" / "0007_ended_codes.py"
+    assert path.is_file(), "web/migrations/versions/0007_ended_codes.py is missing"
+    text = path.read_text(encoding="utf-8")
+    assert re.search(r'revision\s*=\s*"0007_ended_codes"', text)
+    assert re.search(r'down_revision\s*=\s*"0006_rooms"', text)
+
+
+def test_one_alembic_head_is_0007():
     from alembic.script import ScriptDirectory
     from talecast_web import db
     script = ScriptDirectory.from_config(db.alembic_config("sqlite://"))
-    assert script.get_heads() == ["0006_rooms"]
+    assert script.get_heads() == ["0007_ended_codes"]

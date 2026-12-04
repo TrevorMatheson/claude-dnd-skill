@@ -110,6 +110,15 @@ class Membership(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class EndedCode(Base):
+    """A room code that has ended (verify F1): /join/<CODE> says so on every
+    visit until rooms.new_code issues the code again. Stored upper case."""
+    __tablename__ = "ended_codes"
+
+    code: Mapped[str] = mapped_column(String(8), primary_key=True)
+    ended_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class ImportRun(Base):
     """One run of the one-time import of existing campaigns (D14, AC10).
 

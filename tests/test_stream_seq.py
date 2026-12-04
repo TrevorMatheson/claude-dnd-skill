@@ -192,6 +192,37 @@ class StreamHello(_AppCase):
                          "replayed entries do not carry their seq")
 
 
+class StreamRoomWithNoSession(_AppCase):
+    """Phase 4 verify (stale TV card): a TV that missed the `room: null`
+    broadcast reconnects on the same epoch and keeps its state, so /stream must
+    say `{"room": null}` when no session runs. That is the one extra replay
+    line with no session; everything else stays as before."""
+
+    def _queued(self) -> list:
+        a = self.app
+        with a._clients_lock:
+            before = list(a._clients)
+        resp = self.client.get("/stream")
+        q = None
+        try:
+            with a._clients_lock:
+                q = next(c for c in a._clients if c not in before)
+            return list(q.queue)
+        finally:
+            resp.close()
+            with a._clients_lock:
+                if q in a._clients:
+                    a._clients.remove(q)
+
+    def test_no_session_replays_room_null(self):
+        with mock.patch.object(self.app.seats, "current", return_value=None):
+            items = self._queued()
+        rooms = [i for i in items if "room" in i]
+        self.assertEqual(rooms, [{"room": None}], f"/stream with no session: {items}")
+        self.assertFalse([i for i in items if "me" in i or "seats" in i],
+                         "no session: no me/seats lines")
+
+
 class RewindKeepsCounting(_AppCase):
 
     def test_seq_after_rewind_is_above_every_seq_issued_before(self):

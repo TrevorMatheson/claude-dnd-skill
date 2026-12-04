@@ -365,6 +365,9 @@ def start(cid):
             return _game_down(f"The game wouldn't start the session: {got.get('reason')}.")
         now = dt.datetime.now(dt.timezone.utc)
         # One game server runs one session: any other campaign's code has ended.
+        for other in s.scalars(sa.select(Campaign.room_code).where(
+                Campaign.id != cid, Campaign.room_code.is_not(None))).all():
+            rooms.mark_ended(s, other)
         s.execute(sa.update(Campaign).where(Campaign.id != cid, Campaign.room_code.is_not(None))
                   .values(room_code=None))
         camp.applied_settings = applied
@@ -387,12 +390,13 @@ def session_page(cid):
         return redirect(f"/campaigns/{cid}", code=303)
     return render_template("session.html", camp=camp, code=camp.room_code,
                            join_url=rooms.join_url(camp.room_code), tv_url=rooms.tv_url(),
-                           host_url=f"http://localhost:{rooms.GAME_PORT}/host",
+                           host_url=rooms.host_url(),
                            notices=get_flashed_messages())
 
 
 @bp.post("/<int:cid>/end")
 def end(cid):
+    from .. import rooms
     with _sessions()() as s:
         camp = _owned(s, cid)
         if camp.room_code:
@@ -401,6 +405,7 @@ def end(cid):
             except game.GameError:
                 flash("The game wasn't reachable. The code is closed here; the game's "
                       "own session ends when you end it there or start a new one.")
+            rooms.mark_ended(s, camp.room_code)
         camp.room_code = None
         s.commit()
     flash("Session ended. The room code no longer works.")

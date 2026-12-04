@@ -45,7 +45,8 @@ CONTRACT these tests assume (names are the plan's; the builder follows it)
     Membership(campaign_id, character_id, md_name) gains whatever it needs
     to know who holds the seat (suggested: identity "user:<id>" /
     "guest:<key>") in web/migrations/versions/0006_rooms.py,
-    revision "0006_rooms", down_revision "0005_import_run". The tests only
+    revision "0006_rooms", down_revision "0005_import_run". Ended codes are
+    remembered in 0007_ended_codes (the single head; verify F1). The tests only
     read Membership.campaign_id and md_name.
 
 --- routes --------------------------------------------------------------------
@@ -436,8 +437,10 @@ def test_ended_code_says_so_and_is_cleared(table, root):
     assert "That code has ended" in _text(resp)
     assert _one(app, camp.id).room_code is None, "an ended code must be cleared"
     assert fake.ops("status"), "the join page must ask the game whether the code runs"
-    again = app.test_client().get(f"/join/{code}")
-    assert "No game with that code" in _text(again)
+    for _ in range(2):        # verify F1: every later visit, not just the first
+        again = app.test_client().get(f"/join/{code}")
+        assert "That code has ended" in _text(again)
+        assert "No game with that code" not in _text(again)
 
 
 def test_code_the_game_replaced_has_ended(table, root):
@@ -448,6 +451,7 @@ def test_code_the_game_replaced_has_ended(table, root):
     resp = app.test_client().get(f"/join/{code}")
     assert "That code has ended" in _text(resp)
     assert _one(app, camp.id).room_code is None
+    assert "That code has ended" in _text(app.test_client().get(f"/join/{code}"))
 
 
 def test_end_session_ends_the_code(table, root):
@@ -458,7 +462,46 @@ def test_end_session_ends_the_code(table, root):
     assert resp.status_code in (302, 303), resp.status_code
     assert fake.ops("end"), "End session must tell the game"
     assert _one(app, camp.id).room_code is None
-    assert "No game with that code" in _text(app.test_client().get(f"/join/{code}"))
+    for _ in range(2):        # verify F1: the site's own End, on every visit
+        text = _text(app.test_client().get(f"/join/{code}"))
+        assert "That code has ended" in text
+        assert "No game with that code" not in text
+    lower = _text(app.test_client().get(f"/join/{code.lower()}"))
+    assert "That code has ended" in lower, "ended codes match in any case"
+
+
+def test_never_used_code_still_says_no_game(table, root):
+    app, host = table["app"], table["host"]
+    camp = _campaign(app, host)
+    code = _resumed(app, host, camp)
+    _end(host, camp)
+    other = next(c for c in ("BCDF", "GHJK", "LMNP") if c != code)
+    assert "No game with that code" in _text(app.test_client().get(f"/join/{other}"))
+
+
+def test_ended_code_issued_again_is_live(table, root):
+    app, host, fake = table["app"], table["host"], table["game"]
+    camp = _campaign(app, host)
+    code = _resumed(app, host, camp)
+    _end(host, camp)
+    from talecast_web import rooms
+    with app.extensions["talecast_sessions"]() as s:
+        assert rooms.new_code(s, pick=lambda: code) == code
+        s.commit()
+    # The code is issued again: it isn't "ended" any more.
+    assert "That code has ended" not in _text(app.test_client().get(f"/join/{code}"))
+    # And a Resume that hands it out again makes it a live code.
+    from talecast_web import rooms as r
+    orig = r.new_code
+    r.new_code = lambda s, pick=None: orig(s, pick=lambda: code)
+    try:
+        again = _resumed(app, host, camp)
+    finally:
+        r.new_code = orig
+    assert again == code
+    html = _main(_text(app.test_client().get(f"/join/{code}")))
+    assert "That code has ended" not in html and "No game with that code" not in html
+    assert "Join as a guest" in html
 
 
 # ── signing in or joining as a guest (D6) ───────────────────────────────────
@@ -907,5 +950,33 @@ def test_session_page_shows_code_link_screen_and_steps(table, root):
     assert "cast" in main.lower()
     assert ":5001/tv" in main
     assert f"/dm:dnd load {camp.folder}" in main
-    assert "localhost:5001/host" in main, "Open host controls"
+    assert f"{GAME_PUBLIC}/host" in main, "Open host controls: from the configured game URL"
     assert "End session" in main
+
+
+def test_host_controls_link_follows_the_game_url(root, make_app):
+    """verify N1: the link is built from MYDM_GAME_PUBLIC_URL, never a fixed :5001."""
+    app, _fake = _new_app(make_app, MYDM_GAME_PUBLIC_URL="http://127.0.0.1:5543/")
+    try:
+        host = app.test_client()
+        _user(app, host)
+        camp = _campaign(app, host)
+        _resumed(app, host, camp)
+        main = _main(_text(host.get(f"/campaigns/{camp.id}/session")))
+        assert 'href="http://127.0.0.1:5543/host"' in main
+        assert "localhost:5001/host" not in main
+    finally:
+        dispose_app(app)
+
+
+def test_host_controls_link_defaults_to_localhost_5001(root, make_app):
+    app, _fake = _new_app(make_app, MYDM_GAME_PUBLIC_URL=None)
+    try:
+        host = app.test_client()
+        _user(app, host)
+        camp = _campaign(app, host)
+        _resumed(app, host, camp)
+        main = _main(_text(host.get(f"/campaigns/{camp.id}/session")))
+        assert 'href="http://localhost:5001/host"' in main
+    finally:
+        dispose_app(app)

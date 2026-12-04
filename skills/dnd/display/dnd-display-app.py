@@ -4967,6 +4967,10 @@ def stream():
             _broadcast({"seats": _seats_payload()})    # this seat is connected now
         else:
             q.put_nowait({"seats": _seats_payload()})
+    else:
+        # No session: say so, so a TV that missed the `room: null` broadcast
+        # (same-epoch reconnect keeps its state) hides a stale code card.
+        q.put_nowait({"room": None})
 
     # Send current queue status so the 'Queued' indicator survives page reload.
     with _queue_status_lock:

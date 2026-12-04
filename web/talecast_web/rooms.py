@@ -4,7 +4,8 @@
   the campaigns that have one set, matched in any case.
 * `/join` takes a code; `/join/<CODE>` checks it in the database and with
   the game server (`GET /session`): a code the game no longer runs is
-  cleared ("That code has ended").
+  cleared ("That code has ended"). Ended codes are remembered (EndedCode) so
+  they keep saying so, until new_code issues the code again.
 * A signed-out player signs in or joins as a guest (a name only, kept in the
   signed `mydm_guest` cookie).
 * The pick list: "Back to your seat" first, then my characters, campaign
@@ -33,7 +34,7 @@ from itsdangerous import BadData, URLSafeSerializer
 from . import game
 from .creation import premades, rules
 from .creation.render import render_md
-from .models import Campaign, Character, Guest, Membership
+from .models import Campaign, Character, EndedCode, Guest, Membership
 
 bp = Blueprint("rooms", __name__)
 
@@ -71,8 +72,27 @@ def new_code(session, pick=None) -> str:
     for _ in range(10000):
         code = str(pick() or "").strip().upper()
         if _valid(code) and code not in used:
+            # Issued again: no longer an ended code.
+            session.execute(sa.delete(EndedCode).where(EndedCode.code == code))
             return code
     raise RuntimeError("no free room code")
+
+
+def mark_ended(session, code) -> None:
+    """Remember that this code has ended (the caller commits)."""
+    code = normalise(code)
+    if not _valid(code):
+        return
+    row = session.get(EndedCode, code)
+    if row is None:
+        session.add(EndedCode(code=code, ended_at=dt.datetime.now(dt.timezone.utc)))
+    else:
+        row.ended_at = dt.datetime.now(dt.timezone.utc)
+
+
+def has_ended(session, code) -> bool:
+    code = normalise(code)
+    return _valid(code) and session.get(EndedCode, code) is not None
 
 
 def normalise(code) -> str:
@@ -121,6 +141,11 @@ def site_url() -> str:
     name, port = _split_host(request.host)
     host = _phone_reachable(name) + (f":{port}" if port else "")
     return f"{request.scheme}://{host}"
+
+
+def host_url() -> str:
+    """The game's host controls, on the same base the hand-off uses."""
+    return f"{game_public_url()}/host"
 
 
 def game_public_url() -> str:
@@ -275,6 +300,8 @@ def _live_campaign(session, code):
                                 code, 429)
     camp = campaign_for(session, code)
     if camp is None:
+        if has_ended(session, code):
+            return None, _code_page(ENDED, code, 410)
         _failed()
         return None, _code_page(NO_GAME, code, 404)
     try:
@@ -282,6 +309,7 @@ def _live_campaign(session, code):
     except game.GameError:
         return None, (render_template("game_down.html", message=GAME_DOWN), 502)
     if not status.get("active") or normalise(status.get("code")) != normalise(camp.room_code):
+        mark_ended(session, camp.room_code)
         camp.room_code = None
         session.commit()
         return None, _code_page(ENDED, code, 410)
@@ -374,6 +402,8 @@ def join_guest(code):
     with _sessions()() as s:
         camp = campaign_for(s, code)
         if camp is None:
+            if has_ended(s, code):
+                return _code_page(ENDED, code, 410)
             _failed()
             return _code_page(NO_GAME, code, 404)
         if not name or len(name) > MAX_GUEST_NAME:

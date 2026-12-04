@@ -16,6 +16,15 @@
     return String(href || '').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
   }
 
+  // The short URL split before the code: {base: "host/join/", code: "JQCW"}.
+  // mount() puts a <wbr> between them and keeps the code on one line, so a
+  // narrow card breaks the URL before the code, never inside it.
+  function urlParts(url) {
+    const s = String(url || '');
+    const i = s.lastIndexOf('/');
+    return { base: s.slice(0, i + 1), code: s.slice(i + 1) };
+  }
+
   function roomView(room) {
     if (!room || typeof room !== 'object') return Object.assign({}, HIDDEN);
     const code = String(room.code || '').trim();
@@ -109,7 +118,11 @@
       if (v.url) {
         const url = document.createElement('span');
         url.className = 'room-url';
-        url.textContent = v.url;
+        const parts = urlParts(v.url);
+        const tail = document.createElement('span');
+        tail.className = 'room-url-code';
+        tail.textContent = parts.code;
+        url.append(parts.base, document.createElement('wbr'), tail);
         text.appendChild(url);
       }
       card.appendChild(text);
@@ -121,7 +134,7 @@
     return { apply(p) { model.apply(p); render(); }, render };
   }
 
-  const api = { roomView, makeRoomModel, qrMatrix, mount };
+  const api = { roomView, urlParts, makeRoomModel, qrMatrix, mount };
   if (root) { root.TV = root.TV || {}; root.TV.room = api; }
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : null);

@@ -270,6 +270,8 @@ body { font-family: var(--f-body); overflow: hidden; }
   font-size: 1rem; color: var(--ink-dim); overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+/* The code after the last "/" stays whole: the URL breaks before it (N2). */
+.room-url-code { white-space: nowrap; }
 
 /* ── "Reconnecting…" badge (AC12), top left, clear of the feed and roll card. ── */
 .reconnect {
