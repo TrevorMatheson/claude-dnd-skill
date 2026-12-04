@@ -39,6 +39,10 @@
   </div>
 
   <div id="tv-mic" class="tv-mic" hidden aria-live="polite" aria-label="Who has the mic"></div>
+  <!-- Room code card (web-app S15): the code, a QR and the join URL in the
+       bottom-right corner during a code session; outside #tv-layer so no
+       panel moves. -->
+  <div id="tv-room" class="tv-room" hidden role="region" aria-label="Room code"></div>
   <div id="tv-devices" class="devices" hidden aria-label="Phones asking to join"></div>
   <div id="tv-reconnect" class="reconnect" hidden role="status">Reconnecting…</div>
   <button id="tv-tap-audio" class="tap-audio" type="button" hidden aria-label="Turn on narration audio">
@@ -62,6 +66,8 @@
 <script src="/static/tv/place.js"></script>
 <script src="/static/tv/bg.js"></script>
 <script src="/static/tv/mic.js"></script>
+<script src="/static/vendor/qrcode.js"></script>
+<script src="/static/tv/room.js"></script>
 <script src="/static/tv/tv.js"></script>
 </body>
 </html>

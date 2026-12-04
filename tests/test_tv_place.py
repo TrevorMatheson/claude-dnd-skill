@@ -485,6 +485,7 @@ const TV = {
   layout: { resolve: () => ({ mode: 'story', left: [], right: [] }), apply() {} },
   stream: { connect(url, fn) { onPayload = fn; } },
   mic: { mount: () => ({ apply() {} }), duckLevel: () => 1 },
+  room: { mount: () => ({ apply() {} }) },
   bg: %(bg)s,
 };
 globalThis.window = { TV, addEventListener() {}, removeEventListener() {} };

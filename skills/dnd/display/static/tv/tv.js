@@ -54,6 +54,8 @@
   const micBadge = TV.mic.mount(document.getElementById('tv-mic'));
   TV.audioLevel = () => audio.level();
   const devices = TV.devices.mount(document.getElementById('tv-devices'), TV.devices.makeDeviceModel(), { token });
+  // The room code card (web-app S15): shown during a code session.
+  const roomCard = TV.room.mount(document.getElementById('tv-room'));
   const sceneLabel = document.getElementById('scene-indicator');
 
   // Layout and panels (S7): the saved settings arrive as a `display` event on
@@ -99,6 +101,7 @@
     }
     feed.apply(p);
     devices.apply(p);
+    try { roomCard.apply(p); } catch (err) { console.error('tv: room card failed', err); }
     let changed = false;
     // The server's voice state ({on, reason}); a block's own `voice` is a string.
     if (p.voice && typeof p.voice === 'object') {
