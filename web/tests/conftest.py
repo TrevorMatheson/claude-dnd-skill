@@ -78,8 +78,36 @@ def db_path(tmp_path):
     return tmp_path / "talecast-test.db"
 
 
+# TALECAST_TEST_DATABASE_URL runs the database tests on another server (the CI
+# Postgres job). Every test starts from an empty public schema, so point it only
+# at a throwaway database. MYDM_DATABASE_URL is never used here: it is cleared
+# above so a developer's real database can't be touched.
+TEST_DATABASE_URL = os.environ.get("TALECAST_TEST_DATABASE_URL", "").strip()
+
+
+def _empty_database(url):
+    import sqlalchemy as _sa
+    engine = _sa.create_engine(url, poolclass=_sa.pool.NullPool)
+    try:
+        with engine.begin() as conn:
+            if conn.dialect.name == "postgresql":
+                # Fail loudly, rather than hang, if a test left a transaction open.
+                conn.execute(_sa.text("SET LOCAL lock_timeout = '15s'"))
+                conn.execute(_sa.text("DROP SCHEMA public CASCADE"))
+                conn.execute(_sa.text("CREATE SCHEMA public"))
+            else:
+                meta = _sa.MetaData()
+                meta.reflect(conn)
+                meta.drop_all(conn)
+    finally:
+        engine.dispose()
+
+
 @pytest.fixture
 def db_url(db_path):
+    if TEST_DATABASE_URL:
+        _empty_database(TEST_DATABASE_URL)
+        return TEST_DATABASE_URL
     return "sqlite:///" + db_path.as_posix()
 
 

@@ -73,3 +73,92 @@ jobs:
           PY
       - name: pytest under an ASCII locale
         run: python -m pytest tests/ -q
+
+  web:
+    # The site (web/, spec D2). Windows stays in for the same reason as above:
+    # the site reads campaign files through the game's encoding-safe helpers.
+    name: web / ${{ matrix.os }} / py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the site's dependencies
+        # flask-cors: test_ticket_contract.py imports the game server, which uses it.
+        run: python -m pip install --upgrade pip -r web/requirements.txt flask-cors pytest
+      - name: pytest web/tests
+        run: python -m pytest web/tests -q
+
+  web-postgres:
+    # The hosted database (D2, AC14): the migrations and the database tests on
+    # Postgres, which enforces column lengths and types that SQLite lets slide.
+    name: web / postgres 16
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: talecast
+          POSTGRES_PASSWORD: talecast
+          POSTGRES_DB: talecast
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U talecast"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      MYDM_DATABASE_URL: postgresql+psycopg://talecast:talecast@localhost:5432/talecast
+      # The test suite clears MYDM_* so a developer's real database is never
+      # touched; this opt-in name is the one it uses (and empties per test).
+      TALECAST_TEST_DATABASE_URL: postgresql+psycopg://talecast:talecast@localhost:5432/talecast
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.13'
+      - name: Install the hosted dependencies
+        run: python -m pip install --upgrade pip -r web/requirements-hosted.txt flask-cors pytest
+      - name: Migrations up, down and up again
+        working-directory: web
+        run: |
+          python -m alembic upgrade head
+          python -m alembic downgrade base
+          python -m alembic upgrade head
+      - name: Auth and campaign tests on Postgres
+        run: >-
+          python -m pytest -q
+          web/tests/test_auth.py
+          web/tests/test_campaign_files.py
+          web/tests/test_campaign_routes.py
+          web/tests/test_campaign_settings.py
+
+  web-docker:
+    # The hosting image (D26): it must build, and the site inside must answer
+    # /healthz on a throwaway SQLite file. Nothing is pushed.
+    name: web / docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: docker build
+        run: docker build -f web/Dockerfile -t talecast-web:ci .
+      - name: /healthz answers 200
+        run: |
+          docker run -d --name talecast-ci -p 5591:5000 \
+            -e MYDM_DATABASE_URL=sqlite:////data/web/mydm.db talecast-web:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5591/healthz; then exit 0; fi
+            sleep 1
+          done
+          docker logs talecast-ci
+          exit 1
+      - name: Remove the container
+        if: always()
+        run: docker rm -f talecast-ci || true
