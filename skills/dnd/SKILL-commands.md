@@ -11,12 +11,14 @@ Full step-by-step procedures for all `/dm:dnd` slash commands. Load this file at
 ---
 
 ## `/dm:dnd new <campaign-name> [theme]`
+> **Campaigns made on the Talecast site skip this command.** The site creates the folder with a `## Table Settings` section in `state.md`; the first `/dm:dnd load` builds the world from it (steps 6–13 below, taking Tone, Setting and Story focus from Table Settings instead of asking). See SKILL.md "Table Settings".
+
 1. **Session setup — call `AskUserQuestion`** with **two questions**:
 
    **Q1 *"Display & input mode?"***
    - `No display` → continue without display.
-   - `Display (local)` → `bash ${CLAUDE_SKILL_DIR}/display/start-display.sh`, print URL, set `_display_running = true`, then `python3 ${CLAUDE_SKILL_DIR}/display/push_stats.py --clear`.
-   - `Display (LAN)` → `bash ${CLAUDE_SKILL_DIR}/display/start-display.sh --lan`, print both URLs, set `_display_running = true`, then `--clear` as above.
+   - `Display (local)` → `python ${CLAUDE_SKILL_DIR}/display/start_display.py`, print URL, set `_display_running = true`, then `python ${CLAUDE_SKILL_DIR}/display/push_stats.py --clear`.
+   - `Display (LAN)` → `python ${CLAUDE_SKILL_DIR}/display/start_display.py --lan`, print the TV and phone URLs it prints, set `_display_running = true`, then `--clear` as above.
    - `Display + autorun (LAN)` → as **Display (LAN)**, and write `autorun: true` to `state.md → ## Session Flags`.
 
    **Q2 *"Dice rolls?"*** — set how PC d20s are handled (see SKILL.md "Dice convention"):
@@ -31,7 +33,7 @@ Full step-by-step procedures for all `/dm:dnd` slash commands. Load this file at
 4. Copy and populate templates from `${CLAUDE_SKILL_DIR}/templates/` — state.md, world.md, npcs.md, session-log.md. The state.md header keeps the `**Ruleset:**` field set in step 2.
 5. Ask: **party size** and **starting level**
 6. **Tone/Genre Wizard** — present all four in one message:
-   - Tone: `grimdark / dark fantasy / heroic / horror / political / swashbuckling / cosmic`
+   - Tone: `dungeon-crawl comedy (default) / grimdark / dark fantasy / heroic / horror / political / swashbuckling / cosmic` — the comedy writes `story_tone: crawler` to `## Session Flags`; any other tone writes `story_tone: classic`
    - Magic level: `none / low / medium / high`
    - Setting type: `medieval / renaissance / ancient / nautical / underground`
    - Danger level: `lethal / gritty / standard / heroic`
@@ -40,7 +42,7 @@ Full step-by-step procedures for all `/dm:dnd` slash commands. Load this file at
 8. **Three Truths** — one settlement, one nearby threat, one mystery (with clue trail). Write to respective sections in world.md.
 9. **Threat Escalation Arc** — fill the five-stage table in world.md immediately after threat generation. Set current stage to 1. Write `Threat arc stage: 1 — Now` to `state.md → ## World State`.
 10. **2 Factions** — archetype, all fields including current activity. Write to `## Factions` in world.md. Write one-line faction states to `state.md → ## World State`.
-11. **3 NPCs with relationship web** — full entries (role, stats, demeanor, motivation, secret, speech quirk, faction, current goal, schedule, personality axes). Generate all three first, then fill Relationships (every NPC needs ≥2 links to others). Update index table.
+11. **3 NPCs with relationship web** — full entries (role, stats, demeanor, motivation, secret, speech quirk, faction, current goal, schedule, personality axes). Generate all three first, then fill Relationships (every NPC needs ≥2 links to others). Update index table. Give each NPC its own voice (see `/dm:dnd npc` → **Voice**).
 12. **3–5 Quest Seeds** from threat, factions, mystery, NPC motivations. Write to `## Quest Seed Bank` in world.md.
 13. **Dynamic Campaign Arc** — auto-generate the arc from all world data just created. Use Opus for this step. Ask: *"Generate a committed narrative arc? [y/n — recommended]"*
 
@@ -76,8 +78,8 @@ Full step-by-step procedures for all `/dm:dnd` slash commands. Load this file at
 
    **Q1 *"Display & input mode?"***
    - `No display` → continue without display.
-   - `Display (local)` → `bash ${CLAUDE_SKILL_DIR}/display/start-display.sh`, print URL, set `_display_running = true`.
-   - `Display (LAN)` → `bash ${CLAUDE_SKILL_DIR}/display/start-display.sh --lan`, print both URLs, set `_display_running = true`.
+   - `Display (local)` → `python ${CLAUDE_SKILL_DIR}/display/start_display.py`, print URL, set `_display_running = true`.
+   - `Display (LAN)` → `python ${CLAUDE_SKILL_DIR}/display/start_display.py --lan`, print the TV and phone URLs it prints, set `_display_running = true`.
    - `Display + autorun (LAN)` → as **Display (LAN)**, and also write `autorun: true` to `state.md → ## Session Flags`; enter the autorun wait after the recap.
 
    **Q2 *"Dice rolls?"*** — confirm how PC d20s are handled this session (see SKILL.md "Dice convention"). Pre-fill the recommended option from the existing `roll_mode` in `state.md` if present, else `players`:
@@ -85,6 +87,11 @@ Full step-by-step procedures for all `/dm:dnd` slash commands. Load this file at
    - `DM rolls everything openly` → write `roll_mode: auto`. Resolve PC rolls yourself with full math shown.
 
    - (Defaults if the player dismisses: no display, no autorun, `roll_mode: players` — or the existing saved value.)
+   - **Display already running (Talecast site).** The display may already be up from `python start_talecast.py`, with a room code and seated players. Before starting it, run `python ${CLAUDE_SKILL_DIR}/display/start_display.py status`; if it answers, don't run `start_display.py` (that would restart it) — set `_display_running = true` and carry on. The site's Table Settings are already in `state.md`.
+   - **Host notes.** Lines starting `[Host — private, don't narrate this]: …` arrive in `check_input.py` / `autorun_wait.py` output, in front of the next player input. Never read them aloud or send them to the display. They are:
+     - **A joiner** ("<Name> joined as a level 1 …"): their character file is already in `characters/`. Read it, and include them in your next `push_stats.py --replace-players` push (with everyone already in the party), then bring them into the scene.
+     - **A host correction**: a fact the host fixed (where the party is, what was said). Follow it from now on.
+     - **A rating note**: the content rating changed. Follow the newest rating at once.
    - **Session tail replay:** before clearing the display, check if the campaign's `session_tail.json` exists. The campaign-side path is the authoritative one — `~/.claude/dnd/campaigns/<name>/session_tail.json`. **Do NOT read** the legacy/fallback at `${CLAUDE_SKILL_DIR}/display/session_tail.json`; that file may exist from older sessions or other campaigns and will mislead the replay. If the campaign-side file does not exist, skip replay (display starts blank). If it does, read it. After `--clear` and full stats push (step 4 below), replay the tail by sending each entry via the appropriate `send.py` flag. Entry type → flag mapping:
      - `player` key present → `send.py --player <name>` with text via stdin
      - `npc` key present → `send.py --npc <name>` with text via stdin
@@ -124,6 +131,7 @@ Full step-by-step procedures for all `/dm:dnd` slash commands. Load this file at
 
 4. Read SKILL-scripts.md (for script syntax this session)
 5. **Mark this campaign active** (for the autosave hook): write `{"name": "<campaign-name>"}` to `$(python3 ${CLAUDE_SKILL_DIR}/scripts/paths.py runtime-dir)/active-campaign.json`. This is what `autosave_checkpoint.py` reads to know which campaign to checkpoint; a stale marker is harmless. Then read state.md, world.md, npcs.md (index only), and all characters/*.md
+   - **state.md contains `## Table Settings`** (campaigns made on the Talecast site) — read it first and obey it all session. Content rating, then ruleset, then the picked options, then the table's own words; the rating wins over `## Story Tone` and `## DM Style Notes`. If `**Session count:** 0` and `world.md` is still the untouched template, build the world from it now (`/dm:dnd new` steps 6–13, no tone questions). See SKILL.md "Table Settings".
    - **state.md contains `## DM Style Notes`** — read and internalize before narrating anything. These are table-specific calibration patterns that override default DM instincts.
    - **state.md contains `## Glossary`** (tables playing in a language other than English) — use exactly these translations for game terms all session; add a line the first time a new term comes up.
    - **state.md contains `## Pinned Facts`** — read and keep hot for the whole session. These are stable soft facts the table has chosen never to forget (a promise made, a dead relative's name, a house rule, a running joke, a detail the player flagged as mattering). Unlike Live State Flags, they don't change turn-to-turn — they are standing canon. Weave them in when relevant and never contradict one; if a pinned fact is now wrong, correct it via `/dm:dnd pin` rather than silently overriding it. If the section reads *(none pinned yet)*, there's nothing to load.
@@ -259,7 +267,7 @@ Then update `## Faction Moves` in state.md: for each active faction, answer *"wh
 
 1. Verify the campaign-side file exists and is non-empty:
    ```bash
-   bash ${CLAUDE_SKILL_DIR}/display/verify_tail.sh <campaign-name>
+   python ${CLAUDE_SKILL_DIR}/display/verify_tail.py <campaign-name>
    ```
    The script returns 0 if the tail is healthy (non-empty + valid JSON list), 1 if missing/empty/corrupt. If it returns 1, the tail is unsafe to rely on for next session's replay — **write a canonical replacement directly to the campaign path** with this session's 5–8 most important narrative beats as a JSON list of `{"text": "...", "_camp": "<name>"}` entries (no display call needed; the display may already be dead). Use the `${CLAUDE_SKILL_DIR}/display/write_canonical_tail.py` helper.
 2. Also write `~/.claude/dnd/campaigns/<name>/session-tail.md` (human-readable snapshot — companion to the JSON, used as fallback during /dm:dnd load if JSON read fails).
@@ -333,7 +341,7 @@ If `graph.json` doesn't exist yet for this campaign, skip the sweep entirely (no
       iv. Update `steering_notes` for the next outstanding beat with the *consequence shape* expected, not the specific event.
    f. **Tail verification (added 2026-05-01):** before killing the display, verify the campaign-side `session_tail.json` is healthy:
       ```bash
-      bash ${CLAUDE_SKILL_DIR}/display/verify_tail.sh <campaign-name>
+      python ${CLAUDE_SKILL_DIR}/display/verify_tail.py <campaign-name>
       ```
       Exit 0 = healthy. Exit 1 = missing/empty/corrupt → write a canonical replacement to `~/.claude/dnd/campaigns/<name>/session_tail.json` from session context (5–8 entries, each `{"text": "...", "_camp": "<name>"}`) BEFORE the display kill — once the display is dead, only the file matters. The display's own `_persist_tail` has skip-on-empty + atomic-write guards, but the backstop ensures a worst-case file state is impossible.
 2. Stop the display (always — even if `_display_running` was unclear):
@@ -341,7 +349,7 @@ If `graph.json` doesn't exist yet for this campaign, skip the sweep entirely (no
    kill $(cat ${CLAUDE_SKILL_DIR}/display/app.pid 2>/dev/null) 2>/dev/null
    rm -f ${CLAUDE_SKILL_DIR}/display/app.pid
    ```
-3. **Post-kill tail re-verification:** run `verify_tail.sh` once more after the kill. If it now reports unhealthy (file got truncated by a final write race), restore from the canonical version written in step 1f.
+3. **Post-kill tail re-verification:** run `verify_tail.py` once more after the kill. If it now reports unhealthy (file got truncated by a final write race), restore from the canonical version written in step 1f.
 
 ---
 
@@ -372,7 +380,7 @@ Use the Python launcher on every platform — it runs with whatever interpreter 
 ---
 
 ## `/dm:dnd doctor [--deep]`
-The table check before players arrive: `python ${CLAUDE_SKILL_DIR}/scripts/doctor.py [--deep]`. It checks Python, Flask / flask-cors / PyYAML, the 2014 and 2024 datasets (spell and feature counts), the voice key and whether the running display can use it, the display on localhost and on the LAN address phones use, the Windows firewall rule for port 5001, and the `claude` CLI DM Help needs (`--deep` asks it for a one-word reply to prove it is signed in). Relay each `!` / `✗` line with its `→` fix. Never run a fix that changes a system or security setting (the firewall rule) yourself — show the command for the user to run.
+The table check before players arrive: `python ${CLAUDE_SKILL_DIR}/scripts/doctor.py [--deep]`. It checks Python, Flask / flask-cors / PyYAML, the 2014 and 2024 datasets (spell and feature counts), the voice key and whether the running display can use it, the display on localhost and on the LAN address phones use, the Windows firewall rules for ports 5000 and 5001, and the `claude` CLI DM Help needs (`--deep` asks it for a one-word reply to prove it is signed in). Relay each `!` / `✗` line with its `→` fix. Never run a fix that changes a system or security setting (the firewall rule) yourself — show the command for the user to run.
 
 ---
 
@@ -422,7 +430,7 @@ Default to `Step by step` if the question is dismissed. Either path lands in the
 4. Run `character.py calc --race <race> [--subrace <subrace>]` with the BASE ability array. **It applies the racial bonuses itself** and prints base / race / final, along with every secondary stat — do not add racial bonuses by hand first, and do not omit `--race`. An unknown race exits non-zero rather than applying nothing, so a typo cannot produce a sheet quietly missing its bonuses. `lookup.py race <name>` has the full entry (bonuses, traits, speed, languages) if the player wants to read it. **In a 2024 campaign the increase comes from the background instead:** run `character.py calc --background <acolyte|criminal|sage|soldier> --background-asi STR=2,CON=1` (or `+1/+1/+1`) and no `--race`; it checks the increase is one the background allows and prints base / background / final. Add `--armor <srd-armor-index> [--shield]` (or `--armor none`) for the Armor Class.
 5. Ask: Fighting Style (Fighter/Paladin/Ranger), spells (if caster)
 6. Assign starting equipment per class + background
-7. Write to `characters/<name>.md` using `templates/character-sheet.md`; set `## Campaign History → Origin campaign`
+7. Write to `characters/<name>.md` using `templates/character-sheet.md`; set `## Campaign History → Origin campaign`. Give the character its voice (no NPC ever gets it): `python ${CLAUDE_SKILL_DIR}/display/cast.py voices --free -c <campaign>`, pick the free voice that fits the character, and `python ${CLAUDE_SKILL_DIR}/display/cast.py set -c <campaign> --pc "<Name>" <voice>`.
 8. Add to `state.md` party line
 9. Mirror to global roster: `cp characters/<name>.md ~/.claude/dnd/characters/<name>.md`
 10. Run supplemental builder to fetch any non-SRD spells/features the character uses:
@@ -442,7 +450,7 @@ Read `characters/<name>.md`, display cleanly. If name omitted and one character 
 Bring a player's D&D Beyond character in, and catch sheet problems before the session rather than mid-fight.
 1. Run `python ${CLAUDE_SKILL_DIR}/scripts/ddb_import.py "<url>" --ruleset <campaign ruleset>`. It reads the character service's JSON, which answers only for characters whose sharing is **Public** (Character → Manage → Sharing). On exit 2, tell the player exactly that, or open the JSON URL it prints in the browser (signed in), save it as a `.json` file, and pass the file.
 2. Read every `!` line to the player with its `→` fix — unequipped armor (D&D Beyond shows AC 10), no spells prepared, Weapon Mastery for a weapon they don't carry, a 2014 background on a 2024 character, an unfinished sheet. Ask them to fix it on D&D Beyond and run the import again; don't silently "correct" their sheet.
-3. Write the character file from the summary through the normal `/dm:dnd character new` sheet format (`templates/character-sheet.md`), using `--json` output for the numbers. Note "Imported from D&D Beyond <id>" at the top.
+3. Write the character file from the summary through the normal `/dm:dnd character new` sheet format (`templates/character-sheet.md`), using `--json` output for the numbers. Note "Imported from D&D Beyond <id>" at the top. Then give it a voice: `python ${CLAUDE_SKILL_DIR}/display/cast.py voices --free -c <campaign>`, pick the free voice that fits the character, and `python ${CLAUDE_SKILL_DIR}/display/cast.py set -c <campaign> --pc "<Name>" <voice>`.
 Only fall back to reading the sheet page in the browser when neither the URL nor a saved file works.
 
 ---
@@ -451,7 +459,7 @@ Only fall back to reading the sheet page in the browser when neither the URL nor
 1. Find character sheet: `from:<campaign>` specified → that campaign's characters/; otherwise check global roster `~/.claude/dnd/characters/<name>.md`; if neither → search all campaigns, list matches, ask.
 2. Show summary (level, XP, HP, key inventory) and ask: *"Import at current level [X], or level up before starting?"*
    - As-is → copy directly; Level up first → run `/dm:dnd level up` on source sheet
-3. Copy to current campaign's `characters/<name>.md`. Update: Campaign, Last Updated, Previous campaigns, Death Saves (reset).
+3. Copy to current campaign's `characters/<name>.md`. Update: Campaign, Last Updated, Previous campaigns, Death Saves (reset). If its voice is missing or another character or an NPC in this campaign already has it, give it a new one: `python ${CLAUDE_SKILL_DIR}/display/cast.py voices --free -c <campaign>`, pick the free voice that fits the character, and `python ${CLAUDE_SKILL_DIR}/display/cast.py set -c <campaign> --pc "<Name>" <voice>`.
 4. Optionally ask about equipment adjustment for new setting.
 5. Add to `state.md` party line. Update global roster.
 6. Run supplemental builder for any non-SRD entries:
@@ -493,6 +501,8 @@ Only fall back to reading the sheet page in the browser when neither the URL nor
 - Existing → read full entry from npcs-full.md (search by name), portray in character with voice/quirk
 - New → generate full entry: role, CR-appropriate stats, demeanor, motivation, secret, speech quirk, faction (or "independent"), current goal, schedule, all four personality axes, ≥2 relationships to existing NPCs. Default attitude neutral. Append full entry to npcs-full.md; add one-line summary row to npcs.md index.
 
+  **Voice (every NPC has its own):** run `python ${CLAUDE_SKILL_DIR}/display/cast.py voices --free -c <campaign>`, pick the free voice that best fits the NPC (accent, sex, age, temperament), and write it with `python ${CLAUDE_SKILL_DIR}/display/cast.py set -c <campaign> --npc "<Name>" <voice>`. The voice lives on the NPC's `- **Voice:**` line in its `### Name` section of **npcs.md** (not npcs-full.md), which is where the display reads it. It refuses the narrator's voice, any player character's and any voice another NPC holds. If an NPC speaks before it has a voice, the display gives it the next free one and writes it to npcs.md; change it the same way if it doesn't fit.
+
   **Name uniqueness check (added 2026-05-07):** before generating, run `python3 ${CLAUDE_SKILL_DIR}/scripts/name_registry.py check "<proposed-name>"`. If duplicate (exit 1), surface the prior use to the DM and offer either: (a) proceed with the duplicate (some scenarios want recurring names — a Voss reference can be deliberate); or (b) regenerate with a different name. Whichever path is chosen, after the NPC is added to npcs.md / npcs-full.md, call `name_registry.py add --name "<name>" --type npc --campaign <name> --session <current>` to record the entry.
 
   When **/dm:dnd new** generates a batch of NPCs during world-gen, run the check on each generated name in the same loop: if duplicate, regenerate that name (re-prompt the LLM with the prior name added to a "do-not-pick" exclusion list). After world-gen completes, batch-call `name_registry.py add` for every accepted NPC.
@@ -512,7 +522,7 @@ Run `scripts/dice.py <notation>`. Display output verbatim. Examples: `d20`, `2d6
 
 ## `/dm:dnd combat start`
 1. Identify combatants; collect name, DEX mod, HP, AC, type (pc/npc) for each.
-2. Run `combat.py init '<JSON>'` — auto-roll initiative for every combatant including PCs. Display tracker and per-combatant roll breakdown.
+2. Run `combat.py init '<JSON>'` — auto-roll initiative for every combatant including PCs. Display tracker and per-combatant roll breakdown. It also sends the turn order to the display, which switches the TV to combat mode — no separate push.
 3. Send initiative to display:
    ```bash
    python3 ${CLAUDE_SKILL_DIR}/display/send.py << 'DNDEND'
@@ -521,13 +531,9 @@ Run `scripts/dice.py <notation>`. Display output verbatim. Examples: `d20`, `2d6
    Turn order: [Name] → [Name] → ...
    DNDEND
    ```
-4. Push turn order to stats sidebar:
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/display/push_stats.py --turn-order '{"order":[...],"current":"FirstName","round":1}'
-   ```
-5. Save STATE_JSON to `state.md` under `## Active Combat`.
-6. Step through turns using the per-turn sequence (in SKILL.md Active DM Mode).
-7. On combat end: update HP in character sheets, clear `## Active Combat`, `push_stats.py --turn-clear`, narrate aftermath, send XP summary, run `tracker.py -c <campaign> clear` (ends encounter conditions and round-long effects; minute/hour effects, exhaustion and petrification stay).
+4. Save STATE_JSON to `state.md` under `## Active Combat`.
+5. Step through turns using the per-turn sequence (in SKILL.md Active DM Mode).
+6. On combat end: HP is already in the character sheets when the display ran the fight (every hit went through `changes` in the turn call); without the display, update HP in character sheets. Then clear `## Active Combat`, run `combat.py end` (with a battle map up: `combat.py end --clear-map -c <campaign>`, which also deletes the map; the turn order clears and the TV leaves combat mode), narrate aftermath, send XP summary, run `tracker.py -c <campaign> clear` (ends encounter conditions and round-long effects; minute/hour effects, exhaustion and petrification stay).
 
 **XP awards** go in the final display send:
 ```bash
@@ -548,7 +554,7 @@ DNDEND
 Rests run on in-game time. `calendar.py rest` advances the clock **and** the tracker's timed effects by the same hour or eight hours, so an 8-hour Mage Armor survives a short rest and is spent by a long one. Without a calendar, use `tracker.py -c <campaign> rest short|long` instead. Neither wipes effects — **do not run `tracker.py clear` for a rest**; it is for the end of an encounter.
 
 **Short (1 hour):**
-1. Ask how many Hit Dice the player spends. Resolve them with `character.py hitdie --die d<N> --con-mod <M> --hp <cur> --max-hp <max> --remaining <R> --count <K> -c <campaign>` — each die heals its roll + CON mod (never below 0 in 2014, 1 in 2024), HP stops at max, and it refuses a character at 0 HP or with no dice left. Update HP, push `push_stats.py --player NAME --hp`, and `--hit-dice-use` once per die.
+1. Ask how many Hit Dice the player spends. Resolve them with `character.py hitdie --die d<N> --con-mod <M> --hp <cur> --max-hp <max> --remaining <R> --count <K> -c <campaign>` — each die heals its roll + CON mod (never below 0 in 2014, 1 in 2024), HP stops at max, and it refuses a character at 0 HP or with no dice left. With the display running, send the result as `changes` in the turn call — `{"name": NAME, "heal": <healed>}` and `{"name": NAME, "hit_dice": -<K>}` — which updates the sheet and every screen; without it, update HP and remaining Hit Dice in the sheet.
 2. Note class features that recharge (e.g. Second Wind → `push_stats.py --player NAME --second-wind true`).
 3. Advance time: `calendar.py -c <campaign> rest short`
 

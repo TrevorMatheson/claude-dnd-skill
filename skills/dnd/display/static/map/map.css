@@ -1,0 +1,148 @@
+/* The battle-map board (static/map/board.js): tiles on a canvas, a fog
+   canvas over them, tokens as DOM discs, and an SVG layer for spell areas
+   and attack sprites. Uses the theme tokens from tokens.css. */
+
+.map-board { position: absolute; }
+.map-board > canvas, .map-board > img.map-bg, .map-board > .map-tokens, .map-board > svg.map-fx {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+}
+.map-board > img.map-bg { object-fit: fill; }
+.map-board > .map-tokens { pointer-events: none; }
+.map-board > svg.map-fx { pointer-events: none; overflow: visible; z-index: 3; }
+.map-board > canvas.map-fog { z-index: 1; transition: opacity .4s ease; }
+.map-board > .map-tokens { z-index: 2; }
+
+/* Tokens: a disc with an HP ring, initials or a portrait, condition icons
+   and (PCs only) "cur/max" under it. */
+.bm-token {
+  position: absolute; left: 0; top: 0; will-change: transform;
+  transition: opacity .4s ease;
+}
+.bm-token .ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.bm-token .ring circle { fill: none; stroke-width: 3.2; }
+.bm-token .ring .track { stroke: rgba(20, 14, 8, .85); }
+.bm-token .ring .fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray .4s ease; }
+.bm-token .face {
+  position: absolute; inset: 13%; border-radius: 50%; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--you); color: #1b130a; font-family: var(--f-body); font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .65), inset 0 0 0 1px rgba(0, 0, 0, .35);
+}
+.bm-token.foe .face { background: #c98a7a; }
+.bm-token .face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bm-token .icons {
+  position: absolute; top: -12%; right: -14%; display: flex; gap: 1px; flex-wrap: wrap; justify-content: flex-end;
+  max-width: 120%; line-height: 1;
+}
+.bm-token .icons .ic {
+  min-width: 1.35em; height: 1.35em; padding: 0 .15em; border-radius: .7em;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #4b2763; color: var(--cond); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6);
+}
+.bm-token .hp {
+  position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; z-index: 1;
+  padding: 0 .3em; border-radius: .3em; background: rgba(10, 7, 4, .78);
+  color: var(--ink); font-family: var(--f-body); font-weight: 600; white-space: nowrap; line-height: 1.25;
+}
+.bm-token.down .face { filter: grayscale(1) brightness(.55); }
+/* The current turn: an accent halo outside the HP ring (never over it) and
+   a lift. */
+.bm-token.now { z-index: 2; }
+.bm-token.now::before {
+  content: ""; position: absolute; inset: -14%; border-radius: 50%;
+  border: max(2px, .16rem) solid var(--accent); box-shadow: 0 0 .7rem var(--accent);
+  animation: bm-now 1.6s ease-in-out infinite alternate;
+}
+.bm-token.now .ring, .bm-token.now .face { transform: translateY(-5%); }
+.bm-token.now .face { box-shadow: 0 .45rem .8rem rgba(0, 0, 0, .75), inset 0 0 0 1px rgba(0, 0, 0, .35); }
+@keyframes bm-now { from { opacity: .7; } to { opacity: 1; } }
+/* A phone's own token: a quiet outer ring in the player colour. */
+.bm-token.mine::after {
+  content: ""; position: absolute; inset: -8%; border-radius: 50%; border: 2px dashed var(--you);
+}
+
+/* Spell areas: the squares outlined in the accent, a soft fill, then fade. */
+.map-fx .area rect { fill: var(--accent-soft); stroke: none; }
+.map-fx .area path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; }
+.map-fx .area text {
+  fill: var(--ink); font-family: var(--f-label); font-style: italic; paint-order: stroke;
+  stroke: rgba(0, 0, 0, .85); stroke-width: 4px;
+}
+.map-fx .area { animation: bm-area-in .25s ease-out both; }
+.map-fx .area.leaving { animation: bm-area-out .6s ease-in both; }
+@keyframes bm-area-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bm-area-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* Attack sprites (milestone 2, D15/D16): drawn in code, timed by the
+   --atk-delay / --atk-ms each sprite carries; all under a second. */
+.map-fx .atk .swing, .map-fx .atk .fly, .map-fx .atk .flash, .map-fx .atk .whiff, .map-fx .atk .deflect {
+  animation-duration: var(--atk-ms, 650ms); animation-delay: var(--atk-delay, 0ms);
+  animation-fill-mode: both; animation-timing-function: ease-out; transform-box: view-box;
+}
+/* sword: a blade sweeping an arc over the target */
+.map-fx .sword .blade { fill: #e9e4da; stroke: #5b544a; stroke-width: 1; }
+.map-fx .sword .hilt { fill: #b8863b; }
+.map-fx .sword .trail { fill: none; stroke: rgba(241, 235, 225, .55); stroke-width: 3; stroke-linecap: round; }
+.map-fx .sword .swing { animation-name: bm-sword; transform-origin: 0 0; }
+@keyframes bm-sword {
+  0% { opacity: 0; transform: rotate(-70deg); }
+  15% { opacity: 1; }
+  70% { opacity: 1; transform: rotate(60deg); }
+  100% { opacity: 0; transform: rotate(75deg); }
+}
+/* arrow and bolt: flying from the attacker to the target */
+.map-fx .arrow .shaft { stroke: #d8c3a0; stroke-width: 2.5; stroke-linecap: round; }
+.map-fx .arrow .head { fill: #cfd6dc; }
+.map-fx .arrow .fletch { stroke: #b84a3a; stroke-width: 2; }
+.map-fx .bolt .core { fill: #fff6d8; filter: drop-shadow(0 0 4px #ffd27a) drop-shadow(0 0 10px var(--accent)); }
+.map-fx .bolt .tail { fill: rgba(255, 196, 120, .45); }
+.map-fx .atk .fly { animation-name: bm-fly; animation-timing-function: cubic-bezier(.4, 0, .9, .6); }
+@keyframes bm-fly {
+  0% { opacity: 0; transform: translate(0, 0); }
+  10% { opacity: 1; }
+  85% { opacity: 1; transform: translate(var(--dx), var(--dy)); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)); }
+}
+/* outcomes at the target: a hit flashes, a melee miss whiffs, a shot glances
+   off. Each scales and moves around its own centre (fill-box), never the
+   board's. */
+.map-fx .atk .flash, .map-fx .atk .whiff, .map-fx .atk .deflect { transform-box: fill-box; transform-origin: center; }
+.map-fx .flash circle { fill: rgba(255, 238, 200, .75); }
+.map-fx .flash line { stroke: #fff2c8; stroke-width: 3; stroke-linecap: round; }
+.map-fx .atk .flash { animation-name: bm-flash; }
+/* peaks as an arrow or bolt arrives (85% of its flight) or the blade lands */
+@keyframes bm-flash {
+  0%, 74% { opacity: 0; transform: scale(.3); }
+  86% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+.map-fx .whiff path { fill: none; stroke: rgba(241, 235, 225, .8); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 4 5; }
+.map-fx .atk .whiff { animation-name: bm-whiff; }
+@keyframes bm-whiff {
+  0%, 50% { opacity: 0; transform: translateX(-25%); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(25%); }
+}
+.map-fx .deflect line { stroke: #b9d3ea; stroke-width: 2.5; stroke-linecap: round; }
+.map-fx .deflect .ricochet { fill: none; stroke: rgba(185, 211, 234, .8); stroke-width: 2; stroke-dasharray: 3 4; }
+.map-fx .atk .deflect { animation-name: bm-deflect; }
+/* sparks as the shot arrives (85% of its flight) */
+@keyframes bm-deflect {
+  0%, 80% { opacity: 0; transform: scale(.4) rotate(0deg); }
+  88% { opacity: 1; transform: scale(1) rotate(10deg); }
+  100% { opacity: 0; transform: scale(1.3) rotate(25deg); }
+}
+/* a blade lands mid-sweep, so a melee hit flashes earlier than a shot */
+.map-fx .atk.sword .flash { animation-name: bm-flash-melee; }
+@keyframes bm-flash-melee {
+  0%, 38% { opacity: 0; transform: scale(.3); }
+  50% { opacity: 1; transform: scale(1); }
+  70%, 100% { opacity: 0; transform: scale(1.25); }
+}
+.bm-token.atk-hit.atk-melee .face { animation-name: bm-tok-hit-melee; }
+@keyframes bm-tok-hit-melee { 0%, 38% { filter: none; } 50% { filter: brightness(2.2) saturate(.4); } 70%, 100% { filter: none; } }
+/* the target token itself: a flash on a hit, a dodge on a miss */
+.bm-token.atk-hit .face { animation: bm-tok-hit var(--atk-ms, 650ms) ease-out var(--atk-delay, 0ms) both; }
+@keyframes bm-tok-hit { 0%, 74% { filter: none; } 86% { filter: brightness(2.2) saturate(.4); } 100% { filter: none; } }
+.bm-token.atk-whiff .face, .bm-token.atk-deflect .face { animation: bm-tok-dodge var(--atk-ms, 650ms) ease-out var(--atk-delay, 0ms) both; }
+@keyframes bm-tok-dodge { 0%, 55% { translate: 0 0; } 72% { translate: 12% -6%; } 100% { translate: 0 0; } }

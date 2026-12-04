@@ -1,4 +1,4 @@
-# Roadmap — MyDM (fork of claude-dnd-skill)
+# Roadmap — Talecast (fork of claude-dnd-skill)
 
 Written 2026-11-13 from a full live test on Windows: 2024 rules, a 4-player
 couch setup with a TV display, phones, a Gemini voice, D&D Beyond character
@@ -164,6 +164,12 @@ and is read aloud in full, with characters in distinct voices.
 
 ## Phase 3 — the map follows the action
 
+**Status (2026-11-20):** built as the battle map spec
+(`docs/specs/2026-11-17-battle-map.md`) on `claude/battle-map-bd6cc1`: items
+1–3 are done on `/tv` (positions, the map panel with fog and moves timed to
+narration, text layouts and `maps/` images). Item 4 is dropped: the spec
+stops work on D&D Beyond Maps (D3), and the DM no longer offers it.
+
 D&D Beyond Maps has no API, so everything goes through the browser. That works
 for setting a scene (slowly) but can't keep up with turns. **Recommendation:
 put the live battle map in our own TV display, and treat D&D Beyond Maps as an
@@ -249,3 +255,56 @@ optional mirror.**
 4. Phase 3.1–3.2 (positions and the TV map), then 3.3, with 3.4 only if the
    table still wants D&D Beyond Maps.
 5. Phase 4 alongside, as time allows.
+
+---
+
+## Phase 5 — display overhaul (specced via `/grill-me`)
+
+The foundation (new TV page, panels, combat mode, theme) is specced in
+`docs/specs/2026-11-17-display-foundation.md`. Built through S16 on
+`feat/display-foundation` (2026-11-20): `/tv` and `/layout` run beside the
+old page; S17 (switching `/`) waits on one real game night on `/tv`. The other four are specced too
+(build order follows the dependencies):
+
+1. **Map** — `docs/specs/2026-11-17-battle-map.md` (approved): our own map,
+   fog from line of sight, moves timed to narration; attack sprites as
+   milestone 2. Needs the foundation's `/tv`. Built on
+   `claude/battle-map-bd6cc1` (2026-11-20); the table checks (AC14, AC17)
+   wait on a game night.
+2. **Phone sheet** — `docs/specs/2026-11-18-phone-sheet.md` (approved):
+   `/phone`, automatic resource tracking, tap-to-roll; the Map tab waits for
+   Map milestone 1. Milestone 1 built on `claude/phone-sheet-695cf8`; the
+   table check (a game night on `/phone`) is next.
+3. **Pass the mic** — `docs/specs/2026-11-18-pass-the-mic.md` (approved):
+   hold-to-talk on `/phone`, auto-send with undo, queue, typing always there.
+   Built on `claude/pass-the-mic-3bbf41` (on top of the phone sheet); a real
+   phone test, the AC9 timing run and a game night where players mostly speak
+   are next.
+4. **Scene backgrounds** — `docs/specs/2026-11-18-scene-backgrounds.md`
+   (built on `claude/scene-backgrounds-00cc33`): mood layers plus a picture
+   of the place. The Gemini image trial passed (D17), so pictures are made
+   in the background; the table check (AC11) waits for a game night.
+
+---
+
+## Web app — the Talecast site (`docs/specs/2026-11-29-web-app.md`)
+
+Accounts, characters, campaigns and room codes on the laptop, started with
+the game by `python start_talecast.py` (site :5000, game :5001).
+
+- **Milestone 1 is built** on `feat/web-app` (S1–S18 and S20, 2026-12-03;
+  S19, the hosting-ready extras, is being built alongside): sign-up
+  and sign-in, the quick-build creator with the helper and the details view,
+  12 premades, campaigns with Table Settings and a narrator voice, the
+  one-time import of existing campaigns, Start a session (Resume) with a
+  room code, QR and link, join by code as a member or guest, seats on the
+  game server, the room card on the TV, the response rule and countdown, the
+  Host tab and `/host`, the rating applied at once, and host edits of a
+  member's campaign copy. The Phase 4 and Phase 5 verify passes are done and
+  their findings fixed.
+- **The table check (AC23) is pending:** three friends each make a
+  character, join by code or link, and the host runs the table from the Host
+  tab.
+- **Milestone 2 (S21–S26) is next:** the full Advanced creator, 2014
+  creation, a guest seat to an account, unclaimed characters and "This is
+  mine", an optional tour, and its docs.

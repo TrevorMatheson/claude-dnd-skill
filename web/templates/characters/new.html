@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}New character · Talecast{% endblock %}
+{% block content %}
+<div class="creator-wrap">
+<section class="creator">
+  <nav class="crumbs"><a href="/characters">← My characters</a></nav>
+  <div class="creator-head">
+    <div>
+      <h1 class="page-title">New character</h1>
+      <p class="page-sub">Quick build: pick a class, species and background. Everything else is filled in for you, and you can change any of it under “More choices”. Rules: D&amp;D {{ ruleset }} (SRD 5.2.1). Every choice has a Details button with its full rules.</p>
+    </div>
+    <p class="premade-link"><a class="btn-secondary" href="/characters/premades">Pick a premade instead</a></p>
+  </div>
+  <p class="companion-jump"><a href="#companion">Need ideas? Ask the companion</a></p>
+
+  <div id="creator-errors" class="form-errors" role="alert" hidden></div>
+
+  <form id="creator" class="creator-form" novalidate>
+   <section class="panel creator-basics" style="display: grid; gap: 16px">
+    <label class="field" data-field="name">
+      <span class="field-l">Name</span>
+      <input name="name" maxlength="60" autocomplete="off" placeholder="What do people call you?" value="">
+      <span class="field-err" hidden></span>
+    </label>
+
+    <div class="trio">
+      <div class="field" data-field="class">
+        <label class="field-l" for="f-class">Class</label>
+        <div class="sel-row">
+          <select id="f-class" name="class">
+            {% for k in classes %}<option value="{{ k }}"{% if k == draft['class'] %} selected{% endif %}>{{ k }}</option>{% endfor %}
+          </select>
+          <button type="button" class="details-btn" data-details-kind="class" data-details-field="class" aria-label="Details: Class">Details</button>
+        </div>
+        <span class="field-err" hidden></span>
+      </div>
+      <div class="field" data-field="species">
+        <label class="field-l" for="f-species">Species</label>
+        <div class="sel-row">
+          <select id="f-species" name="species">
+            {% for k in species %}<option value="{{ k }}"{% if k == draft['species'] %} selected{% endif %}>{{ k }}</option>{% endfor %}
+          </select>
+          <button type="button" class="details-btn" data-details-kind="species" data-details-field="species" aria-label="Details: Species">Details</button>
+        </div>
+        <span class="field-err" hidden></span>
+      </div>
+      <div class="field" data-field="background">
+        <label class="field-l" for="f-background">Background</label>
+        <div class="sel-row">
+          <select id="f-background" name="background">
+            {% for k in backgrounds %}<option value="{{ k }}"{% if k == draft['background'] %} selected{% endif %}>{{ k }}</option>{% endfor %}
+          </select>
+          <button type="button" class="details-btn" data-details-kind="background" data-details-field="background" aria-label="Details: Background">Details</button>
+        </div>
+        <span class="field-err" hidden></span>
+      </div>
+    </div>
+   </section>
+
+    <fieldset class="field abil-box panel" data-field="scores">
+      <legend class="field-l">Ability scores</legend>
+      <div class="seg-pick" role="radiogroup" aria-label="How to get your scores">
+        <label><input type="radio" name="ability_method" value="standard" checked><span>Standard array</span></label>
+        <label><input type="radio" name="ability_method" value="point_buy"><span>Point buy</span></label>
+        <label><input type="radio" name="ability_method" value="roll"><span>Roll 4d6</span></label>
+      </div>
+      <div id="method-note" class="method-note"></div>
+      <div id="roll-row" class="roll-row-c" hidden>
+        <button type="button" id="roll-btn" class="btn-secondary">Roll</button>
+        <span id="roll-out" class="roll-out" aria-live="polite"></span>
+      </div>
+      <div id="abil-grid" class="abil-grid"></div>
+      <span class="field-err" hidden></span>
+    </fieldset>
+
+    <details id="more" class="more">
+      <summary>More choices <small>(all filled in already)</small></summary>
+      <div id="more-body" class="more-body"></div>
+    </details>
+
+    <section id="what-you-get" class="wyg" aria-labelledby="wyg-title">
+      <h2 id="wyg-title" class="wyg-title">What you get</h2>
+      <p class="aside wyg-intro">Everything your choices so far give you, and where it comes from. Tap a name for its rules.</p>
+      <div id="wyg-body" class="wyg-body" aria-live="polite"></div>
+      <p class="srd-attr wyg-attr">{{ attribution }}</p>
+    </section>
+
+    <div class="notes-box">
+      <label class="field" data-field="personality">
+        <span class="field-l">Personality <small>(optional)</small></span>
+        <input name="personality" maxlength="{{ personality_max }}" autocomplete="off" placeholder="One line: how do they act?">
+        <span class="field-err" hidden></span>
+      </label>
+      <label class="field" data-field="backstory">
+        <span class="field-l">Backstory <small>(optional)</small></span>
+        <textarea name="backstory" rows="4" maxlength="{{ backstory_max }}" placeholder="A few sentences: where do they come from, and why adventure?"></textarea>
+        <span class="field-err" hidden></span>
+      </label>
+    </div>
+
+    <div class="save-row">
+      <button type="submit" id="save-btn" class="btn-primary">Save character</button>
+      <span id="save-note" class="save-note" aria-live="polite"></span>
+    </div>
+  </form>
+</section>
+
+<div class="side">
+{% with dv_title='Details', dv_intro='Pick or point at a choice to see everything it gives at level 1.' %}{% include "characters/_details_view.html" %}{% endwith %}
+<aside id="companion" class="companion" aria-labelledby="companion-title">
+  <div class="companion-head">
+    <span class="companion-badge" aria-hidden="true">C</span>
+    <div>
+      <h2 id="companion-title" class="companion-title">Companion</h2>
+      <p class="aside companion-intro">A friend at the table with ideas. Its suggestions only change your character when you tap one.</p>
+    </div>
+  </div>
+  <ol id="companion-log" class="companion-log" aria-live="polite">
+    <li class="cmsg cmsg-ai"><p>Hi! Tell me an idea for your character, like “a grumpy dwarf who used to be a baker”, or ask me about any choice.</p></li>
+  </ol>
+  <p id="companion-status" class="companion-status" role="status" hidden></p>
+  <form id="companion-form" class="companion-form">
+    <label for="companion-input" class="visually-hidden">Message the companion</label>
+    <textarea id="companion-input" name="message" rows="2" maxlength="1500" placeholder="Pitch an idea or ask a question"></textarea>
+    <button type="submit" id="companion-send" class="btn-primary">Send</button>
+  </form>
+</aside>
+</div>
+</div>
+<script id="creator-boot" type="application/json">{{ boot|tojson }}</script>
+<script src="{{ url_for('static', filename='site/details-view.js') }}"></script>
+<script src="{{ url_for('static', filename='site/creator.js') }}"></script>
+<script src="{{ url_for('static', filename='site/companion.js') }}"></script>
+{% endblock %}

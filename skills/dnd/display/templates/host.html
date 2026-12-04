@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="dnd-token" content="{{ lan_token }}">
+<meta name="theme-color" content="#14100d">
+<title>DnD — Host controls</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/app_icon_32.png">
+<link rel="stylesheet" href="/static/tv/tokens.css">
+<link rel="stylesheet" href="/static/phone/phone.css">
+</head>
+<!-- The laptop's host controls (web app S17, D38): the same host.js as the
+     Host tab on the campaign owner's phone. Served to loopback only. -->
+<body data-page="host" data-layout="desktop">
+<div class="app">
+  <header class="top">
+    <span class="me">Host controls</span>
+    <span id="conn" class="conn" hidden role="status">Reconnecting…</span>
+  </header>
+  <main class="host-page">
+    <div id="host-body" class="host-body"></div>
+  </main>
+</div>
+<script src="/static/tv/stream.js"></script>
+<script src="/static/phone/host.js"></script>
+</body>
+</html>

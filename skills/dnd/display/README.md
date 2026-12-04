@@ -82,6 +82,159 @@ to the sidebar on load.
 
 ---
 
+## The new TV page (`/tv`, on trial)
+
+The display overhaul's new TV page runs beside the old one while it is on
+trial. Nothing about the old page (`/`) changes until one real game night
+has run on `/tv` with no fallback; then `/` switches and the old page stays
+at `/old` (phones keep it via `?char=`).
+
+| Page | Open it on | What it is |
+|---|---|---|
+| `/tv` | the TV | Story feed with narration typed in step with its voice, two side panels (party, turn order, battle map, quests, world clock), combat layouts with the map and a turn bar, reconnect catch-up |
+| `/phone?char=<name>` | each player's phone or laptop | The new player page: **Play** (Send, hold-to-talk mic, the "Waiting on …" banner, the DM's roll requests, dice), **Sheet** (the character sheet, kept up to date from the character file; tap a skill, save or attack to roll; Cast and Use go to the DM; a small pencil edits HP, slots, hit dice, items, gold, conditions and notes) and, in combat, **Map**. A narrow touch screen gets tabs, a wider one gets Play and Sheet side by side; the "Desktop / Phone version" switch overrides it per device. A write that can't reach the server shows **Not sent** with Retry and is never sent later on its own. |
+| `/layout` | this laptop (localhost only) | Layout presets and panels, the combat/story override, and **Voices**: narrator, NPC engine (Kokoro only, or Gemini falling back to Kokoro), volume, speed, "Read player actions aloud", the Gemini quota note, and the cast list |
+
+Settings are saved per campaign in `<campaign>/display.json`. Voices live
+with the characters: `- **Voice:**` in each NPC's `npcs.md` section and under
+`## Identity` in each character file. Every NPC gets its own Kokoro voice
+(the display assigns a free one if an NPC speaks without one, and blends two
+once the ~28 voices run out); no NPC ever shares the narrator's or a player
+character's voice. From the terminal:
+
+```bash
+python $DISPLAY/cast.py voices --free -c <campaign>           # free voices by accent and sex
+python $DISPLAY/cast.py set -c <campaign> --npc "Name" bf_emma
+python $DISPLAY/cast.py set -c <campaign> --pc  "Name" am_liam
+```
+
+## Sessions, seats and room codes (Talecast site)
+
+`python start_talecast.py` (repo root) starts this server on :5001 beside the
+Talecast site on :5000. The site drives a code session here; with no session
+the display behaves exactly as before.
+
+- **Session** (`seats.py`): the site's **Start a session** sends a signed
+  `/session/start` with the room code, campaign folder, site URL, host and
+  response rule. `GET /session` says whether one is running; `/session/end`
+  closes the code and drops every seat. It is kept in the runtime folder's
+  `session.json`, so a restart keeps it. Site-to-game commands are signed with
+  the shared secret (`.mydm_secret`, or `MYDM_SHARED_SECRET`) and last 30 s
+  (`seat_ticket.py`).
+- **Seats**: a player who joins on the site gets a 60-second, single-use
+  ticket in `/phone?ticket=…`. Redeeming it seats them as that character with
+  a `mydm_seat` cookie: the same seat after a reload, no Approve/Deny card on
+  the TV, and nobody else can act as that character. A removed player stays
+  out until the next session.
+- **Host notes** (`host_notes.py`): a mid-session joiner, a rating change
+  (`/session/note`) or a host correction becomes a private line,
+  `[Host — private, don't narrate this]: …`, printed by `check_input.py` and
+  `autorun_wait.py` in front of the next player input. Never broadcast.
+- **Host routes**: `/host` (the laptop's host controls, loopback only), and
+  `/host/replay`, `/host/pause`, `/host/correction`,
+  `/host/seats/<id>/remove`, `/host/end`. They answer 403 unless the caller is
+  the host's seat or the laptop. The owner's phone shows them as a **Host**
+  tab; rewind uses the existing `/rewind`.
+- **Response rule**: outside combat, the DM carries on once everyone (or at
+  least N players) has sent. With a time limit (30–300 s), the first ready
+  action starts a countdown shown in the "Waiting on …" banner, and only ready
+  actions go when it runs out. In combat, the current player's Send alone
+  ends the turn and there is no countdown.
+- **Room card on the TV**: while a session runs, `/tv` shows "Join the game"
+  with the code, a QR code and the short join link in the bottom-right
+  corner. It hides when the session ends, and moves no panel.
+
+## The battle map on `/tv`
+
+In a fight with a map, `/tv` shows it in the combat column (or a Tactical
+side panel). Claude keeps positions in `<campaign>/battlemap.json` through
+`combat.py map/place/move/hide/reveal/fog`; the TV draws:
+
+- **Tiles from the text layout** (`#` wall, `.` floor, `~` rough ground,
+  `T` obstacle, `D` door) — stone floor, walls, plank doors, crates — or
+  translucent over an image from the campaign's `maps/` folder. The whole
+  map always fits its area (at most 30×20 squares, never panned or zoomed).
+- **Tokens** with an HP ring, initials or a portrait (`place … --portrait
+  maps/tokens/x.png`), condition icons and the current turn's halo. PCs show
+  exact HP; monsters only healthy, bloodied or near death.
+- **Fog from the PCs' line of sight**: dark where no PC can see, dim where
+  one saw earlier, clear where one sees now. A monster appears only once a
+  PC could see it; a hidden token (`hide`) is never sent to any screen.
+  Claude can `fog reveal|hide|auto` a rectangle by hand.
+- **Moves and spell areas timed to the story**: in a `send.py --turn`, a
+  block's `moves` slide when that block starts playing, and its `area`
+  outlines the squares for 3 s. A reloaded or backgrounded TV jumps to the
+  current state and replays nothing.
+
+The shared map code lives in `static/map/` (`board.js`, `los.js`, `fx.js`,
+`map.css`), so the phone's Map tab can reuse it later.
+
+### Scene backgrounds on `/tv`
+
+The TV background has two layers. The **mood layer** is always there: each
+scene type (inn, crypt, forest, town, …) has its own animated mix of fog,
+embers, rain, light shafts and so on, and it crossfades when the scene
+changes. Under it sits a **picture of the place** the party is in, darkened
+and softened behind the narration so the text stays readable (the page
+measures it and dims more if needed). In combat the map's area stays plain
+and the picture shows only behind the narration column.
+
+- **Where pictures come from.** When a turn names a place (`"location"` in
+  `send.py --turn`, see SKILL.md), the display looks in
+  `<campaign>/scenes/` for a picture named after it: `The Flooded Crypt.jpg`,
+  `the-flooded-crypt.png` and so on (png, jpg, jpeg or webp). A picture you
+  drop there always wins. If there is none, Gemini makes one in the
+  background on the voice's key (one image request per new place, made once
+  and kept as `scenes/<place>.png`), and it fades in when ready; the
+  narration never waits. `"renew": true` in the location remakes a picture
+  the display made (never yours).
+- **Settings.** `/layout` → *Scene pictures*: turn picture-making on or off
+  for the campaign (on by default when a key exists) and the art style.
+- **When pictures can't be made** (turned off, no key, Gemini's image quota
+  used up, or an error), the TV just shows the mood layer, and only the
+  laptop page says why.
+- **Older campaigns** with no `scenes/` folder show the mood layer until a
+  picture is made or dropped in.
+- **Trying image generation on your key** (dry run by default; `--send`
+  spends one image request per picture):
+
+```bash
+python $DISPLAY/scene_trial.py                 # print the requests, make none
+python $DISPLAY/scene_trial.py --send          # make the six sample places
+python $DISPLAY/scene_trial.py list-models     # image models the key can use (no quota)
+```
+
+## Pass the mic (speaking from a phone)
+
+On `/phone`, the button under the Send box is the mic. **Hold it and talk, let
+go to send.** Swipe up while holding to lock it on for a long speech, then tap
+to end. What you said shows for about 3 seconds with **Edit** and **Cancel**,
+then goes to Claude like a typed action; if the speech model wasn't sure (or
+heard nothing), the words wait in the box for you to check and press Send.
+One person talks at a time: while Mira has the mic, everyone else's button says
+"Mira is talking", holding it anyway puts you next in line, and your phone
+buzzes when it's your turn (Android; iPhones don't buzz from a web page). A
+mic held over 60 seconds is released. On `/tv` a "🎙 Mira" badge shows who's
+talking and who's next, and the narration drops to about 30% volume until she
+lets go. Typing works in every state.
+
+- **Install:** `pip install faster-whisper` (once). Without it the phones say
+  speech is off and everyone types. The first start downloads the model
+  (small.en, about 480 MB).
+- **Phones need https for the mic.** Browsers only let a page use the
+  microphone over a secure link. On plain `http://<LAN IP>` the button says
+  so and typing still works. Start the display with `--tls`
+  (`start-display.sh`; see `setup_tls.py`) to use the mic from phones.
+- **Speed:** a 5-second sentence should come back in about 2 seconds. With
+  `DND_STT_DEVICE` unset it starts on the CPU and moves to the GPU once Kokoro
+  shows CUDA works; if clips stay slow it drops from small.en to base.en once.
+  `DND_STT_DEVICE=cpu|cuda` and `DND_STT_MODEL=base.en|small.en|…` override it;
+  `auto` now means the same as unset (no GPU unless Kokoro runs on CUDA).
+  A clip that takes over 8 seconds falls back to typing with what was heard.
+- **Check the speed on your PC:** `python stt_timing.py` (reads a sentence with
+  the local Kokoro voice) or `python stt_timing.py --clip my-sentence.m4a`.
+  A running display also reports its last clips in `/health` under `stt`.
+
 ## How it works
 
 | Component | Role |
@@ -94,6 +247,13 @@ to the sidebar on load.
 | `dm_help.py` | One-shot hint fired by the ◈ DM Help button on the display |
 | `audio.py` | Scans narration for SFX triggers; serves synthesized WAV files to browsers |
 | `index.html` | Typewriter rendering, sky canvas, particle system, CSS gradient crossfades |
+| `templates/tv.html`, `static/tv/` | The new TV page (`/tv`) |
+| `templates/phone.html`, `static/phone/` | The new player page (`/phone`); `talk.js` is Pass the mic (hold to talk) alone; `stt.py` is speech-to-text, `stt_timing.py` times it |
+| `sheet.py` | Reads a character file into sections for `/phone`, and applies resource changes to it as differences |
+| `sheet_notes.py` | Players' hand edits, read to the DM before the next input (`[Sheet] Havoc: −7 HP (12→5)`) |
+| `templates/layout.html`, `static/layout/` | The laptop's layout and voices page (`/layout`) |
+| `cast.py` | Who speaks in which voice (NPCs, player characters, narrator) |
+| `display_config.py` | Per-campaign `display.json` (layout and voice settings) |
 
 ### Scene detection
 

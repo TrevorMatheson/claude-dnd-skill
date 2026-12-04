@@ -1,4 +1,4 @@
-# Unofficial D&D Claude Dungeon Master
+# Talecast — an unofficial D&D DM for Claude Code
 ### *with Cinematic Display Companion — Couch Co-op Edition*
 > **Ruleset:** D&D 5e — **2014 (SRD 5.1)** by default; **2024 (SRD 5.2)** opt-in per campaign. Choose at `/dm:dnd new` time; legacy campaigns are auto-prompted to migrate (with backup) on first load. See the [Ruleset section](#ruleset) for mechanic differences and dataset details.
 
@@ -8,7 +8,7 @@
 
 > Claude runs the game. You play. The TV shows the story. Your phone is your controller.
 
-An unofficial D&D 5e (2014 ruleset / SRD 5.1) Dungeon Master skill for [Claude Code](https://claude.ai/code) — persistent campaigns, full 5e mechanics, and an optional cinematic display companion that streams typewriter narration, dice rolls, and live character stats to any screen — TV via Chromecast, tablet, phone, or second monitor — while players submit their actions from a phone or tablet.
+An unofficial D&D 5e (2014 ruleset / SRD 5.1) DM skill for [Claude Code](https://claude.ai/code) — persistent campaigns, full 5e mechanics, and an optional cinematic display companion that streams typewriter narration, dice rolls, and live character stats to any screen — TV via Chromecast, tablet, phone, or second monitor — while players submit their actions from a phone or tablet.
 
 Built for groups who want a real DM experience without needing one at the table.
 
@@ -77,7 +77,8 @@ If you're on Claude Code, you're in the right place.
 - <img src="skills/dnd/display/icons/spellbook.png" height="18"> **SRD spell/feature lookup** — click any spell or feature name in a character sheet to view its full description; bundled 5e dataset with supplemental entries for non-SRD content (Xanathar's, Tasha's, subclass features); wikidot fallback link shown for anything not in the local data
 - <img src="skills/dnd/display/icons/crystal_ball.png" height="18"> **DM Help button** — click the ◈ button on the display for an on-demand contextual hint or warning; generated from the current scene without per-turn token overhead
 - <img src="skills/dnd/display/icons/potion.png" height="18"> **Tutor / learning mode** — enable per-session for automatic hint blocks after every scene, decision point, and roll; ideal for players new to D&D
-- <img src="skills/dnd/display/icons/chat.png" height="18"> **Spoken narration** — tap the speaker on any narration block to hear it read aloud. With a Google AI Studio key in `GEMINI_API_KEY` it uses Gemini TTS, and each clip is cached on disk so replaying a block makes no second request; without one it falls back to the browser's own speech synthesis, so narration audio works with no key, no account setup and no cost. The fallback is not necessarily offline — Chrome and Edge synthesize their best voices on the vendor's servers — but nothing is configured, billed, or sent to Gemini
+- <img src="skills/dnd/display/icons/chat.png" height="18"> **Spoken narration** — with a Google AI Studio key in `GEMINI_API_KEY`, the TV reads each narration block aloud in a Gemini voice, and each clip is cached on disk so replaying a block makes no second request. The display checks the key when it starts (without spending any of the key's quota). If there is no key, the key is rejected or the free daily quota runs out, the voice is off and narration is text only — every screen says why, and the voice comes back on by itself when the key is fixed or the quota resets. Rolls are never read aloud.
+- **Pass the mic** — a player taps **Talk** on their phone, says their move, and taps again; this PC turns the recording into text (local Whisper, nothing leaves the PC) and it lands in their action box to check and Stage. One player talks at a time, and the other phones show who has the mic. Install it with `pip install faster-whisper` — the first start downloads the speech model (`small.en`, about 480 MB; set `DND_STT_MODEL=base.en` for a faster, smaller one). Without it there is no Talk button and typing works as before. Phones only allow the microphone on an `https://` page (or `localhost`), so over the LAN start the display with `--tls`.
 - <img src="skills/dnd/display/icons/focus.png" height="18"> **Browser-side sound effects** — 12 SFX types synthesized on demand via numpy and played through Web Audio API; works on any device with the tab open, including phones over LAN
 - <img src="skills/dnd/display/icons/dragon.png" height="18"> **Couch co-op** — multiple characters, shared display, turn order visible to everyone in the room
 - <img src="skills/dnd/display/icons/attack.png" height="18"> **Combat tracker** — auto-rolled initiative, `▶` turn pointer, HP bars, inline dice math sent to display
@@ -140,6 +141,52 @@ pip3 install flask flask-cors numpy cryptography
 > over device pairings / TLS certs and retire the old install:
 > `python3 <plugin>/skills/dnd/scripts/migrate_v1_to_v2.py`. Full guide:
 > **[MIGRATING.md](MIGRATING.md)**.
+
+---
+
+## Talecast: the site and the game
+
+Talecast adds a website on your laptop for accounts, characters, campaigns and
+room codes, beside the game (the TV and the phones). Install everything once
+from the repo folder, then start both:
+
+```bash
+pip install -r requirements.txt
+python start_talecast.py              # the site and the game, reachable from phones on this network
+python start_talecast.py --no-lan     # this computer only
+python start_talecast.py status       # are both up?
+python start_talecast.py stop
+```
+
+- The site runs on port **5000** and the game on port **5001**. They are
+  separate processes, so stopping the site never stops a running game.
+- On Windows, phones need an inbound firewall rule for **both** ports.
+  `python skills/dnd/scripts/doctor.py` checks the rules and prints the
+  command to add a missing one (run it yourself in an administrator terminal).
+- On macOS, port 5000 is taken by the AirPlay Receiver; set `MYDM_PORT` to
+  use another port for the site.
+
+### Your first game
+
+1. Open `http://localhost:5000` and **sign up**.
+2. **Make a character**: build one (the helper can suggest ideas) or pick a
+   premade.
+3. **Create a campaign** and shape it: tone, story focus, content rating,
+   narrator voice and the response rule.
+4. On the campaign page, press **Start a session** (Resume). The session page
+   shows a room code, a QR code and a share link, the TV address, and the
+   line to run in Claude Code.
+5. **Players join** from their phones: type the code at `/join`, scan the QR
+   code, or open the link. They sign in or join as a guest, pick a character
+   (their own or a premade), and land on their phone page already seated.
+   Open the TV address on the TV; it shows the code too.
+6. In Claude Code, run **`/dm:dnd load <folder>`** with the folder name the
+   session page shows. The DM picks up the settings and the party.
+7. **Host from the Host tab.** The campaign owner's phone has a fourth tab,
+   Host: replay a line on the TV, rewind, pause narration, send the DM a
+   private correction, remove a seat, or end the session. The same controls
+   are at `http://localhost:5001/host` on the laptop ("Open host controls" on
+   the session page).
 
 ---
 
@@ -869,5 +916,7 @@ Note: switching an in-progress 2014 campaign to 2024 mid-arc is not recommended 
 ## License
 
 [AGPL-3.0-or-later](LICENSE). Copyright (c) 2026 Neural Initiative LLC.
+
+This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License (CC-BY-4.0), available at https://creativecommons.org/licenses/by/4.0/legalcode. (Used by `skills/dnd/data/creation_2024.json`, the web app's 2024 character-creation data.)
 
 Self-hosting and modification are explicitly welcome — fork, run, change as you like. The AGPL specifically protects against re-hosting this as a closed-source SaaS without sharing modifications back. For most users this distinction never matters.

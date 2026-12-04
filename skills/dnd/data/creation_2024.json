@@ -1,0 +1,4049 @@
+{
+  "ruleset": "2024",
+  "source": "System Reference Document 5.2.1 (SRD 5.2.1)",
+  "license": "CC-BY-4.0",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.",
+  "notes": "Level-1 character creation data. Feature and trait text is condensed from the SRD; spell text is the opening of each SRD description (scaling rules omitted). Weapon property, mastery property and armor rule text is condensed from the SRD rules glossary and equipment chapter.",
+  "classes": {
+    "Barbarian": {
+      "hit_die": 12,
+      "primary": [
+        "STR"
+      ],
+      "saves": [
+        "STR",
+        "CON"
+      ],
+      "skills": {
+        "count": 2,
+        "options": [
+          "Animal Handling",
+          "Athletics",
+          "Intimidation",
+          "Nature",
+          "Perception",
+          "Survival"
+        ]
+      },
+      "proficiencies": {
+        "armor": [
+          "Light armor",
+          "Medium armor",
+          "Shields"
+        ],
+        "weapons": [
+          "Simple weapons",
+          "Martial weapons"
+        ],
+        "tools": []
+      },
+      "weapon_mastery": 2,
+      "features": [
+        {
+          "name": "Rage",
+          "text": "As a Bonus Action, if you aren't wearing Heavy armor, you can enter a Rage (2 uses at level 1; regain one on a Short Rest, all on a Long Rest). While raging you have Resistance to Bludgeoning, Piercing, and Slashing damage, add +2 to the damage of Strength-based attacks, and have Advantage on Strength checks and saving throws, but you can't maintain Concentration or cast spells. It lasts until the end of your next turn and can be extended each turn (attack an enemy, force a save, or spend a Bonus Action), up to 10 minutes.",
+          "uses": 2,
+          "rage_damage": 2
+        },
+        {
+          "name": "Unarmored Defense",
+          "text": "While you aren't wearing armor, your base Armor Class equals 10 + your Dexterity modifier + your Constitution modifier. You can still use a Shield.",
+          "ac": {
+            "base": 10,
+            "add": [
+              "DEX",
+              "CON"
+            ],
+            "shield": true
+          }
+        },
+        {
+          "name": "Weapon Mastery",
+          "text": "You can use the mastery properties of two kinds of Simple or Martial Melee weapons of your choice, such as Greataxes and Handaxes. After a Long Rest you can change one of those choices."
+        }
+      ],
+      "spellcasting": null,
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Greataxe",
+                "qty": 1
+              },
+              {
+                "item": "Handaxe",
+                "qty": 4
+              },
+              {
+                "item": "Explorer's Pack",
+                "qty": 1
+              }
+            ],
+            "gp": 15
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 75
+          }
+        ]
+      }
+    },
+    "Bard": {
+      "hit_die": 8,
+      "primary": [
+        "CHA"
+      ],
+      "saves": [
+        "DEX",
+        "CHA"
+      ],
+      "skills": {
+        "count": 3,
+        "options": [
+          "Acrobatics",
+          "Animal Handling",
+          "Arcana",
+          "Athletics",
+          "Deception",
+          "History",
+          "Insight",
+          "Intimidation",
+          "Investigation",
+          "Medicine",
+          "Nature",
+          "Perception",
+          "Performance",
+          "Persuasion",
+          "Religion",
+          "Sleight of Hand",
+          "Stealth",
+          "Survival"
+        ]
+      },
+      "proficiencies": {
+        "armor": [
+          "Light armor"
+        ],
+        "weapons": [
+          "Simple weapons"
+        ],
+        "tools": [],
+        "tool_choice": {
+          "count": 3,
+          "from": "Musical Instrument",
+          "options": [
+            "Bagpipes",
+            "Drum",
+            "Dulcimer",
+            "Flute",
+            "Horn",
+            "Lute",
+            "Lyre",
+            "Pan Flute",
+            "Shawm",
+            "Viol"
+          ]
+        }
+      },
+      "weapon_mastery": 0,
+      "features": [
+        {
+          "name": "Bardic Inspiration",
+          "text": "As a Bonus Action, you inspire a creature within 60 feet that can see or hear you, giving it a d6 Bardic Inspiration die. Once within the next hour, when it fails a D20 Test, it can roll the die and add the number to the d20. You can do this a number of times equal to your Charisma modifier (minimum once), regaining all uses on a Long Rest.",
+          "die": "d6"
+        },
+        {
+          "name": "Spellcasting",
+          "text": "You cast Bard spells using Charisma as your spellcasting ability, with a Musical Instrument as a Spellcasting Focus. You regain all expended spell slots when you finish a Long Rest. You know two cantrips and prepare four level 1 spells; when you gain a Bard level you can swap one cantrip and one prepared spell."
+        }
+      ],
+      "spellcasting": {
+        "ability": "CHA",
+        "cantrips": 2,
+        "prepared": 4,
+        "slots": 2,
+        "spell_list": {
+          "cantrips": [
+            "Dancing Lights",
+            "Light",
+            "Mage Hand",
+            "Mending",
+            "Message",
+            "Minor Illusion",
+            "Prestidigitation",
+            "Starry Wisp",
+            "True Strike",
+            "Vicious Mockery"
+          ],
+          "level1": [
+            "Animal Friendship",
+            "Bane",
+            "Charm Person",
+            "Color Spray",
+            "Command",
+            "Comprehend Languages",
+            "Cure Wounds",
+            "Detect Magic",
+            "Disguise Self",
+            "Dissonant Whispers",
+            "Faerie Fire",
+            "Feather Fall",
+            "Healing Word",
+            "Heroism",
+            "Hideous Laughter",
+            "Identify",
+            "Illusory Script",
+            "Longstrider",
+            "Silent Image",
+            "Sleep",
+            "Speak with Animals",
+            "Thunderwave",
+            "Unseen Servant"
+          ]
+        }
+      },
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Leather Armor",
+                "qty": 1
+              },
+              {
+                "item": "Dagger",
+                "qty": 2
+              },
+              {
+                "item": "Musical Instrument",
+                "qty": 1,
+                "note": "one of your choice"
+              },
+              {
+                "item": "Entertainer's Pack",
+                "qty": 1
+              }
+            ],
+            "gp": 19
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 90
+          }
+        ]
+      }
+    },
+    "Cleric": {
+      "hit_die": 8,
+      "primary": [
+        "WIS"
+      ],
+      "saves": [
+        "WIS",
+        "CHA"
+      ],
+      "skills": {
+        "count": 2,
+        "options": [
+          "History",
+          "Insight",
+          "Medicine",
+          "Persuasion",
+          "Religion"
+        ]
+      },
+      "proficiencies": {
+        "armor": [
+          "Light armor",
+          "Medium armor",
+          "Shields"
+        ],
+        "weapons": [
+          "Simple weapons"
+        ],
+        "tools": []
+      },
+      "weapon_mastery": 0,
+      "features": [
+        {
+          "name": "Spellcasting",
+          "text": "You cast Cleric spells using Wisdom as your spellcasting ability, with a Holy Symbol as a Spellcasting Focus. You regain all expended spell slots when you finish a Long Rest. You know three cantrips and prepare four level 1 spells; you can change your prepared spells after a Long Rest."
+        },
+        {
+          "name": "Divine Order",
+          "text": "Choose a sacred role. Protector: you gain proficiency with Martial weapons and training with Heavy armor. Thaumaturge: you know one extra Cleric cantrip, and you add your Wisdom modifier (minimum +1) to Intelligence (Arcana or Religion) checks.",
+          "choice": {
+            "count": 1,
+            "options": [
+              "Protector",
+              "Thaumaturge"
+            ]
+          },
+          "effects": {
+            "Protector": {
+              "weapons": [
+                "Martial weapons"
+              ],
+              "armor": [
+                "Heavy armor"
+              ]
+            },
+            "Thaumaturge": {
+              "cantrips": 1
+            }
+          }
+        }
+      ],
+      "spellcasting": {
+        "ability": "WIS",
+        "cantrips": 3,
+        "prepared": 4,
+        "slots": 2,
+        "spell_list": {
+          "cantrips": [
+            "Guidance",
+            "Light",
+            "Mending",
+            "Resistance",
+            "Sacred Flame",
+            "Spare the Dying",
+            "Thaumaturgy"
+          ],
+          "level1": [
+            "Bane",
+            "Bless",
+            "Command",
+            "Create or Destroy Water",
+            "Cure Wounds",
+            "Detect Evil and Good",
+            "Detect Magic",
+            "Detect Poison and Disease",
+            "Guiding Bolt",
+            "Healing Word",
+            "Inflict Wounds",
+            "Protection from Evil and Good",
+            "Purify Food and Drink",
+            "Sanctuary",
+            "Shield of Faith"
+          ]
+        }
+      },
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Chain Shirt",
+                "qty": 1
+              },
+              {
+                "item": "Shield",
+                "qty": 1
+              },
+              {
+                "item": "Mace",
+                "qty": 1
+              },
+              {
+                "item": "Holy Symbol",
+                "qty": 1
+              },
+              {
+                "item": "Priest's Pack",
+                "qty": 1
+              }
+            ],
+            "gp": 7
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 110
+          }
+        ]
+      }
+    },
+    "Druid": {
+      "hit_die": 8,
+      "primary": [
+        "WIS"
+      ],
+      "saves": [
+        "INT",
+        "WIS"
+      ],
+      "skills": {
+        "count": 2,
+        "options": [
+          "Animal Handling",
+          "Arcana",
+          "Insight",
+          "Medicine",
+          "Nature",
+          "Perception",
+          "Religion",
+          "Survival"
+        ]
+      },
+      "proficiencies": {
+        "armor": [
+          "Light armor",
+          "Shields"
+        ],
+        "weapons": [
+          "Simple weapons"
+        ],
+        "tools": [
+          "Herbalism Kit"
+        ]
+      },
+      "weapon_mastery": 0,
+      "features": [
+        {
+          "name": "Spellcasting",
+          "text": "You cast Druid spells using Wisdom as your spellcasting ability, with a Druidic Focus as a Spellcasting Focus. You regain all expended spell slots when you finish a Long Rest. You know two cantrips and prepare four level 1 spells; you can change your prepared spells after a Long Rest."
+        },
+        {
+          "name": "Druidic",
+          "text": "You know Druidic, the secret language of Druids, and can leave hidden messages in it (others spot one with a DC 15 Intelligence (Investigation) check but can't read it without magic). You always have Speak with Animals prepared.",
+          "always_prepared": [
+            "Speak with Animals"
+          ],
+          "languages": [
+            "Druidic"
+          ]
+        },
+        {
+          "name": "Primal Order",
+          "text": "Choose a sacred role. Magician: you know one extra Druid cantrip, and you add your Wisdom modifier (minimum +1) to Intelligence (Arcana or Nature) checks. Warden: you gain proficiency with Martial weapons and training with Medium armor.",
+          "choice": {
+            "count": 1,
+            "options": [
+              "Magician",
+              "Warden"
+            ]
+          },
+          "effects": {
+            "Magician": {
+              "cantrips": 1
+            },
+            "Warden": {
+              "weapons": [
+                "Martial weapons"
+              ],
+              "armor": [
+                "Medium armor"
+              ]
+            }
+          }
+        }
+      ],
+      "spellcasting": {
+        "ability": "WIS",
+        "cantrips": 2,
+        "prepared": 4,
+        "slots": 2,
+        "spell_list": {
+          "cantrips": [
+            "Druidcraft",
+            "Elementalism",
+            "Guidance",
+            "Mending",
+            "Message",
+            "Poison Spray",
+            "Produce Flame",
+            "Resistance",
+            "Shillelagh",
+            "Spare the Dying",
+            "Starry Wisp"
+          ],
+          "level1": [
+            "Animal Friendship",
+            "Charm Person",
+            "Create or Destroy Water",
+            "Cure Wounds",
+            "Detect Magic",
+            "Detect Poison and Disease",
+            "Entangle",
+            "Faerie Fire",
+            "Fog Cloud",
+            "Goodberry",
+            "Healing Word",
+            "Ice Knife",
+            "Jump",
+            "Longstrider",
+            "Protection from Evil and Good",
+            "Purify Food and Drink",
+            "Speak with Animals",
+            "Thunderwave"
+          ]
+        }
+      },
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Leather Armor",
+                "qty": 1
+              },
+              {
+                "item": "Shield",
+                "qty": 1
+              },
+              {
+                "item": "Sickle",
+                "qty": 1
+              },
+              {
+                "item": "Druidic Focus (Quarterstaff)",
+                "qty": 1
+              },
+              {
+                "item": "Explorer's Pack",
+                "qty": 1
+              },
+              {
+                "item": "Herbalism Kit",
+                "qty": 1
+              }
+            ],
+            "gp": 9
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 50
+          }
+        ]
+      }
+    },
+    "Fighter": {
+      "hit_die": 10,
+      "primary": [
+        "STR",
+        "DEX"
+      ],
+      "saves": [
+        "STR",
+        "CON"
+      ],
+      "skills": {
+        "count": 2,
+        "options": [
+          "Acrobatics",
+          "Animal Handling",
+          "Athletics",
+          "History",
+          "Insight",
+          "Intimidation",
+          "Persuasion",
+          "Perception",
+          "Survival"
+        ]
+      },
+      "proficiencies": {
+        "armor": [
+          "Light armor",
+          "Medium armor",
+          "Heavy armor",
+          "Shields"
+        ],
+        "weapons": [
+          "Simple weapons",
+          "Martial weapons"
+        ],
+        "tools": []
+      },
+      "weapon_mastery": 3,
+      "features": [
+        {
+          "name": "Fighting Style",
+          "text": "You gain a Fighting Style feat of your choice (Defense is recommended). Whenever you gain a Fighter level, you can swap it for another.",
+          "choice": {
+            "count": 1,
+            "options": [
+              "Archery",
+              "Defense",
+              "Great Weapon Fighting",
+              "Two-Weapon Fighting"
+            ]
+          }
+        },
+        {
+          "name": "Second Wind",
+          "text": "As a Bonus Action, you regain Hit Points equal to 1d10 + your Fighter level. You can use this twice; you regain one use on a Short Rest and all uses on a Long Rest.",
+          "uses": 2
+        },
+        {
+          "name": "Weapon Mastery",
+          "text": "You can use the mastery properties of three kinds of Simple or Martial weapons of your choice. After a Long Rest you can change one of those choices."
+        }
+      ],
+      "spellcasting": null,
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Chain Mail",
+                "qty": 1
+              },
+              {
+                "item": "Greatsword",
+                "qty": 1
+              },
+              {
+                "item": "Flail",
+                "qty": 1
+              },
+              {
+                "item": "Javelin",
+                "qty": 8
+              },
+              {
+                "item": "Dungeoneer's Pack",
+                "qty": 1
+              }
+            ],
+            "gp": 4
+          },
+          {
+            "id": "B",
+            "items": [
+              {
+                "item": "Studded Leather Armor",
+                "qty": 1
+              },
+              {
+                "item": "Scimitar",
+                "qty": 1
+              },
+              {
+                "item": "Shortsword",
+                "qty": 1
+              },
+              {
+                "item": "Longbow",
+                "qty": 1
+              },
+              {
+                "item": "Arrows",
+                "qty": 20
+              },
+              {
+                "item": "Quiver",
+                "qty": 1
+              },
+              {
+                "item": "Dungeoneer's Pack",
+                "qty": 1
+              }
+            ],
+            "gp": 11
+          },
+          {
+            "id": "C",
+            "items": [],
+            "gp": 155
+          }
+        ]
+      }
+    },
+    "Monk": {
+      "hit_die": 8,
+      "primary": [
+        "DEX",
+        "WIS"
+      ],
+      "saves": [
+        "STR",
+        "DEX"
+      ],
+      "skills": {
+        "count": 2,
+        "options": [
+          "Acrobatics",
+          "Athletics",
+          "History",
+          "Insight",
+          "Religion",
+          "Stealth"
+        ]
+      },
+      "proficiencies": {
+        "armor": [],
+        "weapons": [
+          "Simple weapons",
+          "Martial weapons that have the Light property"
+        ],
+        "tools": [],
+        "tool_choice": {
+          "count": 1,
+          "from": "Artisan's Tools or Musical Instrument",
+          "options": [
+            "Alchemist's Supplies",
+            "Brewer's Supplies",
+            "Calligrapher's Supplies",
+            "Carpenter's Tools",
+            "Cartographer's Tools",
+            "Cobbler's Tools",
+            "Glassblower's Tools",
+            "Jeweler's Tools",
+            "Leatherworker's Tools",
+            "Mason's Tools",
+            "Painter's Supplies",
+            "Potter's Tools",
+            "Smith's Tools",
+            "Tinker's Tools",
+            "Weaver's Tools",
+            "Woodcarver's Tools",
+            "Bagpipes",
+            "Drum",
+            "Dulcimer",
+            "Flute",
+            "Horn",
+            "Lute",
+            "Lyre",
+            "Pan Flute",
+            "Shawm",
+            "Viol"
+          ]
+        }
+      },
+      "weapon_mastery": 0,
+      "features": [
+        {
+          "name": "Martial Arts",
+          "text": "While unarmed or wielding only Monk weapons (Simple Melee weapons and Martial Melee weapons with the Light property), and not wearing armor or wielding a Shield: you can make an Unarmed Strike as a Bonus Action; you can roll 1d6 in place of the normal damage of your Unarmed Strike or Monk weapons; and you can use Dexterity instead of Strength for their attack and damage rolls and for the save DC of your Grapple and Shove.",
+          "die": "1d6"
+        },
+        {
+          "name": "Unarmored Defense",
+          "text": "While you aren't wearing armor or wielding a Shield, your base Armor Class equals 10 + your Dexterity modifier + your Wisdom modifier.",
+          "ac": {
+            "base": 10,
+            "add": [
+              "DEX",
+              "WIS"
+            ],
+            "shield": false
+          }
+        }
+      ],
+      "spellcasting": null,
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Spear",
+                "qty": 1
+              },
+              {
+                "item": "Dagger",
+                "qty": 5
+              },
+              {
+                "item": "Artisan's Tools or Musical Instrument",
+                "qty": 1,
+                "note": "the one chosen for your tool proficiency"
+              },
+              {
+                "item": "Explorer's Pack",
+                "qty": 1
+              }
+            ],
+            "gp": 11
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 50
+          }
+        ]
+      }
+    },
+    "Paladin": {
+      "hit_die": 10,
+      "primary": [
+        "STR",
+        "CHA"
+      ],
+      "saves": [
+        "WIS",
+        "CHA"
+      ],
+      "skills": {
+        "count": 2,
+        "options": [
+          "Athletics",
+          "Insight",
+          "Intimidation",
+          "Medicine",
+          "Persuasion",
+          "Religion"
+        ]
+      },
+      "proficiencies": {
+        "armor": [
+          "Light armor",
+          "Medium armor",
+          "Heavy armor",
+          "Shields"
+        ],
+        "weapons": [
+          "Simple weapons",
+          "Martial weapons"
+        ],
+        "tools": []
+      },
+      "weapon_mastery": 2,
+      "features": [
+        {
+          "name": "Lay on Hands",
+          "text": "You have a pool of healing equal to 5 x your Paladin level (5 at level 1), refilled on a Long Rest. As a Bonus Action, you touch a creature (which can be you) and restore Hit Points from the pool, or spend 5 points to remove the Poisoned condition.",
+          "pool": 5
+        },
+        {
+          "name": "Spellcasting",
+          "text": "You cast Paladin spells using Charisma as your spellcasting ability, with a Holy Symbol as a Spellcasting Focus. You regain all expended spell slots when you finish a Long Rest. You prepare two level 1 spells; after a Long Rest you can swap one of them."
+        },
+        {
+          "name": "Weapon Mastery",
+          "text": "You can use the mastery properties of two kinds of weapons you are proficient with, such as Longswords and Javelins. After a Long Rest you can change the kinds you chose."
+        }
+      ],
+      "spellcasting": {
+        "ability": "CHA",
+        "cantrips": 0,
+        "prepared": 2,
+        "slots": 2,
+        "spell_list": {
+          "cantrips": [],
+          "level1": [
+            "Bless",
+            "Command",
+            "Cure Wounds",
+            "Detect Evil and Good",
+            "Detect Magic",
+            "Detect Poison and Disease",
+            "Divine Favor",
+            "Divine Smite",
+            "Heroism",
+            "Protection from Evil and Good",
+            "Purify Food and Drink",
+            "Searing Smite",
+            "Shield of Faith"
+          ]
+        }
+      },
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Chain Mail",
+                "qty": 1
+              },
+              {
+                "item": "Shield",
+                "qty": 1
+              },
+              {
+                "item": "Longsword",
+                "qty": 1
+              },
+              {
+                "item": "Javelin",
+                "qty": 6
+              },
+              {
+                "item": "Holy Symbol",
+                "qty": 1
+              },
+              {
+                "item": "Priest's Pack",
+                "qty": 1
+              }
+            ],
+            "gp": 9
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 150
+          }
+        ]
+      }
+    },
+    "Ranger": {
+      "hit_die": 10,
+      "primary": [
+        "DEX",
+        "WIS"
+      ],
+      "saves": [
+        "STR",
+        "DEX"
+      ],
+      "skills": {
+        "count": 3,
+        "options": [
+          "Animal Handling",
+          "Athletics",
+          "Insight",
+          "Investigation",
+          "Nature",
+          "Perception",
+          "Stealth",
+          "Survival"
+        ]
+      },
+      "proficiencies": {
+        "armor": [
+          "Light armor",
+          "Medium armor",
+          "Shields"
+        ],
+        "weapons": [
+          "Simple weapons",
+          "Martial weapons"
+        ],
+        "tools": []
+      },
+      "weapon_mastery": 2,
+      "features": [
+        {
+          "name": "Spellcasting",
+          "text": "You cast Ranger spells using Wisdom as your spellcasting ability, with a Druidic Focus as a Spellcasting Focus. You regain all expended spell slots when you finish a Long Rest. You prepare two level 1 spells; after a Long Rest you can swap one of them."
+        },
+        {
+          "name": "Favored Enemy",
+          "text": "You always have Hunter's Mark prepared, and you can cast it twice without expending a spell slot, regaining both uses on a Long Rest.",
+          "always_prepared": [
+            "Hunter's Mark"
+          ],
+          "uses": 2
+        },
+        {
+          "name": "Weapon Mastery",
+          "text": "You can use the mastery properties of two kinds of weapons you are proficient with, such as Longbows and Shortswords. After a Long Rest you can change the kinds you chose."
+        }
+      ],
+      "spellcasting": {
+        "ability": "WIS",
+        "cantrips": 0,
+        "prepared": 2,
+        "slots": 2,
+        "spell_list": {
+          "cantrips": [],
+          "level1": [
+            "Alarm",
+            "Animal Friendship",
+            "Cure Wounds",
+            "Detect Magic",
+            "Detect Poison and Disease",
+            "Ensnaring Strike",
+            "Entangle",
+            "Fog Cloud",
+            "Goodberry",
+            "Hunter's Mark",
+            "Jump",
+            "Longstrider",
+            "Speak with Animals"
+          ]
+        }
+      },
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Studded Leather Armor",
+                "qty": 1
+              },
+              {
+                "item": "Scimitar",
+                "qty": 1
+              },
+              {
+                "item": "Shortsword",
+                "qty": 1
+              },
+              {
+                "item": "Longbow",
+                "qty": 1
+              },
+              {
+                "item": "Arrows",
+                "qty": 20
+              },
+              {
+                "item": "Quiver",
+                "qty": 1
+              },
+              {
+                "item": "Druidic Focus (sprig of mistletoe)",
+                "qty": 1
+              },
+              {
+                "item": "Explorer's Pack",
+                "qty": 1
+              }
+            ],
+            "gp": 7
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 150
+          }
+        ]
+      }
+    },
+    "Rogue": {
+      "hit_die": 8,
+      "primary": [
+        "DEX"
+      ],
+      "saves": [
+        "DEX",
+        "INT"
+      ],
+      "skills": {
+        "count": 4,
+        "options": [
+          "Acrobatics",
+          "Athletics",
+          "Deception",
+          "Insight",
+          "Intimidation",
+          "Investigation",
+          "Perception",
+          "Persuasion",
+          "Sleight of Hand",
+          "Stealth"
+        ]
+      },
+      "proficiencies": {
+        "armor": [
+          "Light armor"
+        ],
+        "weapons": [
+          "Simple weapons",
+          "Martial weapons that have the Finesse or Light property"
+        ],
+        "tools": [
+          "Thieves' Tools"
+        ]
+      },
+      "weapon_mastery": 2,
+      "features": [
+        {
+          "name": "Expertise",
+          "text": "Choose two of your skill proficiencies; your Proficiency Bonus is doubled for checks with them. Sleight of Hand and Stealth are recommended.",
+          "choice": {
+            "count": 2,
+            "from": "skill proficiencies"
+          }
+        },
+        {
+          "name": "Sneak Attack",
+          "text": "Once per turn, you deal an extra 1d6 damage to one creature you hit with a Finesse or Ranged weapon attack if you have Advantage on the roll, or if an ally that isn't Incapacitated is within 5 feet of the target and you don't have Disadvantage. The extra damage is the weapon's damage type.",
+          "dice": "1d6"
+        },
+        {
+          "name": "Thieves' Cant",
+          "text": "You know Thieves' Cant and one other language of your choice from the language tables.",
+          "choice": {
+            "count": 1,
+            "from": "languages"
+          },
+          "languages": [
+            "Thieves' Cant"
+          ]
+        },
+        {
+          "name": "Weapon Mastery",
+          "text": "You can use the mastery properties of two kinds of weapons you are proficient with, such as Daggers and Shortbows. After a Long Rest you can change the kinds you chose."
+        }
+      ],
+      "spellcasting": null,
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Leather Armor",
+                "qty": 1
+              },
+              {
+                "item": "Dagger",
+                "qty": 2
+              },
+              {
+                "item": "Shortsword",
+                "qty": 1
+              },
+              {
+                "item": "Shortbow",
+                "qty": 1
+              },
+              {
+                "item": "Arrows",
+                "qty": 20
+              },
+              {
+                "item": "Quiver",
+                "qty": 1
+              },
+              {
+                "item": "Thieves' Tools",
+                "qty": 1
+              },
+              {
+                "item": "Burglar's Pack",
+                "qty": 1
+              }
+            ],
+            "gp": 8
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 100
+          }
+        ]
+      }
+    },
+    "Sorcerer": {
+      "hit_die": 6,
+      "primary": [
+        "CHA"
+      ],
+      "saves": [
+        "CON",
+        "CHA"
+      ],
+      "skills": {
+        "count": 2,
+        "options": [
+          "Arcana",
+          "Deception",
+          "Insight",
+          "Intimidation",
+          "Persuasion",
+          "Religion"
+        ]
+      },
+      "proficiencies": {
+        "armor": [],
+        "weapons": [
+          "Simple weapons"
+        ],
+        "tools": []
+      },
+      "weapon_mastery": 0,
+      "features": [
+        {
+          "name": "Spellcasting",
+          "text": "You cast Sorcerer spells using Charisma as your spellcasting ability, with an Arcane Focus as a Spellcasting Focus. You regain all expended spell slots when you finish a Long Rest. You know four cantrips and prepare two level 1 spells; when you gain a Sorcerer level you can swap one cantrip and one prepared spell."
+        },
+        {
+          "name": "Innate Sorcery",
+          "text": "As a Bonus Action, you unleash your innate magic for 1 minute: the spell save DC of your Sorcerer spells increases by 1, and you have Advantage on attack rolls of Sorcerer spells you cast. You can do this twice, regaining both uses on a Long Rest.",
+          "uses": 2
+        }
+      ],
+      "spellcasting": {
+        "ability": "CHA",
+        "cantrips": 4,
+        "prepared": 2,
+        "slots": 2,
+        "spell_list": {
+          "cantrips": [
+            "Acid Splash",
+            "Chill Touch",
+            "Dancing Lights",
+            "Elementalism",
+            "Fire Bolt",
+            "Light",
+            "Mage Hand",
+            "Mending",
+            "Message",
+            "Minor Illusion",
+            "Poison Spray",
+            "Prestidigitation",
+            "Ray of Frost",
+            "Shocking Grasp",
+            "Sorcerous Burst",
+            "True Strike"
+          ],
+          "level1": [
+            "Burning Hands",
+            "Charm Person",
+            "Chromatic Orb",
+            "Color Spray",
+            "Comprehend Languages",
+            "Detect Magic",
+            "Disguise Self",
+            "Expeditious Retreat",
+            "False Life",
+            "Feather Fall",
+            "Fog Cloud",
+            "Grease",
+            "Ice Knife",
+            "Jump",
+            "Mage Armor",
+            "Magic Missile",
+            "Ray of Sickness",
+            "Shield",
+            "Silent Image",
+            "Sleep",
+            "Thunderwave"
+          ]
+        }
+      },
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Spear",
+                "qty": 1
+              },
+              {
+                "item": "Dagger",
+                "qty": 2
+              },
+              {
+                "item": "Arcane Focus (crystal)",
+                "qty": 1
+              },
+              {
+                "item": "Dungeoneer's Pack",
+                "qty": 1
+              }
+            ],
+            "gp": 28
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 50
+          }
+        ]
+      }
+    },
+    "Warlock": {
+      "hit_die": 8,
+      "primary": [
+        "CHA"
+      ],
+      "saves": [
+        "WIS",
+        "CHA"
+      ],
+      "skills": {
+        "count": 2,
+        "options": [
+          "Arcana",
+          "Deception",
+          "History",
+          "Intimidation",
+          "Investigation",
+          "Nature",
+          "Religion"
+        ]
+      },
+      "proficiencies": {
+        "armor": [
+          "Light armor"
+        ],
+        "weapons": [
+          "Simple weapons"
+        ],
+        "tools": []
+      },
+      "weapon_mastery": 0,
+      "features": [
+        {
+          "name": "Eldritch Invocations",
+          "text": "You gain one Eldritch Invocation of your choice, such as Pact of the Tome. At level 1 only invocations without a level prerequisite qualify. When you gain a Warlock level you can replace one.",
+          "choice": {
+            "count": 1,
+            "options": [
+              "Armor of Shadows",
+              "Eldritch Mind",
+              "Pact of the Blade",
+              "Pact of the Chain",
+              "Pact of the Tome"
+            ],
+            "from": "invocations"
+          }
+        },
+        {
+          "name": "Pact Magic",
+          "text": "You cast Warlock spells using Charisma as your spellcasting ability, with an Arcane Focus as a Spellcasting Focus. You know two cantrips and prepare two level 1 spells. You have one level 1 Pact Magic slot, regained on a Short or Long Rest. When you gain a Warlock level you can swap one cantrip and one prepared spell."
+        }
+      ],
+      "spellcasting": {
+        "ability": "CHA",
+        "cantrips": 2,
+        "prepared": 2,
+        "slots": 1,
+        "pact_magic": true,
+        "slot_level": 1,
+        "spell_list": {
+          "cantrips": [
+            "Chill Touch",
+            "Eldritch Blast",
+            "Mage Hand",
+            "Minor Illusion",
+            "Poison Spray",
+            "Prestidigitation",
+            "True Strike"
+          ],
+          "level1": [
+            "Bane",
+            "Charm Person",
+            "Comprehend Languages",
+            "Detect Magic",
+            "Expeditious Retreat",
+            "Hellish Rebuke",
+            "Hex",
+            "Hideous Laughter",
+            "Illusory Script",
+            "Protection from Evil and Good",
+            "Speak with Animals",
+            "Unseen Servant"
+          ]
+        }
+      },
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Leather Armor",
+                "qty": 1
+              },
+              {
+                "item": "Sickle",
+                "qty": 1
+              },
+              {
+                "item": "Dagger",
+                "qty": 2
+              },
+              {
+                "item": "Arcane Focus (orb)",
+                "qty": 1
+              },
+              {
+                "item": "Book",
+                "qty": 1,
+                "note": "occult lore"
+              },
+              {
+                "item": "Scholar's Pack",
+                "qty": 1
+              }
+            ],
+            "gp": 15
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 100
+          }
+        ]
+      }
+    },
+    "Wizard": {
+      "hit_die": 6,
+      "primary": [
+        "INT"
+      ],
+      "saves": [
+        "INT",
+        "WIS"
+      ],
+      "skills": {
+        "count": 2,
+        "options": [
+          "Arcana",
+          "History",
+          "Insight",
+          "Investigation",
+          "Medicine",
+          "Nature",
+          "Religion"
+        ]
+      },
+      "proficiencies": {
+        "armor": [],
+        "weapons": [
+          "Simple weapons"
+        ],
+        "tools": []
+      },
+      "weapon_mastery": 0,
+      "features": [
+        {
+          "name": "Spellcasting",
+          "text": "You cast Wizard spells using Intelligence as your spellcasting ability, with an Arcane Focus or your spellbook as a Spellcasting Focus. You regain all expended spell slots when you finish a Long Rest. You know three cantrips (swap one after a Long Rest). Your spellbook starts with six level 1 Wizard spells, and you prepare four of them, changing them after a Long Rest."
+        },
+        {
+          "name": "Ritual Adept",
+          "text": "You can cast any spell in your spellbook that has the Ritual tag as a Ritual without having it prepared, reading from the book."
+        },
+        {
+          "name": "Arcane Recovery",
+          "text": "Once per Long Rest, when you finish a Short Rest, you can recover expended spell slots with a combined level of up to half your Wizard level, rounded up (one level 1 slot at level 1).",
+          "uses": 1
+        }
+      ],
+      "spellcasting": {
+        "ability": "INT",
+        "cantrips": 3,
+        "prepared": 4,
+        "slots": 2,
+        "spellbook": 6,
+        "spell_list": {
+          "cantrips": [
+            "Acid Splash",
+            "Chill Touch",
+            "Dancing Lights",
+            "Elementalism",
+            "Fire Bolt",
+            "Light",
+            "Mage Hand",
+            "Mending",
+            "Message",
+            "Minor Illusion",
+            "Poison Spray",
+            "Prestidigitation",
+            "Ray of Frost",
+            "Shocking Grasp",
+            "True Strike"
+          ],
+          "level1": [
+            "Alarm",
+            "Burning Hands",
+            "Charm Person",
+            "Chromatic Orb",
+            "Color Spray",
+            "Comprehend Languages",
+            "Detect Magic",
+            "Disguise Self",
+            "Expeditious Retreat",
+            "False Life",
+            "Feather Fall",
+            "Find Familiar",
+            "Floating Disk",
+            "Fog Cloud",
+            "Grease",
+            "Hideous Laughter",
+            "Ice Knife",
+            "Identify",
+            "Illusory Script",
+            "Jump",
+            "Longstrider",
+            "Mage Armor",
+            "Magic Missile",
+            "Protection from Evil and Good",
+            "Ray of Sickness",
+            "Shield",
+            "Silent Image",
+            "Sleep",
+            "Thunderwave",
+            "Unseen Servant"
+          ]
+        }
+      },
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Dagger",
+                "qty": 2
+              },
+              {
+                "item": "Arcane Focus (Quarterstaff)",
+                "qty": 1
+              },
+              {
+                "item": "Robe",
+                "qty": 1
+              },
+              {
+                "item": "Spellbook",
+                "qty": 1
+              },
+              {
+                "item": "Scholar's Pack",
+                "qty": 1
+              }
+            ],
+            "gp": 5
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 55
+          }
+        ]
+      }
+    }
+  },
+  "species": {
+    "Dragonborn": {
+      "size": [
+        "Medium"
+      ],
+      "speed": 30,
+      "creature_type": "Humanoid",
+      "traits": [
+        {
+          "name": "Draconic Ancestry",
+          "text": "Your lineage stems from a dragon progenitor. The kind of dragon you choose sets the damage type of your Breath Weapon and Damage Resistance."
+        },
+        {
+          "name": "Breath Weapon",
+          "text": "When you take the Attack action, you can replace one attack with an exhalation in a 15-foot Cone or a 30-foot Line 5 feet wide. Each creature there makes a Dexterity save (DC 8 + Constitution modifier + Proficiency Bonus), taking 1d10 damage of your ancestry's type on a failure or half on a success. Uses equal to your Proficiency Bonus per Long Rest. Damage rises to 2d10 at level 5, 3d10 at 11, and 4d10 at 17."
+        },
+        {
+          "name": "Damage Resistance",
+          "text": "You have Resistance to the damage type of your Draconic Ancestry."
+        },
+        {
+          "name": "Darkvision",
+          "text": "You have Darkvision with a range of 60 feet.",
+          "darkvision": 60
+        },
+        {
+          "name": "Draconic Flight",
+          "text": "From character level 5, as a Bonus Action you sprout spectral wings for 10 minutes, gaining a Fly Speed equal to your Speed. Once per Long Rest."
+        }
+      ],
+      "lineage": {
+        "name": "Draconic Ancestry",
+        "options": [
+          {
+            "name": "Black",
+            "text": "Black dragon: Acid damage.",
+            "damage_type": "Acid"
+          },
+          {
+            "name": "Blue",
+            "text": "Blue dragon: Lightning damage.",
+            "damage_type": "Lightning"
+          },
+          {
+            "name": "Brass",
+            "text": "Brass dragon: Fire damage.",
+            "damage_type": "Fire"
+          },
+          {
+            "name": "Bronze",
+            "text": "Bronze dragon: Lightning damage.",
+            "damage_type": "Lightning"
+          },
+          {
+            "name": "Copper",
+            "text": "Copper dragon: Acid damage.",
+            "damage_type": "Acid"
+          },
+          {
+            "name": "Gold",
+            "text": "Gold dragon: Fire damage.",
+            "damage_type": "Fire"
+          },
+          {
+            "name": "Green",
+            "text": "Green dragon: Poison damage.",
+            "damage_type": "Poison"
+          },
+          {
+            "name": "Red",
+            "text": "Red dragon: Fire damage.",
+            "damage_type": "Fire"
+          },
+          {
+            "name": "Silver",
+            "text": "Silver dragon: Cold damage.",
+            "damage_type": "Cold"
+          },
+          {
+            "name": "White",
+            "text": "White dragon: Cold damage.",
+            "damage_type": "Cold"
+          }
+        ]
+      }
+    },
+    "Dwarf": {
+      "size": [
+        "Medium"
+      ],
+      "speed": 30,
+      "creature_type": "Humanoid",
+      "traits": [
+        {
+          "name": "Darkvision",
+          "text": "You have Darkvision with a range of 120 feet.",
+          "darkvision": 120
+        },
+        {
+          "name": "Dwarven Resilience",
+          "text": "You have Resistance to Poison damage and Advantage on saving throws to avoid or end the Poisoned condition."
+        },
+        {
+          "name": "Dwarven Toughness",
+          "text": "Your Hit Point maximum increases by 1, and by 1 again whenever you gain a level.",
+          "hp_per_level": 1
+        },
+        {
+          "name": "Stonecunning",
+          "text": "As a Bonus Action, you gain Tremorsense with a range of 60 feet for 10 minutes while on or touching stone. Uses equal to your Proficiency Bonus per Long Rest."
+        }
+      ],
+      "lineage": null
+    },
+    "Elf": {
+      "size": [
+        "Medium"
+      ],
+      "speed": 30,
+      "creature_type": "Humanoid",
+      "traits": [
+        {
+          "name": "Darkvision",
+          "text": "You have Darkvision with a range of 60 feet.",
+          "darkvision": 60
+        },
+        {
+          "name": "Elven Lineage",
+          "text": "Choose Drow, High Elf, or Wood Elf and gain its level 1 benefit. At character levels 3 and 5 you learn the lineage's spells, always prepared and castable once per Long Rest without a slot. Intelligence, Wisdom, or Charisma is your spellcasting ability for them (choose with the lineage)."
+        },
+        {
+          "name": "Fey Ancestry",
+          "text": "You have Advantage on saving throws to avoid or end the Charmed condition."
+        },
+        {
+          "name": "Keen Senses",
+          "text": "You have proficiency in the Insight, Perception, or Survival skill.",
+          "choice": {
+            "count": 1,
+            "options": [
+              "Insight",
+              "Perception",
+              "Survival"
+            ]
+          }
+        },
+        {
+          "name": "Trance",
+          "text": "You don't need to sleep, and magic can't put you to sleep. You can finish a Long Rest in 4 hours of trancelike meditation, remaining conscious."
+        }
+      ],
+      "lineage": {
+        "name": "Elven Lineage",
+        "ability_choice": [
+          "INT",
+          "WIS",
+          "CHA"
+        ],
+        "options": [
+          {
+            "name": "Drow",
+            "text": "Your Darkvision increases to 120 feet, and you know the Dancing Lights cantrip. Level 3: Faerie Fire. Level 5: Darkness.",
+            "cantrips": [
+              "Dancing Lights"
+            ],
+            "darkvision": 120,
+            "spells": {
+              "3": "Faerie Fire",
+              "5": "Darkness"
+            }
+          },
+          {
+            "name": "High Elf",
+            "text": "You know the Prestidigitation cantrip; after a Long Rest you can swap it for another Wizard cantrip. Level 3: Detect Magic. Level 5: Misty Step.",
+            "cantrips": [
+              "Prestidigitation"
+            ],
+            "spells": {
+              "3": "Detect Magic",
+              "5": "Misty Step"
+            }
+          },
+          {
+            "name": "Wood Elf",
+            "text": "Your Speed increases to 35 feet, and you know the Druidcraft cantrip. Level 3: Longstrider. Level 5: Pass without Trace.",
+            "cantrips": [
+              "Druidcraft"
+            ],
+            "speed": 35,
+            "spells": {
+              "3": "Longstrider",
+              "5": "Pass without Trace"
+            }
+          }
+        ]
+      }
+    },
+    "Gnome": {
+      "size": [
+        "Small"
+      ],
+      "speed": 30,
+      "creature_type": "Humanoid",
+      "traits": [
+        {
+          "name": "Darkvision",
+          "text": "You have Darkvision with a range of 60 feet.",
+          "darkvision": 60
+        },
+        {
+          "name": "Gnomish Cunning",
+          "text": "You have Advantage on Intelligence, Wisdom, and Charisma saving throws."
+        },
+        {
+          "name": "Gnomish Lineage",
+          "text": "Choose Forest Gnome or Rock Gnome. Intelligence, Wisdom, or Charisma is your spellcasting ability for its spells (choose with the lineage)."
+        }
+      ],
+      "lineage": {
+        "name": "Gnomish Lineage",
+        "ability_choice": [
+          "INT",
+          "WIS",
+          "CHA"
+        ],
+        "options": [
+          {
+            "name": "Forest Gnome",
+            "text": "You know the Minor Illusion cantrip, and you always have Speak with Animals prepared; you can cast it without a slot a number of times equal to your Proficiency Bonus per Long Rest.",
+            "cantrips": [
+              "Minor Illusion"
+            ],
+            "always_prepared": [
+              "Speak with Animals"
+            ]
+          },
+          {
+            "name": "Rock Gnome",
+            "text": "You know the Mending and Prestidigitation cantrips. By spending 10 minutes casting Prestidigitation you can build a Tiny clockwork device (AC 5, 1 HP) that produces one Prestidigitation effect when activated; up to three at a time, each lasting 8 hours.",
+            "cantrips": [
+              "Mending",
+              "Prestidigitation"
+            ]
+          }
+        ]
+      }
+    },
+    "Goliath": {
+      "size": [
+        "Medium"
+      ],
+      "speed": 35,
+      "creature_type": "Humanoid",
+      "traits": [
+        {
+          "name": "Giant Ancestry",
+          "text": "Choose a supernatural boon from your giant ancestry; you can use it a number of times equal to your Proficiency Bonus per Long Rest."
+        },
+        {
+          "name": "Large Form",
+          "text": "From character level 5, as a Bonus Action you can become Large for 10 minutes, gaining Advantage on Strength checks and +10 feet of Speed. Once per Long Rest."
+        },
+        {
+          "name": "Powerful Build",
+          "text": "You have Advantage on ability checks to end the Grappled condition, and you count as one size larger for carrying capacity."
+        }
+      ],
+      "lineage": {
+        "name": "Giant Ancestry",
+        "options": [
+          {
+            "name": "Cloud's Jaunt",
+            "text": "Cloud Giant. As a Bonus Action, you teleport up to 30 feet to an unoccupied space you can see."
+          },
+          {
+            "name": "Fire's Burn",
+            "text": "Fire Giant. When you hit a target with an attack roll and deal damage, you can deal an extra 1d10 Fire damage."
+          },
+          {
+            "name": "Frost's Chill",
+            "text": "Frost Giant. When you hit a target with an attack roll and deal damage, you can deal an extra 1d6 Cold damage and reduce its Speed by 10 feet until the start of your next turn."
+          },
+          {
+            "name": "Hill's Tumble",
+            "text": "Hill Giant. When you hit a Large or smaller creature with an attack roll and deal damage, you can give it the Prone condition."
+          },
+          {
+            "name": "Stone's Endurance",
+            "text": "Stone Giant. When you take damage, you can take a Reaction to roll 1d12 + your Constitution modifier and reduce the damage by that total."
+          },
+          {
+            "name": "Storm's Thunder",
+            "text": "Storm Giant. When a creature within 60 feet damages you, you can take a Reaction to deal 1d8 Thunder damage to it."
+          }
+        ]
+      }
+    },
+    "Halfling": {
+      "size": [
+        "Small"
+      ],
+      "speed": 30,
+      "creature_type": "Humanoid",
+      "traits": [
+        {
+          "name": "Brave",
+          "text": "You have Advantage on saving throws to avoid or end the Frightened condition."
+        },
+        {
+          "name": "Halfling Nimbleness",
+          "text": "You can move through the space of any creature a size larger than you, but you can't stop there."
+        },
+        {
+          "name": "Luck",
+          "text": "When you roll a 1 on the d20 of a D20 Test, you can reroll the die and must use the new roll."
+        },
+        {
+          "name": "Naturally Stealthy",
+          "text": "You can take the Hide action even when obscured only by a creature at least one size larger than you."
+        }
+      ],
+      "lineage": null
+    },
+    "Human": {
+      "size": [
+        "Small",
+        "Medium"
+      ],
+      "speed": 30,
+      "creature_type": "Humanoid",
+      "traits": [
+        {
+          "name": "Resourceful",
+          "text": "You gain Heroic Inspiration whenever you finish a Long Rest."
+        },
+        {
+          "name": "Skillful",
+          "text": "You gain proficiency in one skill of your choice.",
+          "choice": {
+            "count": 1,
+            "options": [
+              "Acrobatics",
+              "Animal Handling",
+              "Arcana",
+              "Athletics",
+              "Deception",
+              "History",
+              "Insight",
+              "Intimidation",
+              "Investigation",
+              "Medicine",
+              "Nature",
+              "Perception",
+              "Performance",
+              "Persuasion",
+              "Religion",
+              "Sleight of Hand",
+              "Stealth",
+              "Survival"
+            ]
+          }
+        },
+        {
+          "name": "Versatile",
+          "text": "You gain an Origin feat of your choice. Skilled is recommended.",
+          "choice": {
+            "count": 1,
+            "from": "origin_feats"
+          }
+        }
+      ],
+      "lineage": null
+    },
+    "Orc": {
+      "size": [
+        "Medium"
+      ],
+      "speed": 30,
+      "creature_type": "Humanoid",
+      "traits": [
+        {
+          "name": "Adrenaline Rush",
+          "text": "You can take the Dash action as a Bonus Action, gaining Temporary Hit Points equal to your Proficiency Bonus. Uses equal to your Proficiency Bonus per Short or Long Rest."
+        },
+        {
+          "name": "Darkvision",
+          "text": "You have Darkvision with a range of 120 feet.",
+          "darkvision": 120
+        },
+        {
+          "name": "Relentless Endurance",
+          "text": "When you are reduced to 0 Hit Points but not killed outright, you can drop to 1 Hit Point instead. Once per Long Rest."
+        }
+      ],
+      "lineage": null
+    },
+    "Tiefling": {
+      "size": [
+        "Small",
+        "Medium"
+      ],
+      "speed": 30,
+      "creature_type": "Humanoid",
+      "traits": [
+        {
+          "name": "Darkvision",
+          "text": "You have Darkvision with a range of 60 feet.",
+          "darkvision": 60
+        },
+        {
+          "name": "Fiendish Legacy",
+          "text": "Choose Abyssal, Chthonic, or Infernal and gain its level 1 benefit. At character levels 3 and 5 you learn the legacy's spells, always prepared and castable once per Long Rest without a slot. Intelligence, Wisdom, or Charisma is your spellcasting ability for them (choose with the legacy)."
+        },
+        {
+          "name": "Otherworldly Presence",
+          "text": "You know the Thaumaturgy cantrip, cast with your Fiendish Legacy spellcasting ability.",
+          "cantrips": [
+            "Thaumaturgy"
+          ]
+        }
+      ],
+      "lineage": {
+        "name": "Fiendish Legacy",
+        "ability_choice": [
+          "INT",
+          "WIS",
+          "CHA"
+        ],
+        "options": [
+          {
+            "name": "Abyssal",
+            "text": "You have Resistance to Poison damage and know the Poison Spray cantrip. Level 3: Ray of Sickness. Level 5: Hold Person.",
+            "resistance": "Poison",
+            "cantrips": [
+              "Poison Spray"
+            ],
+            "spells": {
+              "3": "Ray of Sickness",
+              "5": "Hold Person"
+            }
+          },
+          {
+            "name": "Chthonic",
+            "text": "You have Resistance to Necrotic damage and know the Chill Touch cantrip. Level 3: False Life. Level 5: Ray of Enfeeblement.",
+            "resistance": "Necrotic",
+            "cantrips": [
+              "Chill Touch"
+            ],
+            "spells": {
+              "3": "False Life",
+              "5": "Ray of Enfeeblement"
+            }
+          },
+          {
+            "name": "Infernal",
+            "text": "You have Resistance to Fire damage and know the Fire Bolt cantrip. Level 3: Hellish Rebuke. Level 5: Darkness.",
+            "resistance": "Fire",
+            "cantrips": [
+              "Fire Bolt"
+            ],
+            "spells": {
+              "3": "Hellish Rebuke",
+              "5": "Darkness"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "backgrounds": {
+    "Acolyte": {
+      "abilities": [
+        "INT",
+        "WIS",
+        "CHA"
+      ],
+      "feat": {
+        "name": "Magic Initiate",
+        "spell_list": "Cleric"
+      },
+      "skills": [
+        "Insight",
+        "Religion"
+      ],
+      "tool": "Calligrapher's Supplies",
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Calligrapher's Supplies",
+                "qty": 1
+              },
+              {
+                "item": "Book",
+                "qty": 1,
+                "note": "prayers"
+              },
+              {
+                "item": "Holy Symbol",
+                "qty": 1
+              },
+              {
+                "item": "Parchment",
+                "qty": 10
+              },
+              {
+                "item": "Robe",
+                "qty": 1
+              }
+            ],
+            "gp": 8
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 50
+          }
+        ]
+      },
+      "ability_increase": "Increase one of these by 2 and another by 1, or all three by 1; no score above 20."
+    },
+    "Criminal": {
+      "abilities": [
+        "DEX",
+        "CON",
+        "INT"
+      ],
+      "feat": {
+        "name": "Alert"
+      },
+      "skills": [
+        "Sleight of Hand",
+        "Stealth"
+      ],
+      "tool": "Thieves' Tools",
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Dagger",
+                "qty": 2
+              },
+              {
+                "item": "Thieves' Tools",
+                "qty": 1
+              },
+              {
+                "item": "Crowbar",
+                "qty": 1
+              },
+              {
+                "item": "Pouch",
+                "qty": 2
+              },
+              {
+                "item": "Traveler's Clothes",
+                "qty": 1
+              }
+            ],
+            "gp": 16
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 50
+          }
+        ]
+      },
+      "ability_increase": "Increase one of these by 2 and another by 1, or all three by 1; no score above 20."
+    },
+    "Sage": {
+      "abilities": [
+        "CON",
+        "INT",
+        "WIS"
+      ],
+      "feat": {
+        "name": "Magic Initiate",
+        "spell_list": "Wizard"
+      },
+      "skills": [
+        "Arcana",
+        "History"
+      ],
+      "tool": "Calligrapher's Supplies",
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Quarterstaff",
+                "qty": 1
+              },
+              {
+                "item": "Calligrapher's Supplies",
+                "qty": 1
+              },
+              {
+                "item": "Book",
+                "qty": 1,
+                "note": "history"
+              },
+              {
+                "item": "Parchment",
+                "qty": 8
+              },
+              {
+                "item": "Robe",
+                "qty": 1
+              }
+            ],
+            "gp": 8
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 50
+          }
+        ]
+      },
+      "ability_increase": "Increase one of these by 2 and another by 1, or all three by 1; no score above 20."
+    },
+    "Soldier": {
+      "abilities": [
+        "STR",
+        "DEX",
+        "CON"
+      ],
+      "feat": {
+        "name": "Savage Attacker"
+      },
+      "skills": [
+        "Athletics",
+        "Intimidation"
+      ],
+      "tool": "Gaming Set (one kind of your choice)",
+      "tool_choice": {
+        "count": 1,
+        "from": "Gaming Set",
+        "options": [
+          "Dice",
+          "Dragonchess",
+          "Playing Cards",
+          "Three-Dragon Ante"
+        ]
+      },
+      "equipment": {
+        "options": [
+          {
+            "id": "A",
+            "items": [
+              {
+                "item": "Spear",
+                "qty": 1
+              },
+              {
+                "item": "Shortbow",
+                "qty": 1
+              },
+              {
+                "item": "Arrows",
+                "qty": 20
+              },
+              {
+                "item": "Gaming Set",
+                "qty": 1,
+                "note": "the kind chosen for your tool proficiency"
+              },
+              {
+                "item": "Healer's Kit",
+                "qty": 1
+              },
+              {
+                "item": "Quiver",
+                "qty": 1
+              },
+              {
+                "item": "Traveler's Clothes",
+                "qty": 1
+              }
+            ],
+            "gp": 14
+          },
+          {
+            "id": "B",
+            "items": [],
+            "gp": 50
+          }
+        ]
+      },
+      "ability_increase": "Increase one of these by 2 and another by 1, or all three by 1; no score above 20."
+    }
+  },
+  "origin_feats": {
+    "Alert": {
+      "text": "Initiative Proficiency: when you roll Initiative, you add your Proficiency Bonus. Initiative Swap: immediately after rolling Initiative, you can swap your Initiative with a willing ally in the same combat, unless either of you is Incapacitated.",
+      "choices": [],
+      "initiative_bonus": "proficiency"
+    },
+    "Magic Initiate": {
+      "text": "Choose the Cleric, Druid, or Wizard spell list. You learn two cantrips and one level 1 spell from it; the level 1 spell is always prepared and can be cast once per Long Rest without a spell slot (or with your slots). Intelligence, Wisdom, or Charisma is your spellcasting ability for these spells (choose when you take the feat). Whenever you gain a level, you can replace one of these spells with another of the same level from that list. Repeatable with a different list each time.",
+      "choices": [
+        {
+          "id": "spell_list",
+          "count": 1,
+          "options": [
+            "Cleric",
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "cantrips",
+          "count": 2,
+          "from": "spell_list.cantrips"
+        },
+        {
+          "id": "spell",
+          "count": 1,
+          "from": "spell_list.level1"
+        },
+        {
+          "id": "ability",
+          "count": 1,
+          "options": [
+            "INT",
+            "WIS",
+            "CHA"
+          ]
+        }
+      ]
+    },
+    "Savage Attacker": {
+      "text": "Once per turn when you hit a target with a weapon, you can roll the weapon's damage dice twice and use either roll.",
+      "choices": []
+    },
+    "Skilled": {
+      "text": "You gain proficiency in any combination of three skills or tools of your choice. Repeatable.",
+      "choices": [
+        {
+          "id": "proficiencies",
+          "count": 3,
+          "from": "skills_or_tools",
+          "options": [
+            "Acrobatics",
+            "Animal Handling",
+            "Arcana",
+            "Athletics",
+            "Deception",
+            "History",
+            "Insight",
+            "Intimidation",
+            "Investigation",
+            "Medicine",
+            "Nature",
+            "Perception",
+            "Performance",
+            "Persuasion",
+            "Religion",
+            "Sleight of Hand",
+            "Stealth",
+            "Survival"
+          ]
+        }
+      ]
+    }
+  },
+  "fighting_styles": {
+    "Archery": "You gain a +2 bonus to attack rolls you make with Ranged weapons.",
+    "Defense": "While you're wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class.",
+    "Great Weapon Fighting": "When you roll damage for an attack with a Melee weapon you hold in two hands, you can treat any 1 or 2 on a damage die as a 3. The weapon must have the Two-Handed or Versatile property.",
+    "Two-Weapon Fighting": "When you make an extra attack from using a weapon with the Light property, you can add your ability modifier to that attack's damage if you aren't already adding it."
+  },
+  "invocations": {
+    "Armor of Shadows": "You can cast Mage Armor on yourself without expending a spell slot.",
+    "Eldritch Mind": "You have Advantage on Constitution saving throws to maintain Concentration.",
+    "Pact of the Blade": "As a Bonus Action, you conjure a pact weapon (a Simple or Martial Melee weapon of your choice) or bond with a magic weapon you touch. You are proficient with it, can use it as a Spellcasting Focus, can use Charisma for its attack and damage rolls, and can make it deal Necrotic, Psychic, or Radiant damage.",
+    "Pact of the Chain": "You learn Find Familiar and can cast it as a Magic action without a spell slot, with extra familiar forms (Imp, Pseudodragon, Quasit, Skeleton, Sphinx of Wonder, Sprite, Venomous Snake). When you take the Attack action, you can forgo one attack to let your familiar attack with its Reaction.",
+    "Pact of the Tome": "After a Short or Long Rest you conjure a Book of Shadows holding three cantrips and two level 1 Ritual spells from any class's list, prepared while the book is on you. You can use the book as a Spellcasting Focus."
+  },
+  "languages": {
+    "known": [
+      "Common"
+    ],
+    "choose": 2,
+    "standard": [
+      "Common Sign Language",
+      "Draconic",
+      "Dwarvish",
+      "Elvish",
+      "Giant",
+      "Gnomish",
+      "Goblin",
+      "Halfling",
+      "Orc"
+    ]
+  },
+  "spells": {
+    "Acid Splash": {
+      "level": 0,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You create an acidic bubble at a point within range, where it explodes in a 5-foot-radius Sphere. Each creature in that Sphere must succeed on a Dexterity saving throw or take 1d6 Acid damage."
+    },
+    "Alarm": {
+      "level": 1,
+      "school": "Abjuration",
+      "casting_time": "1 minute",
+      "range": "30 feet",
+      "components": "V, S, M (a bell and silver wire)",
+      "duration": "8 hours",
+      "concentration": false,
+      "ritual": true,
+      "classes": [
+        "Ranger",
+        "Wizard"
+      ],
+      "text": "You set an alarm against intrusion. Choose a door, a window, or an area within range that is no larger than a 20-foot Cube. Until the spell ends, an alarm alerts you whenever a creature touches or enters the warded area. When you cast the spell, you can designate creatures that won't set off the alarm."
+    },
+    "Animal Friendship": {
+      "level": 1,
+      "school": "Enchantment",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "V, S, M (a morsel of food)",
+      "duration": "24 hours",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Druid",
+        "Ranger"
+      ],
+      "text": "Target a Beast that you can see within range. The target must succeed on a Wisdom saving throw or have the Charmed condition for the duration. If you or one of your allies deals damage to the target, the spells ends."
+    },
+    "Bane": {
+      "level": 1,
+      "school": "Enchantment",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "V, S, M (a drop of blood)",
+      "duration": "Concentration, up to 1 minute",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Cleric",
+        "Warlock"
+      ],
+      "text": "Up to three creatures of your choice that you can see within range must each make a Charisma saving throw. Whenever a target that fails this save makes an attack roll or a saving throw before the spell ends, the target must subtract 1d4 from the attack roll or save."
+    },
+    "Bless": {
+      "level": 1,
+      "school": "Enchantment",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "V, S, M (a Holy Symbol worth 5+ GP)",
+      "duration": "Concentration, up to 1 minute",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Cleric",
+        "Paladin"
+      ],
+      "text": "You bless up to three creatures within range. Whenever a target makes an attack roll or a saving throw before the spell ends, the target adds 1d4 to the attack roll or save."
+    },
+    "Burning Hands": {
+      "level": 1,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "Self",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "A thin sheet of flames shoots forth from you. Each creature in a 15-foot Cone makes a Dexterity saving throw, taking 3d6 Fire damage on a failed save or half as much damage on a successful one. Flammable objects in the Cone that aren't being worn or carried start burning."
+    },
+    "Charm Person": {
+      "level": 1,
+      "school": "Enchantment",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "V, S",
+      "duration": "1 hour",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Druid",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "One Humanoid you can see within range makes a Wisdom saving throw. It does so with Advantage if you or your allies are fighting it. On a failed save, the target has the Charmed condition until the spell ends or until you or your allies damage it. The Charmed creature is Friendly to you."
+    },
+    "Chill Touch": {
+      "level": 0,
+      "school": "Necromancy",
+      "casting_time": "Action",
+      "range": "Touch",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "Channeling the chill of the grave, make a melee spell attack against a target within reach. On a hit, the target takes 1d10 Necrotic damage, and it can't regain Hit Points until the end of your next turn."
+    },
+    "Chromatic Orb": {
+      "level": 1,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "90 feet",
+      "components": "V, S, M (a diamond worth 50+ GP)",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You hurl an orb of energy at a target within range. Choose Acid, Cold, Fire, Lightning, Poison, or Thunder for the type of orb you create, and then make a ranged spell attack against the target. On a hit, the target takes 3d8 damage of the chosen type."
+    },
+    "Color Spray": {
+      "level": 1,
+      "school": "Illusion",
+      "casting_time": "Action",
+      "range": "Self",
+      "components": "V, S, M (a pinch of colorful sand)",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You launch a dazzling array of flashing, colorful light. Each creature in a 15-foot Cone originating from you must succeed on a Constitution saving throw or have the Blinded condition until the end of your next turn."
+    },
+    "Command": {
+      "level": 1,
+      "school": "Enchantment",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Cleric",
+        "Paladin"
+      ],
+      "text": "You speak a one-word command to a creature you can see within range. On a failed Wisdom saving throw it follows the command on its next turn: Approach, Drop, Flee, Grovel, or Halt."
+    },
+    "Comprehend Languages": {
+      "level": 1,
+      "school": "Divination",
+      "casting_time": "Action",
+      "range": "Self",
+      "components": "V, S, M (a pinch of soot and salt)",
+      "duration": "1 hour",
+      "concentration": false,
+      "ritual": true,
+      "classes": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "For the duration, you understand the literal meaning of any language that you hear or see signed. You also understand any written language that you see, but you must be touching the surface on which the words are written. It takes about 1 minute to read one page of text. This spell doesn't decode symbols or secret messages."
+    },
+    "Create or Destroy Water": {
+      "level": 1,
+      "school": "Transmutation",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "V, S, M (a mix of water and sand)",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Cleric",
+        "Druid"
+      ],
+      "text": "You do one of the following: Create Water. You create up to 10 gallons of clean water within range in an open container. Alternatively, the water falls as rain in a 30-foot Cube within range, extinguishing exposed flames there. Destroy Water. You destroy up to 10 gallons of water in an open container within range."
+    },
+    "Cure Wounds": {
+      "level": 1,
+      "school": "Abjuration",
+      "casting_time": "Action",
+      "range": "Touch",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Paladin",
+        "Ranger"
+      ],
+      "text": "A creature you touch regains a number of Hit Points equal to 2d8 plus your spellcasting ability modifier."
+    },
+    "Dancing Lights": {
+      "level": 0,
+      "school": "Illusion",
+      "casting_time": "Action",
+      "range": "120 feet",
+      "components": "V, S, M (a bit of phosphorus)",
+      "duration": "Concentration, up to 1 minute",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You create up to four torch-size lights within range, making them appear as torches, lanterns, or glowing orbs that hover for the duration. Alternatively, you combine the four lights into one glowing Medium form that is vaguely humanlike. Whichever form you choose, each light sheds Dim Light in a 10-foot radius."
+    },
+    "Detect Evil and Good": {
+      "level": 1,
+      "school": "Divination",
+      "casting_time": "Action",
+      "range": "Self",
+      "components": "V, S",
+      "duration": "Concentration, up to 10 minutes",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Cleric",
+        "Paladin"
+      ],
+      "text": "For the duration, you sense the location of any Aberration, Celestial, Elemental, Fey, Fiend, or Undead within 30 feet of yourself. You also sense whether the Hallow spell is active there and, if so, where. The spell is blocked by 1 foot of stone, dirt, or wood; 1 inch of metal; or a thin sheet of lead."
+    },
+    "Detect Magic": {
+      "level": 1,
+      "school": "Divination",
+      "casting_time": "Action",
+      "range": "Self",
+      "components": "V, S",
+      "duration": "Concentration, up to 10 minutes",
+      "concentration": true,
+      "ritual": true,
+      "classes": [
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Paladin",
+        "Ranger",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "For the duration, you sense the presence of magical effects within 30 feet of yourself. If you sense such effects, you can take the Magic action to see a faint aura around any visible creature or object in the area that bears the magic, and if an effect was created by a spell, you learn the spell's school of magic."
+    },
+    "Detect Poison and Disease": {
+      "level": 1,
+      "school": "Divination",
+      "casting_time": "Action",
+      "range": "Self",
+      "components": "V, S, M (a yew leaf)",
+      "duration": "Concentration, up to 10 minutes",
+      "concentration": true,
+      "ritual": true,
+      "classes": [
+        "Cleric",
+        "Druid",
+        "Paladin",
+        "Ranger"
+      ],
+      "text": "For the duration, you sense the location of poisons, poisonous or venomous creatures, and magical contagions within 30 feet of yourself. You sense the kind of poison, creature, or contagion in each case. The spell is blocked by 1 foot of stone, dirt, or wood; 1 inch of metal; or a thin sheet of lead."
+    },
+    "Disguise Self": {
+      "level": 1,
+      "school": "Illusion",
+      "casting_time": "Action",
+      "range": "Self",
+      "components": "V, S",
+      "duration": "1 hour",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You make yourself--including your clothing, armor, weapons, and other belongings on your person-- look different until the spell ends. You can seem 1 foot shorter or taller and can appear heavier or lighter. You must adopt a form that has the same basic arrangement of limbs as you have."
+    },
+    "Dissonant Whispers": {
+      "level": 1,
+      "school": "Enchantment",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard"
+      ],
+      "text": "One creature of your choice that you can see within range hears a discordant melody in its mind. The target makes a Wisdom saving throw. On a failed save, it takes 3d6 Psychic damage and must immediately use its Reaction, if available, to move as far away from you as it can, using the safest route."
+    },
+    "Divine Favor": {
+      "level": 1,
+      "school": "Transmutation",
+      "casting_time": "Bonus Action",
+      "range": "Self",
+      "components": "V, S",
+      "duration": "1 minute",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Paladin"
+      ],
+      "text": "Until the spell ends, your attacks with weapons deal an extra 1d4 Radiant damage on a hit."
+    },
+    "Divine Smite": {
+      "level": 1,
+      "school": "Evocation",
+      "casting_time": "Bonus Action, which you take immediately after hitting a target with a Melee weapon or an Unarmed Strike",
+      "range": "Self",
+      "components": "V",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Paladin"
+      ],
+      "text": "The target takes an extra 2d8 Radiant damage from the attack. The damage increases by 1d8 if the target is a Fiend or an Undead."
+    },
+    "Druidcraft": {
+      "level": 0,
+      "school": "Transmutation",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Druid"
+      ],
+      "text": "Whispering to the spirits of nature, you create one minor effect within range: predict the next 24 hours of weather (Weather Sensor), make a flower bloom or a seed pod open (Bloom), create a harmless sensory effect (Sensory Effect), or light or snuff a small flame (Fire Play)."
+    },
+    "Eldritch Blast": {
+      "level": 0,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "120 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Warlock"
+      ],
+      "text": "You hurl a beam of crackling energy. Make a ranged spell attack against one creature or object in range. On a hit, the target takes 1d10 Force damage."
+    },
+    "Elementalism": {
+      "level": 0,
+      "school": "Transmutation",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You exert control over the elements, creating one minor effect within range: a breeze (Beckon Air), a thin cloud of dust or sand (Beckon Earth), embers and scented smoke (Beckon Fire), a spray of mist or a cup of water (Beckon Water), or reshape a 1-foot Cube of dirt, sand, fire, smoke, mist, or water (Sculpt Element)."
+    },
+    "Ensnaring Strike": {
+      "level": 1,
+      "school": "Conjuration",
+      "casting_time": "Bonus Action, which you take immediately after hitting a creature with a weapon",
+      "range": "Self",
+      "components": "V",
+      "duration": "Concentration, up to 1 minute",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Ranger"
+      ],
+      "text": "As you hit the target, grasping vines appear on it, and it makes a Strength saving throw. A Large or larger creature has Advantage on this save. On a failed save, the target has the Restrained condition until the spell ends. On a successful save, the vines shrivel away, and the spell ends."
+    },
+    "Entangle": {
+      "level": 1,
+      "school": "Conjuration",
+      "casting_time": "Action",
+      "range": "90 feet",
+      "components": "V, S",
+      "duration": "Concentration, up to 1 minute",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Druid",
+        "Ranger"
+      ],
+      "text": "Grasping plants sprout from the ground in a 20-foot square within range. For the duration, these plants turn the ground in the area into Difficult Terrain. They disappear when the spell ends."
+    },
+    "Expeditious Retreat": {
+      "level": 1,
+      "school": "Transmutation",
+      "casting_time": "Bonus Action",
+      "range": "Self",
+      "components": "V, S",
+      "duration": "Concentration, up to 10 minutes",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "You take the Dash action, and until the spell ends, you can take that action again as a Bonus Action."
+    },
+    "Faerie Fire": {
+      "level": 1,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V",
+      "duration": "Concentration, up to 1 minute",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Druid"
+      ],
+      "text": "Objects in a 20-foot Cube within range are outlined in blue, green, or violet light (your choice). Each creature in the Cube is also outlined if it fails a Dexterity saving throw. For the duration, objects and affected creatures shed Dim Light in a 10-foot radius and can't benefit from the Invisible condition."
+    },
+    "False Life": {
+      "level": 1,
+      "school": "Necromancy",
+      "casting_time": "Action",
+      "range": "Self",
+      "components": "V, S, M (a drop of alcohol)",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You gain 2d4 + 4 Temporary Hit Points."
+    },
+    "Feather Fall": {
+      "level": 1,
+      "school": "Transmutation",
+      "casting_time": "Reaction, which you take when you or a creature you can see within 60 feet of you falls",
+      "range": "60 feet",
+      "components": "V, M (a small feather or piece of down)",
+      "duration": "1 minute",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "Choose up to five falling creatures within range. A falling creature's rate of descent slows to 60 feet per round until the spell ends. If a creature lands before the spell ends, the creature takes no damage from the fall, and the spell ends for that creature."
+    },
+    "Find Familiar": {
+      "level": 1,
+      "school": "Conjuration",
+      "casting_time": "1 hour",
+      "range": "10 feet",
+      "components": "V, S, M (burning incense worth 10+ GP, which the spell consumes)",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": true,
+      "classes": [
+        "Wizard"
+      ],
+      "text": "You gain the service of a familiar, a spirit that takes an animal form you choose: Bat, Cat, Frog, Hawk, Lizard, Octopus, Owl, Rat, Raven, Spider, Weasel, or another Beast that has a Challenge Rating of 0."
+    },
+    "Fire Bolt": {
+      "level": 0,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "120 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You hurl a mote of fire at a creature or an object within range. Make a ranged spell attack against the target. On a hit, the target takes 1d10 Fire damage. A flammable object hit by this spell starts burning if it isn't being worn or carried."
+    },
+    "Floating Disk": {
+      "level": 1,
+      "school": "Conjuration",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "V, S, M (a drop of mercury)",
+      "duration": "1 hour",
+      "concentration": false,
+      "ritual": true,
+      "classes": [
+        "Wizard"
+      ],
+      "text": "This spell creates a circular, horizontal plane of force, 3 feet in diameter and 1 inch thick, that floats 3 feet above the ground in an unoccupied space of your choice that you can see within range. The disk remains for the duration and can hold up to 500 pounds."
+    },
+    "Fog Cloud": {
+      "level": 1,
+      "school": "Conjuration",
+      "casting_time": "Action",
+      "range": "120 feet",
+      "components": "V, S",
+      "duration": "Concentration, up to 1 hour",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Druid",
+        "Ranger",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured. It lasts for the duration or until a strong wind (such as one created by Gust of Wind) disperses it."
+    },
+    "Goodberry": {
+      "level": 1,
+      "school": "Conjuration",
+      "casting_time": "Action",
+      "range": "Self",
+      "components": "V, S, M (a sprig of mistletoe)",
+      "duration": "24 hours",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Druid",
+        "Ranger"
+      ],
+      "text": "Ten berries appear in your hand and are infused with magic for the duration. A creature can take a Bonus Action to eat one berry. Eating a berry restores 1 Hit Point, and the berry provides enough nourishment to sustain a creature for one day. Uneaten berries disappear when the spell ends."
+    },
+    "Grease": {
+      "level": 1,
+      "school": "Conjuration",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V, S, M (a bit of pork rind or butter)",
+      "duration": "1 minute",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "Nonflammable grease covers the ground in a 10-foot square centered on a point within range and turns it into Difficult Terrain for the duration. When the grease appears, each creature standing in its area must succeed on a Dexterity saving throw or have the Prone condition."
+    },
+    "Guidance": {
+      "level": 0,
+      "school": "Divination",
+      "casting_time": "Action",
+      "range": "Touch",
+      "components": "V, S",
+      "duration": "Concentration, up to 1 minute",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Cleric",
+        "Druid"
+      ],
+      "text": "You touch a willing creature and choose a skill. Until the spell ends, the creature adds 1d4 to any ability check using the chosen skill."
+    },
+    "Guiding Bolt": {
+      "level": 1,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "120 feet",
+      "components": "V, S",
+      "duration": "1 round",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Cleric"
+      ],
+      "text": "You hurl a bolt of light toward a creature within range. Make a ranged spell attack against the target. On a hit, it takes 4d6 Radiant damage, and the next attack roll made against it before the end of your next turn has Advantage."
+    },
+    "Healing Word": {
+      "level": 1,
+      "school": "Abjuration",
+      "casting_time": "Bonus Action",
+      "range": "60 feet",
+      "components": "V",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Cleric",
+        "Druid"
+      ],
+      "text": "A creature of your choice that you can see within range regains Hit Points equal to 2d4 plus your spellcasting ability modifier."
+    },
+    "Hellish Rebuke": {
+      "level": 1,
+      "school": "Evocation",
+      "casting_time": "Reaction, which you take in response to taking damage from a creature that you can see within 60 feet of yourself",
+      "range": "60 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Warlock"
+      ],
+      "text": "The creature that damaged you is momentarily surrounded by green flames. It makes a Dexterity saving throw, taking 2d10 Fire damage on a failed save or half as much damage on a successful one."
+    },
+    "Heroism": {
+      "level": 1,
+      "school": "Enchantment",
+      "casting_time": "Action",
+      "range": "Touch",
+      "components": "V, S",
+      "duration": "Concentration, up to 1 minute",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Paladin"
+      ],
+      "text": "A willing creature you touch is imbued with bravery. Until the spell ends, the creature is immune to the Frightened condition and gains Temporary Hit Points equal to your spellcasting ability modifier at the start of each of its turns."
+    },
+    "Hex": {
+      "level": 1,
+      "school": "Enchantment",
+      "casting_time": "Bonus Action",
+      "range": "90 feet",
+      "components": "V, S, M (the petrified eye of a newt)",
+      "duration": "Concentration, up to 1 hour",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Warlock"
+      ],
+      "text": "You place a curse on a creature that you can see within range. Until the spell ends, you deal an extra 1d6 Necrotic damage to the target whenever you hit it with an attack roll. Also, choose one ability when you cast the spell. The target has Disadvantage on ability checks made with the chosen ability."
+    },
+    "Hideous Laughter": {
+      "level": 1,
+      "school": "Enchantment",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "V, S, M (a tart and a feather)",
+      "duration": "Concentration, up to 1 minute",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "One creature of your choice that you can see within range makes a Wisdom saving throw. On a failed save, it has the Prone and Incapacitated conditions for the duration. During that time, it laughs uncontrollably if it's capable of laughter, and it can't end the Prone condition on itself."
+    },
+    "Hunter's Mark": {
+      "level": 1,
+      "school": "Divination",
+      "casting_time": "Bonus Action",
+      "range": "90 feet",
+      "components": "V",
+      "duration": "Concentration, up to 1 hour",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Ranger"
+      ],
+      "text": "You magically mark one creature you can see within range as your quarry. Until the spell ends, you deal an extra 1d6 Force damage to the target whenever you hit it with an attack roll. You also have Advantage on any Wisdom (Perception or Survival) check you make to find it."
+    },
+    "Ice Knife": {
+      "level": 1,
+      "school": "Conjuration",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "S, M (a drop of water or a piece of ice)",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You create a shard of ice and fling it at one creature within range. Make a ranged spell attack against the target. On a hit, the target takes 1d10 Piercing damage. Hit or miss, the shard then explodes. The target and each creature within 5 feet of it must succeed on a Dexterity saving throw or take 2d6 Cold damage."
+    },
+    "Identify": {
+      "level": 1,
+      "school": "Divination",
+      "casting_time": "1 minute",
+      "range": "Touch",
+      "components": "V, S, M (a pearl worth 100+ GP)",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": true,
+      "classes": [
+        "Bard",
+        "Wizard"
+      ],
+      "text": "You touch an object throughout the spell's casting. If the object is a magic item or some other magical object, you learn its properties and how to use them, whether it requires Attunement, and how many charges it has, if any. You learn whether any ongoing spells are affecting the item and what they are."
+    },
+    "Illusory Script": {
+      "level": 1,
+      "school": "Illusion",
+      "casting_time": "1 minute",
+      "range": "Touch",
+      "components": "S, M (ink worth 10+ GP, which the spell consumes)",
+      "duration": "10 days",
+      "concentration": false,
+      "ritual": true,
+      "classes": [
+        "Bard",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "You write on parchment, paper, or another suitable material and imbue it with an illusion that lasts for the duration. To you and any creatures you designate when you cast the spell, the writing appears normal, seems to be written in your hand, and conveys whatever meaning you intended when you wrote the text."
+    },
+    "Inflict Wounds": {
+      "level": 1,
+      "school": "Necromancy",
+      "casting_time": "Action",
+      "range": "Touch",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Cleric"
+      ],
+      "text": "A creature you touch makes a Constitution saving throw, taking 2d10 Necrotic damage on a failed save or half as much damage on a successful one."
+    },
+    "Jump": {
+      "level": 1,
+      "school": "Transmutation",
+      "casting_time": "Bonus Action",
+      "range": "Touch",
+      "components": "V, S, M (a grasshopper's hind leg)",
+      "duration": "1 minute",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Druid",
+        "Ranger",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You touch a willing creature. Once on each of its turns until the spell ends, that creature can jump up to 30 feet by spending 10 feet of movement."
+    },
+    "Light": {
+      "level": 0,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "Touch",
+      "components": "V, M (a firefly or phosphorescent moss)",
+      "duration": "1 hour",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Cleric",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You touch one Large or smaller object that isn't being worn or carried by someone else. Until the spell ends, the object sheds Bright Light in a 20-foot radius and Dim Light for an additional 20 feet. The light can be colored as you like. Covering the object with something opaque blocks the light."
+    },
+    "Longstrider": {
+      "level": 1,
+      "school": "Transmutation",
+      "casting_time": "Action",
+      "range": "Touch",
+      "components": "V, S, M (a pinch of dirt)",
+      "duration": "1 hour",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Druid",
+        "Ranger",
+        "Wizard"
+      ],
+      "text": "You touch a creature. The target's Speed increases by 10 feet until the spell ends."
+    },
+    "Mage Armor": {
+      "level": 1,
+      "school": "Abjuration",
+      "casting_time": "Action",
+      "range": "Touch",
+      "components": "V, S, M (a piece of cured leather)",
+      "duration": "8 hours",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You touch a willing creature who isn't wearing armor. Until the spell ends, the target's base AC becomes 13 plus its Dexterity modifier. The spell ends early if the target dons armor."
+    },
+    "Mage Hand": {
+      "level": 0,
+      "school": "Conjuration",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "V, S",
+      "duration": "1 minute",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "A spectral, floating hand appears at a point you choose within range. The hand lasts for the duration. The hand vanishes if it is ever more than 30 feet away from you or if you cast this spell again."
+    },
+    "Magic Missile": {
+      "level": 1,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "120 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You create three glowing darts of magical force. Each dart strikes a creature of your choice that you can see within range. A dart deals 1d4 + 1 Force damage to its target. The darts all strike simultaneously, and you can direct them to hit one creature or several."
+    },
+    "Mending": {
+      "level": 0,
+      "school": "Transmutation",
+      "casting_time": "1 minute",
+      "range": "Touch",
+      "components": "V, S, M (two lodestones)",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "This spell repairs a single break or tear in an object you touch, such as a broken chain link, two halves of a broken key, a torn cloak, or a leaking wineskin. As long as the break or tear is no larger than 1 foot in any dimension, you mend it, leaving no trace of the former damage."
+    },
+    "Message": {
+      "level": 0,
+      "school": "Transmutation",
+      "casting_time": "Action",
+      "range": "120 feet",
+      "components": "S, M (a copper wire)",
+      "duration": "1 round",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You point toward a creature within range and whisper a message. The target (and only the target) hears the message and can reply in a whisper that only you can hear. You can cast this spell through solid objects if you are familiar with the target and know it is beyond the barrier."
+    },
+    "Minor Illusion": {
+      "level": 0,
+      "school": "Illusion",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "S, M (a bit of fleece)",
+      "duration": "1 minute",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "You create a sound or an image of an object within range that lasts for the duration. An image must fit in a 5-foot Cube and can't create sound, light, or smell. A creature that takes a Study action to examine it can see through it with a successful Intelligence (Investigation) check against your spell save DC."
+    },
+    "Poison Spray": {
+      "level": 0,
+      "school": "Necromancy",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Druid",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "You spray toxic mist at a creature within range. Make a ranged spell attack against the target. On a hit, the target takes 1d12 Poison damage."
+    },
+    "Prestidigitation": {
+      "level": 0,
+      "school": "Transmutation",
+      "casting_time": "Action",
+      "range": "10 feet",
+      "components": "V, S",
+      "duration": "Up to 1 hour",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "You create a minor magical trick within range: a harmless sensory effect, lighting or snuffing a small flame, cleaning or soiling an object, chilling, warming, or flavoring material, a small mark or symbol, or a trinket or illusory image that fits in your hand. Up to three of its non-instantaneous effects can be active at a time."
+    },
+    "Produce Flame": {
+      "level": 0,
+      "school": "Conjuration",
+      "casting_time": "Bonus Action",
+      "range": "Self",
+      "components": "V, S",
+      "duration": "10 minutes",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Druid"
+      ],
+      "text": "A flickering flame appears in your hand and remains there for the duration. While there, the flame emits no heat and ignites nothing, and it sheds Bright Light in a 20-foot radius and Dim Light for an additional 20 feet. The spell ends if you cast it again."
+    },
+    "Protection from Evil and Good": {
+      "level": 1,
+      "school": "Abjuration",
+      "casting_time": "Action",
+      "range": "Touch",
+      "components": "V, S, M (a flask of Holy Water worth 25+ GP, which the spell consumes)",
+      "duration": "Concentration up to 10 minutes",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Cleric",
+        "Druid",
+        "Paladin",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "Until the spell ends, one willing creature you touch is protected against creatures that are Aberrations, Celestials, Elementals, Fey, Fiends, or Undead. The protection grants several benefits. Creatures of those types have Disadvantage on attack rolls against the target."
+    },
+    "Purify Food and Drink": {
+      "level": 1,
+      "school": "Transmutation",
+      "casting_time": "Action",
+      "range": "10 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": true,
+      "classes": [
+        "Cleric",
+        "Druid",
+        "Paladin"
+      ],
+      "text": "You remove poison and rot from nonmagical food and drink in a 5-foot-radius Sphere centered on a point within range."
+    },
+    "Ray of Frost": {
+      "level": 0,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "A frigid beam of blue-white light streaks toward a creature within range. Make a ranged spell attack against the target. On a hit, it takes 1d8 Cold damage, and its Speed is reduced by 10 feet until the start of your next turn."
+    },
+    "Ray of Sickness": {
+      "level": 1,
+      "school": "Necromancy",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You shoot a greenish ray at a creature within range. Make a ranged spell attack against the target. On a hit, the target takes 2d8 Poison damage and has the Poisoned condition until the end of your next turn."
+    },
+    "Resistance": {
+      "level": 0,
+      "school": "Abjuration",
+      "casting_time": "Action",
+      "range": "Touch",
+      "components": "V, S",
+      "duration": "Concentration, up to 1 minute",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Cleric",
+        "Druid"
+      ],
+      "text": "You touch a willing creature and choose a damage type: Acid, Bludgeoning, Cold, Fire, Lightning, Necrotic, Piercing, Poison, Radiant, Slashing, or Thunder. When the creature takes damage of the chosen type before the spell ends, the creature reduces the total damage taken by 1d4."
+    },
+    "Sacred Flame": {
+      "level": 0,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Cleric"
+      ],
+      "text": "Flame-like radiance descends on a creature that you can see within range. The target must succeed on a Dexterity saving throw or take 1d8 Radiant damage. The target gains no benefit from Half Cover or Three-Quarters Cover for this save."
+    },
+    "Sanctuary": {
+      "level": 1,
+      "school": "Abjuration",
+      "casting_time": "Bonus Action",
+      "range": "30 feet",
+      "components": "V, S, M (a shard of glass from a mirror)",
+      "duration": "1 minute",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Cleric"
+      ],
+      "text": "You ward a creature within range. Until the spell ends, any creature who targets the warded creature with an attack roll or a damaging spell must succeed on a Wisdom saving throw or either choose a new target or lose the attack or spell. This spell doesn't protect the warded creature from areas of effect."
+    },
+    "Searing Smite": {
+      "level": 1,
+      "school": "Evocation",
+      "casting_time": "Bonus Action, which you take immediately after hitting a target with a Melee weapon or an Unarmed Strike",
+      "range": "Self",
+      "components": "V",
+      "duration": "1 minute",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Paladin"
+      ],
+      "text": "As you hit the target, it takes an extra 1d6 Fire damage from the attack. At the start of each of its turns until the spell ends, the target takes 1d6 Fire damage and then makes a Constitution saving throw. On a failed save, the spell continues. On a successful save, the spell ends."
+    },
+    "Shield": {
+      "level": 1,
+      "school": "Abjuration",
+      "casting_time": "Reaction, which you take when you are hit by an attack roll or targeted by the Magic Missile spell",
+      "range": "Self",
+      "components": "V, S",
+      "duration": "1 round",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "An imperceptible barrier of magical force protects you. Until the start of your next turn, you have a +5 bonus to AC, including against the triggering attack, and you take no damage from Magic Missile."
+    },
+    "Shield of Faith": {
+      "level": 1,
+      "school": "Abjuration",
+      "casting_time": "Bonus Action",
+      "range": "60 feet",
+      "components": "V, S, M (a prayer scroll)",
+      "duration": "Concentration, up to 10 minutes",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Cleric",
+        "Paladin"
+      ],
+      "text": "A shimmering field surrounds a creature of your choice within range, granting it a +2 bonus to AC for the duration."
+    },
+    "Shillelagh": {
+      "level": 0,
+      "school": "Transmutation",
+      "casting_time": "Bonus Action",
+      "range": "Self",
+      "components": "V, S, M (mistletoe)",
+      "duration": "1 minute",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Druid"
+      ],
+      "text": "A Club or Quarterstaff you are holding is imbued with nature's power. For the duration, you can use your spellcasting ability instead of Strength for the attack and damage rolls of melee attacks using that weapon, and the weapon's damage die becomes a d8."
+    },
+    "Shocking Grasp": {
+      "level": 0,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "Touch",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "Lightning springs from you to a creature that you try to touch. Make a melee spell attack against the target. On a hit, the target takes 1d8 Lightning damage, and it can't make Opportunity Attacks until the start of its next turn."
+    },
+    "Silent Image": {
+      "level": 1,
+      "school": "Illusion",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V, S, M (a bit of fleece)",
+      "duration": "Concentration, up to 10 minutes",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You create the image of an object, a creature, or some other visible phenomenon that is no larger than a 15-foot Cube. The image appears at a spot within range and lasts for the duration. The image is purely visual; it isn't accompanied by sound, smell, or other sensory effects."
+    },
+    "Sleep": {
+      "level": 1,
+      "school": "Enchantment",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V, S, M (a pinch of sand or rose petals)",
+      "duration": "Concentration, up to 1 minute",
+      "concentration": true,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "Each creature of your choice in a 5-foot-radius Sphere centered on a point within range must succeed on a Wisdom saving throw or have the Incapacitated condition until the end of its next turn, at which point it must repeat the save. If the target fails the second save, the target has the Unconscious condition for the duration."
+    },
+    "Sorcerous Burst": {
+      "level": 0,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "120 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Sorcerer"
+      ],
+      "text": "You cast sorcerous energy at one creature or object within range. Make a ranged spell attack against the target. On a hit, the target takes 1d8 damage of a type you choose: Acid, Cold, Fire, Lightning, Poison, Psychic, or Thunder. If you roll an 8 on a d8 for this spell, you can roll another d8, and add it to the damage."
+    },
+    "Spare the Dying": {
+      "level": 0,
+      "school": "Necromancy",
+      "casting_time": "Action",
+      "range": "15 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Cleric",
+        "Druid"
+      ],
+      "text": "Choose a creature within range that has 0 Hit Points and isn't dead. The creature becomes Stable."
+    },
+    "Speak with Animals": {
+      "level": 1,
+      "school": "Divination",
+      "casting_time": "Action",
+      "range": "Self",
+      "components": "V, S",
+      "duration": "10 minutes",
+      "concentration": false,
+      "ritual": true,
+      "classes": [
+        "Bard",
+        "Druid",
+        "Ranger",
+        "Warlock"
+      ],
+      "text": "For the duration, you can comprehend and verbally communicate with Beasts, and you can use any of the Influence action's skill options with them."
+    },
+    "Starry Wisp": {
+      "level": 0,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Druid"
+      ],
+      "text": "You launch a mote of light at one creature or object within range. Make a ranged spell attack against the target. On a hit, the target takes 1d8 Radiant damage, and until the end of your next turn, it emits Dim Light in a 10-foot radius and can't benefit from the Invisible condition."
+    },
+    "Thaumaturgy": {
+      "level": 0,
+      "school": "Transmutation",
+      "casting_time": "Action",
+      "range": "30 feet",
+      "components": "V",
+      "duration": "Up to 1 minute",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Cleric"
+      ],
+      "text": "You manifest a minor wonder within range: alter your eyes, make your voice boom three times as loud, make flames flicker or change color, cause harmless tremors, create a sound, or fling open or slam shut an unlocked door or window. Up to three of its 1-minute effects can be active at a time."
+    },
+    "Thunderwave": {
+      "level": 1,
+      "school": "Evocation",
+      "casting_time": "Action",
+      "range": "Self",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "text": "You unleash a wave of thunderous energy. Each creature in a 15-foot Cube originating from you makes a Constitution saving throw. On a failed save, a creature takes 2d8 Thunder damage and is pushed 10 feet away from you. On a successful save, a creature takes half as much damage only."
+    },
+    "True Strike": {
+      "level": 0,
+      "school": "Divination",
+      "casting_time": "Action",
+      "range": "Self",
+      "components": "S, M (a weapon with which you have proficiency and that is worth 1+ CP)",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "Guided by a flash of magical insight, you make one attack with the weapon used in the spell's casting. The attack uses your spellcasting ability for the attack and damage rolls instead of using Strength or Dexterity. If the attack deals damage, it can be Radiant damage or the weapon's normal damage type (your choice)."
+    },
+    "Unseen Servant": {
+      "level": 1,
+      "school": "Conjuration",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V, S, M (a bit of string and of wood)",
+      "duration": "1 hour",
+      "concentration": false,
+      "ritual": true,
+      "classes": [
+        "Bard",
+        "Warlock",
+        "Wizard"
+      ],
+      "text": "This spell creates an Invisible, mindless, shapeless, Medium force that performs simple tasks at your command until the spell ends. The servant springs into existence in an unoccupied space on the ground within range. It has AC 10, 1 Hit Point, and a Strength of 2, and it can't attack."
+    },
+    "Vicious Mockery": {
+      "level": 0,
+      "school": "Enchantment",
+      "casting_time": "Action",
+      "range": "60 feet",
+      "components": "V",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "classes": [
+        "Bard"
+      ],
+      "text": "You unleash a string of insults laced with subtle enchantments at one creature you can see or hear within range. The target must succeed on a Wisdom saving throw or take 1d6 Psychic damage and have Disadvantage on the next attack roll it makes before the end of its next turn."
+    }
+  },
+  "items": {
+    "Arcane Focus (Quarterstaff)": {
+      "cost": "5 GP",
+      "type": "focus",
+      "text": "A staff that a Sorcerer, Warlock, or Wizard can use as a Spellcasting Focus; it is also a Quarterstaff.",
+      "weapon": "Quarterstaff"
+    },
+    "Arcane Focus (crystal)": {
+      "cost": "10 GP",
+      "type": "focus",
+      "text": "A crystal that a Sorcerer, Warlock, or Wizard can use as a Spellcasting Focus."
+    },
+    "Arcane Focus (orb)": {
+      "cost": "20 GP",
+      "type": "focus",
+      "text": "An orb that a Sorcerer, Warlock, or Wizard can use as a Spellcasting Focus."
+    },
+    "Arrows": {
+      "cost": "1 GP",
+      "type": "ammunition",
+      "text": "Ammunition for bows; the price is for 20 Arrows, stored in a Quiver.",
+      "per": 20
+    },
+    "Artisan's Tools or Musical Instrument": {
+      "type": "tool",
+      "text": "One set of Artisan's Tools or one Musical Instrument: the one you chose for your tool proficiency.",
+      "variants": [
+        "Alchemist's Supplies",
+        "Brewer's Supplies",
+        "Calligrapher's Supplies",
+        "Carpenter's Tools",
+        "Cartographer's Tools",
+        "Cobbler's Tools",
+        "Glassblower's Tools",
+        "Jeweler's Tools",
+        "Leatherworker's Tools",
+        "Mason's Tools",
+        "Painter's Supplies",
+        "Potter's Tools",
+        "Smith's Tools",
+        "Tinker's Tools",
+        "Weaver's Tools",
+        "Woodcarver's Tools",
+        "Bagpipes",
+        "Drum",
+        "Dulcimer",
+        "Flute",
+        "Horn",
+        "Lute",
+        "Lyre",
+        "Pan Flute",
+        "Shawm",
+        "Viol"
+      ]
+    },
+    "Book": {
+      "cost": "25 GP",
+      "type": "gear",
+      "text": "A book of lore, such as prayers, history, or occult lore."
+    },
+    "Burglar's Pack": {
+      "cost": "16 GP",
+      "type": "pack",
+      "text": "Backpack, Ball Bearings, Bell, 10 Candles, Crowbar, Hooded Lantern, 7 flasks of Oil, 5 days of Rations, Rope, Tinderbox, and Waterskin."
+    },
+    "Calligrapher's Supplies": {
+      "cost": "10 GP",
+      "type": "tool",
+      "text": "Artisan's Tools (Dexterity)."
+    },
+    "Chain Mail": {
+      "cost": "75 GP",
+      "type": "armor",
+      "category": "Heavy",
+      "ac": 16,
+      "dex_max": 0,
+      "strength": 13,
+      "stealth_disadvantage": true
+    },
+    "Chain Shirt": {
+      "cost": "50 GP",
+      "type": "armor",
+      "category": "Medium",
+      "ac": 13,
+      "dex_max": 2
+    },
+    "Crowbar": {
+      "cost": "2 GP",
+      "type": "gear",
+      "text": "Gives Advantage on Strength checks where its leverage applies."
+    },
+    "Dagger": {
+      "cost": "2 GP",
+      "type": "weapon",
+      "category": "Simple Melee",
+      "damage": "1d4",
+      "damage_type": "Piercing",
+      "properties": [
+        "Finesse",
+        "Light",
+        "Thrown (Range 20/60)"
+      ],
+      "mastery": "Nick"
+    },
+    "Druidic Focus (Quarterstaff)": {
+      "cost": "5 GP",
+      "type": "focus",
+      "text": "A wooden staff that a Druid or Ranger can use as a Spellcasting Focus; it is also a Quarterstaff.",
+      "weapon": "Quarterstaff"
+    },
+    "Druidic Focus (sprig of mistletoe)": {
+      "cost": "1 GP",
+      "type": "focus",
+      "text": "A sprig of mistletoe that a Druid or Ranger can use as a Spellcasting Focus."
+    },
+    "Dungeoneer's Pack": {
+      "cost": "12 GP",
+      "type": "pack",
+      "text": "Backpack, Caltrops, Crowbar, 2 flasks of Oil, 10 days of Rations, Rope, Tinderbox, 10 Torches, and Waterskin."
+    },
+    "Entertainer's Pack": {
+      "cost": "40 GP",
+      "type": "pack",
+      "text": "Backpack, Bedroll, Bell, Bullseye Lantern, 3 Costumes, Mirror, 8 flasks of Oil, 9 days of Rations, Tinderbox, and Waterskin."
+    },
+    "Explorer's Pack": {
+      "cost": "10 GP",
+      "type": "pack",
+      "text": "Backpack, Bedroll, 2 flasks of Oil, 10 days of Rations, Rope, Tinderbox, 10 Torches, and Waterskin."
+    },
+    "Flail": {
+      "cost": "10 GP",
+      "type": "weapon",
+      "category": "Martial Melee",
+      "damage": "1d8",
+      "damage_type": "Bludgeoning",
+      "properties": [],
+      "mastery": "Sap"
+    },
+    "Gaming Set": {
+      "type": "tool",
+      "text": "A gaming set of your chosen kind: dice (1 SP), dragonchess (1 GP), playing cards (5 SP), or three-dragon ante (1 GP).",
+      "variants": [
+        "Dice",
+        "Dragonchess",
+        "Playing Cards",
+        "Three-Dragon Ante"
+      ]
+    },
+    "Greataxe": {
+      "cost": "30 GP",
+      "type": "weapon",
+      "category": "Martial Melee",
+      "damage": "1d12",
+      "damage_type": "Slashing",
+      "properties": [
+        "Heavy",
+        "Two-Handed"
+      ],
+      "mastery": "Cleave"
+    },
+    "Greatsword": {
+      "cost": "50 GP",
+      "type": "weapon",
+      "category": "Martial Melee",
+      "damage": "2d6",
+      "damage_type": "Slashing",
+      "properties": [
+        "Heavy",
+        "Two-Handed"
+      ],
+      "mastery": "Graze"
+    },
+    "Handaxe": {
+      "cost": "5 GP",
+      "type": "weapon",
+      "category": "Simple Melee",
+      "damage": "1d6",
+      "damage_type": "Slashing",
+      "properties": [
+        "Light",
+        "Thrown (Range 20/60)"
+      ],
+      "mastery": "Vex"
+    },
+    "Healer's Kit": {
+      "cost": "5 GP",
+      "type": "gear",
+      "text": "Ten uses. As a Utilize action, expend a use to stabilize an Unconscious creature at 0 Hit Points without a Wisdom (Medicine) check."
+    },
+    "Herbalism Kit": {
+      "cost": "5 GP",
+      "type": "tool",
+      "text": "Tool (Intelligence): identify plants; craft Antitoxin, Candles, Healer's Kits, and Potions of Healing."
+    },
+    "Holy Symbol": {
+      "cost": "5 GP",
+      "type": "focus",
+      "text": "An amulet, emblem, or reliquary that a Cleric or Paladin can use as a Spellcasting Focus."
+    },
+    "Javelin": {
+      "cost": "5 SP",
+      "type": "weapon",
+      "category": "Simple Melee",
+      "damage": "1d6",
+      "damage_type": "Piercing",
+      "properties": [
+        "Thrown (Range 30/120)"
+      ],
+      "mastery": "Slow"
+    },
+    "Leather Armor": {
+      "cost": "10 GP",
+      "type": "armor",
+      "category": "Light",
+      "ac": 11,
+      "dex_max": null
+    },
+    "Longbow": {
+      "cost": "50 GP",
+      "type": "weapon",
+      "category": "Martial Ranged",
+      "damage": "1d8",
+      "damage_type": "Piercing",
+      "properties": [
+        "Ammunition (Range 150/600; Arrow)",
+        "Heavy",
+        "Two-Handed"
+      ],
+      "mastery": "Slow"
+    },
+    "Longsword": {
+      "cost": "15 GP",
+      "type": "weapon",
+      "category": "Martial Melee",
+      "damage": "1d8",
+      "damage_type": "Slashing",
+      "properties": [
+        "Versatile (1d10)"
+      ],
+      "mastery": "Sap"
+    },
+    "Mace": {
+      "cost": "5 GP",
+      "type": "weapon",
+      "category": "Simple Melee",
+      "damage": "1d6",
+      "damage_type": "Bludgeoning",
+      "properties": [],
+      "mastery": "Sap"
+    },
+    "Musical Instrument": {
+      "type": "tool",
+      "text": "A musical instrument of your choice, such as bagpipes (30 GP), drum (6 GP), dulcimer (25 GP), flute (2 GP), horn (3 GP), lute (35 GP), lyre (30 GP), pan flute (12 GP), shawm (2 GP), or viol (30 GP).",
+      "variants": [
+        "Bagpipes",
+        "Drum",
+        "Dulcimer",
+        "Flute",
+        "Horn",
+        "Lute",
+        "Lyre",
+        "Pan Flute",
+        "Shawm",
+        "Viol"
+      ]
+    },
+    "Parchment": {
+      "cost": "1 SP",
+      "type": "gear",
+      "text": "One sheet of parchment."
+    },
+    "Pouch": {
+      "cost": "5 SP",
+      "type": "gear",
+      "text": "Holds up to 6 pounds within one-fifth of a cubic foot."
+    },
+    "Priest's Pack": {
+      "cost": "33 GP",
+      "type": "pack",
+      "text": "Backpack, Blanket, Holy Water, Lamp, 7 days of Rations, Robe, and Tinderbox."
+    },
+    "Quarterstaff": {
+      "cost": "2 SP",
+      "type": "weapon",
+      "category": "Simple Melee",
+      "damage": "1d6",
+      "damage_type": "Bludgeoning",
+      "properties": [
+        "Versatile (1d8)"
+      ],
+      "mastery": "Topple"
+    },
+    "Quiver": {
+      "cost": "1 GP",
+      "type": "gear",
+      "text": "Holds up to 20 Arrows."
+    },
+    "Robe": {
+      "cost": "1 GP",
+      "type": "gear",
+      "text": "A garment of vocational or ceremonial significance."
+    },
+    "Scholar's Pack": {
+      "cost": "40 GP",
+      "type": "pack",
+      "text": "Backpack, Book, Ink, Ink Pen, Lamp, 10 flasks of Oil, 10 sheets of Parchment, and Tinderbox."
+    },
+    "Scimitar": {
+      "cost": "25 GP",
+      "type": "weapon",
+      "category": "Martial Melee",
+      "damage": "1d6",
+      "damage_type": "Slashing",
+      "properties": [
+        "Finesse",
+        "Light"
+      ],
+      "mastery": "Nick"
+    },
+    "Shield": {
+      "cost": "10 GP",
+      "type": "shield",
+      "ac_bonus": 2
+    },
+    "Shortbow": {
+      "cost": "25 GP",
+      "type": "weapon",
+      "category": "Simple Ranged",
+      "damage": "1d6",
+      "damage_type": "Piercing",
+      "properties": [
+        "Ammunition (Range 80/320; Arrow)",
+        "Two-Handed"
+      ],
+      "mastery": "Vex"
+    },
+    "Shortsword": {
+      "cost": "10 GP",
+      "type": "weapon",
+      "category": "Martial Melee",
+      "damage": "1d6",
+      "damage_type": "Piercing",
+      "properties": [
+        "Finesse",
+        "Light"
+      ],
+      "mastery": "Vex"
+    },
+    "Sickle": {
+      "cost": "1 GP",
+      "type": "weapon",
+      "category": "Simple Melee",
+      "damage": "1d4",
+      "damage_type": "Slashing",
+      "properties": [
+        "Light"
+      ],
+      "mastery": "Nick"
+    },
+    "Spear": {
+      "cost": "1 GP",
+      "type": "weapon",
+      "category": "Simple Melee",
+      "damage": "1d6",
+      "damage_type": "Piercing",
+      "properties": [
+        "Thrown (Range 20/60)",
+        "Versatile (1d8)"
+      ],
+      "mastery": "Sap"
+    },
+    "Spellbook": {
+      "type": "gear",
+      "text": "A Wizard's spellbook: a Tiny 3-pound book of 100 pages holding the level 1+ spells the Wizard knows; only its owner (or someone casting Identify) can read it."
+    },
+    "Studded Leather Armor": {
+      "cost": "45 GP",
+      "type": "armor",
+      "category": "Light",
+      "ac": 12,
+      "dex_max": null
+    },
+    "Thieves' Tools": {
+      "cost": "25 GP",
+      "type": "tool",
+      "text": "Tool (Dexterity): pick a lock or disarm a trap (DC 15)."
+    },
+    "Traveler's Clothes": {
+      "cost": "2 GP",
+      "type": "gear",
+      "text": "Resilient garments designed for travel."
+    }
+  },
+  "weapon_properties": {
+    "Ammunition": "You can use a weapon that has the Ammunition property to make a ranged attack only if you have ammunition to fire from it. The type of ammunition required is specified with the weapon's range. Each attack expends one piece of ammunition. Drawing the ammunition is part of the attack (you need a free hand to load a one-handed weapon). After a fight, you can spend 1 minute to recover half the ammunition (round down) you used in the fight; the rest is lost.",
+    "Finesse": "When making an attack with a Finesse weapon, use your choice of your Strength or Dexterity modifier for the attack and damage rolls. You must use the same modifier for both rolls.",
+    "Heavy": "You have Disadvantage on attack rolls with a Heavy weapon if it's a Melee weapon and your Strength score isn't at least 13 or if it's a Ranged weapon and your Dexterity score isn't at least 13.",
+    "Light": "When you take the Attack action on your turn and attack with a Light weapon, you can make one extra attack as a Bonus Action later on the same turn. That extra attack must be made with a different Light weapon, and you don't add your ability modifier to the extra attack's damage unless that modifier is negative.",
+    "Loading": "You can fire only one piece of ammunition from a Loading weapon when you use an action, a Bonus Action, or a Reaction to fire it, regardless of the number of attacks you can normally make.",
+    "Range": "A Range weapon has a range in parentheses after the Ammunition or Thrown property. The range lists two numbers. The first is the weapon's normal range in feet, and the second is the weapon's long range. When attacking a target beyond normal range, you have Disadvantage on the attack roll. You can't attack a target beyond the long range.",
+    "Reach": "A Reach weapon adds 5 feet to your reach when you attack with it, as well as when determining your reach for Opportunity Attacks with it.",
+    "Thrown": "If a weapon has the Thrown property, you can throw the weapon to make a ranged attack, and you can draw that weapon as part of the attack. If the weapon is a Melee weapon, use the same ability modifier for the attack and damage rolls that you use for a melee attack with that weapon.",
+    "Two-Handed": "A Two-Handed weapon requires two hands when you attack with it.",
+    "Versatile": "A Versatile weapon can be used with one or two hands. A damage value in parentheses appears with the property. The weapon deals that damage when used with two hands to make a melee attack."
+  },
+  "mastery_properties": {
+    "Cleave": "If you hit a creature with a melee attack roll using this weapon, you can make a melee attack roll with the weapon against a second creature within 5 feet of the first that is also within your reach. On a hit, the second creature takes the weapon's damage, but don't add your ability modifier to that damage unless that modifier is negative. You can make this extra attack only once per turn.",
+    "Graze": "If your attack roll with this weapon misses a creature, you can deal damage to that creature equal to the ability modifier you used to make the attack roll. This damage is the same type dealt by the weapon, and the damage can be increased only by increasing the ability modifier.",
+    "Nick": "When you make the extra attack of the Light property, you can make it as part of the Attack action instead of as a Bonus Action. You can make this extra attack only once per turn.",
+    "Push": "If you hit a creature with this weapon, you can push the creature up to 10 feet straight away from yourself if it is Large or smaller.",
+    "Sap": "If you hit a creature with this weapon, that creature has Disadvantage on its next attack roll before the start of your next turn.",
+    "Slow": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn't exceed 10 feet.",
+    "Topple": "If you hit a creature with this weapon, you can force the creature to make a Constitution saving throw (DC 8 plus the ability modifier used to make the attack roll and your Proficiency Bonus). On a failed save, the creature has the Prone condition.",
+    "Vex": "If you hit a creature with this weapon and deal damage to the creature, you have Advantage on your next attack roll against that creature before the end of your next turn."
+  },
+  "armor_rules": {
+    "Light": "Light armor: your Armor Class is the armor's base number plus your Dexterity modifier.",
+    "Medium": "Medium armor: your Armor Class is the armor's base number plus your Dexterity modifier, to a maximum of +2.",
+    "Heavy": "Heavy armor: your Armor Class is the armor's base number; your Dexterity modifier doesn't apply.",
+    "Shield": "A Shield is wielded in one hand and adds its bonus to your Armor Class. You can benefit from only one Shield at a time.",
+    "strength": "If a Strength score is listed, the armor reduces the wearer's Speed by 10 feet unless the wearer has a Strength score equal to or higher than the listed score.",
+    "stealth": "The wearer has Disadvantage on Dexterity (Stealth) checks.",
+    "training": "If you wear armor you lack training with, you have Disadvantage on any D20 Test that involves Strength or Dexterity, and you can't cast spells."
+  }
+}

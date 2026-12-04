@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Settings · Talecast{% endblock %}
+{% block content %}
+{% set tick %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg>{% endset %}
+<div class="settings">
+  <nav class="settings-nav" aria-label="Settings sections">
+    <h1 class="page-title">Settings</h1>
+    <a href="/account" aria-current="page">Claude API key</a>
+    <form method="post" action="{{ url_for('auth.signout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="signout">Sign out</button>
+    </form>
+  </nav>
+
+  <section class="settings-main">
+    {% for n in notices or [] %}<p class="notice" role="status">{{ n }}</p>{% endfor %}
+
+    <section class="card key-card" aria-labelledby="key-h">
+      <div>
+        <h2 id="key-h">Your Claude API key</h2>
+        <p class="key-intro">The helper beside the character creator can run on your own Claude API key.</p>
+      </div>
+      <ul class="key-facts">
+        <li>{{ tick }}It's used only for this account's helper calls.</li>
+        <li>{{ tick }}It's stored encrypted, and this page only ever shows its last 4 characters.</li>
+        <li>{{ tick }}Calls are billed to your Anthropic account.</li>
+      </ul>
+
+      {% if last4 %}
+      <div class="key-saved">
+        <span class="key-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12 20 3M16 7l3 3"/></svg></span>
+        <p class="key-saved-text"><b>Saved key</b><code class="key-tail">&bull;&bull;&bull;&bull;{{ last4 }}</code></p>
+        <form method="post" action="{{ url_for('account.remove_key') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn-secondary btn-sm">Remove</button>
+        </form>
+      </div>
+      {% endif %}
+
+      {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+      <form method="post" action="{{ url_for('account.save_key') }}" class="key-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="api-key">{{ "Replace it with a new key" if last4 else "API key" }}</label>
+        <div class="key-row">
+          <input id="api-key" type="password" name="api_key" autocomplete="off" spellcheck="false"
+                 autocapitalize="off" placeholder="sk-ant-…" required>
+          <button type="submit" class="btn-primary">Check and save</button>
+        </div>
+        <p class="aside">We check the key with Claude (a free call) before saving it. No key yet?
+          <a href="{{ console_url }}" target="_blank" rel="noopener noreferrer">Create one in the Claude Console</a> (console.anthropic.com).</p>
+      </form>
+    </section>
+  </section>
+</div>
+{% endblock %}

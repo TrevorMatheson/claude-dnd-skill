@@ -10,7 +10,55 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
+**Talecast web app, Milestone 1 (`docs/specs/2026-11-29-web-app.md`)**
+- MyDM is now **Talecast** in everything players see. A website on the laptop (port 5000) sits beside the game (port 5001); `pip install -r requirements.txt`, then `python start_talecast.py` starts both (`--no-lan`, `status`, `stop`). `doctor.py` checks the Windows firewall rule for both ports.
+- Accounts: sign up, sign in and out, with rate limits and a reset command. Data lives in SQLite under the data root.
+- Characters: a quick-build 2024 creator from SRD 5.2.1 data with full rules text for every choice, a "What you get" summary, a helper that suggests ideas (your own Claude API key in Settings, or the laptop's), 12 premades, My characters and a sheet page.
+- Campaigns: create and shape them (tone, story focus, content rating, narrator voice with preview, response rule, "Suggest ideas"). Settings go into `state.md` as `## Table Settings` when a session starts; a rating change applies at once. Existing campaigns are imported once, untouched.
+- Start a session (Resume) makes a 4-letter room code shown on the laptop and on the TV with a QR code and link. Players join by code, QR or link, as a member or a guest, pick a character and land on `/phone` already seated: no Approve/Deny card, the same seat after a reload, and the game keeps running if the site stops. An ended code says so.
+- The Host tab on the owner's phone (and `/host` on the laptop): replay a line on the TV, rewind, pause narration, a private correction for the DM, Remove a seat (they stay out until the next session) and End.
+- The response rule: outside combat the DM carries on once everyone (or at least N) has sent, or when the time limit runs out after the first send; the countdown shows in the "Waiting on …" banner. Combat is unchanged.
+- Joiners, corrections and rating changes reach the DM as private host notes in front of the next player input. The host can edit a member's campaign copy of their sheet, refused if it changed in play.
+- The table check (three friends at a real table) is pending.
+
 From the first live table test (see `docs/ROADMAP.md`).
+
+**Display foundation (new TV page, on trial at `/tv`)**
+- A new TV page at `/tv` in the Ink & Margin theme: the story feed types narration in step with its voice, two configurable side panels (party, turn order, battle map, quests, world clock) in Story, Tactical or Minimal presets, combat layouts with the map and a turn bar, replay ▶ on a block, a "reconnecting" badge and catch-up with no duplicated blocks. The old page at `/` is unchanged until a game night has run on `/tv`.
+- `/layout` on the laptop sets the layout, forces combat or story, and holds the voice settings: narrator, NPC engine (Kokoro only, or Gemini falling back to Kokoro), volume, speed, "Read player actions aloud", and a cast list to preview and change anyone's voice. Settings are saved per campaign in `display.json`.
+- Every NPC speaks in its own voice. An NPC without one is given a free Kokoro voice, written to `npcs.md`; past the ~28 voices, new NPCs get a blend of two. No NPC shares the narrator's or a player character's voice. `cast.py` lists free voices and sets them. In Gemini mode each NPC falls back to its own Kokoro voice when the quota runs out, and the laptop (never the TV) says so.
+- Player characters have voices; with "Read player actions aloud" on, typed actions are read in the character's voice before the DM answers (Talk isn't read back).
+- Rolling initiative starts combat mode and `combat.py end` finishes it.
+
+**Battle map (on `/tv`)**
+- Our own battle map replaces the D&D Beyond Maps offer (the `maps` skill stays in the repo, unchanged): the text layout is drawn as themed tiles (stone floor, walls, doors, rough ground, obstacles), optionally over a `maps/` image, and always fits its area. New maps are capped at 30×20.
+- Tokens show an HP ring, initials or a portrait, and condition icons; PCs show exact HP, monsters only healthy / bloodied / near death (their numbers never reach a screen). The current turn has a halo.
+- Fog follows the PCs' line of sight: unseen squares are dark, squares seen earlier dim, and monsters appear only when a PC could see them. `combat.py hide/reveal` keeps a creature off every screen even in plain sight; `combat.py fog reveal|hide|auto` overrides fog by hand. Dim squares survive a reload.
+- In a `send.py --turn`, moves and spell areas (`"area": {"shape": "sphere", …}`) ride the narration block that describes them and play when it starts; the whole turn is rejected, with the reason, if any move goes through a wall or beyond speed. `combat.py move … --check` dry-runs a player's move and names the limit.
+- Attack sprites (milestone 2): an `attack` on a narration block plays a sword swing, an arrow or a magic bolt when the block starts; a hit flashes the target, a miss whiffs or glances off. Several attacks play back to back for at most 2 s, and a TV that falls behind skips them.
+
+**Scene backgrounds (on `/tv`)**
+- Every scene type has its own animated mood layer (fog banks, embers, rain, light shafts, firelight flicker, glowing motes, …), crossfading when the scene changes.
+- A turn can name the place (`"location": {"name", "look"}` in `send.py --turn`); `/tv` shows a picture of it under the mood layer, darkened and softened behind the narration so body text keeps at least 4.5:1 contrast (measured, with automatic dimming). In combat the map's area stays plain and the picture shows only behind the narration.
+- Pictures come from `<campaign>/scenes/` (yours always win) or are made by Gemini's image model in the background on the voice's key, once per place, saved and reused; `"renew": true` remakes one. `/layout` turns this on or off per campaign and picks the art style. With generation off, no key, the quota used up or an error, the TV shows the mood layer and only the laptop says why.
+- `scene_trial.py` tries image generation on your key (a dry run unless `--send`) and shows the results on `/tv`.
+
+**Phone sheet (new player page, on trial at `/phone`)**
+- `/phone?char=<name>`: Play (Send, Talk, "Waiting on …", the DM's roll requests, dice with physical-die entry), Sheet and, in combat, Map. Tabs on a phone, side by side on a laptop, with a remembered Desktop/Phone switch. The old phone page is unchanged.
+- The sheet reads every section of the character file, and shows any section it can't read as plain text. It updates live.
+- Claude's turn call carries resource changes as differences (`"changes": [{"name": "Havoc", "damage": 7}, …]`): HP, temp HP, spell slots, hit dice, items, gold, conditions, death saves. The display writes them to the character file and the phones and the TV's Party panel (now with temp HP) update from it.
+- Players fix HP, slots, hit dice, death saves, inspiration, conditions, items, gold and notes with a small pencil; each edit is applied at once and reaches Claude with the next input as a `[Sheet]` line.
+- Tap a skill, save or attack to roll it; it answers the DM's request when it matches. Cast and Use send the action to Claude. A spell's name shows its rules text.
+- A roll, action or edit that can't reach the server shows Not sent with Retry and is never sent later on its own.
+
+**Pass the mic (speaking from `/phone`)**
+- Hold the mic button on `/phone` and talk; let go to send. Swipe up to lock it on for a long speech, tap to end. This replaces the phone sheet's Talk button; the old phone page is unchanged.
+- A confident transcript shows for about 3 s with Edit and Cancel, then sends itself as an action; an unsure or empty one waits in the box. Typing works in every mic state.
+- One speaker at a time: others see "Mira is talking", holding queues them ("you're 2nd"), and their phone buzzes when the mic is theirs. A mic held over 60 s is released.
+- The TV shows "🎙 Mira" with the line beneath it, and narration drops to about 30% while someone talks (the text keeps typing).
+- Speech off, slow (over about 8 s) or blocked (no permission, not on https): one line on the phone says so and the box takes over with whatever was heard.
+- Speech-to-text follows Kokoro onto the GPU when it can, and drops from small.en to base.en once if it's too slow. `stt_timing.py` times a sentence on your PC.
+- Claude treats a player's question to the DM ("wait, how far is the door?") as a question, answering it without moving the story on.
 
 **Table safety**
 - The test suite runs in a sandbox and can no longer overwrite the live TV's party, or post to a running display.
@@ -21,7 +69,19 @@ From the first live table test (see `docs/ROADMAP.md`).
 - DM Help says why it's unavailable instead of failing silently, and no longer hard-codes model ids.
 - The 2024 dataset builds into the data root (survives reinstalls) and fails loudly without PyYAML.
 
+**TV and phone**
+- A roll made on a phone always reaches the DM, so the game moves on. Before, a roll only got to Claude through a `send.py --wait` that was blocking at that moment; Claude Code stops a command after 2 minutes by default, the SKILL said not to run the move-wait while a roll was pending, and a roll nobody asked for went nowhere — so the roll showed on the TV and the table sat waiting. Now every roll no live wait will receive goes into the DM's inbox (the file player moves use) as `[Name]: rolled Stealth (1d20+4): 17, natural 13, vs DC 12 - PASS`, and autorun_wait.py / check_input.py deliver it. A live wait still gets its rolls directly, and nothing is delivered twice. `send.py --wait` now gives up at 9 minutes (inside Claude Code's 10-minute limit) and prints what did arrive; the SKILL tells the DM to give its waits the 10-minute timeout. Player moves no longer overwrite a roll waiting in the inbox, and check_input.py clears the "queued" marker on every screen.
+- The phone Move tab is one box: type and Send, or Talk. The per-player tabs, the staged list with Ready/Skip and the Stage step are gone from the phone; it always sends as the character it was opened for. A banner at the top of the phone and the TV says who the table is waiting on ("Waiting on Anony's response", "Waiting on you and Havoc"): the DM's awaiting list, else whoever's turn it is, else the party, minus whoever has sent. Once the moves are in it reads "The DM is responding…".
+- The TV no longer shows a typing box (players act from their phones, the DM from the terminal). The TV has two side panels, and Settings → Left panel / Right panel picks what each shows: Party, Turn order and the Battle map (by default Party and Turn order on the left, the map small in the right panel). A panel holding the map widens to fit it, a panel scrolls when its contents do not fit, and with Party on both sides a player pushed with "side": "right" sits on the right.
+- The phone Sheet tab is laid out like D&D Beyond: HP, AC, initiative and speed on top, the six abilities with their saves, then Actions, Skills, Spells, Inventory, Features and Notes tabs. Tapping an attack, damage, check, save or initiative fills in the Roll tab and opens it. A sheet not laid out like the template still shows as plain text.
+- The phone view uses the Claude desktop app's colours in both skins: warm charcoal in dark mode, cream in light mode, clay-orange for the main buttons and anything selected, and a plain sans-serif. The tabs, Roll pad, sheet, settings menu and character picker all follow it, and the starfield behind the phone is gone.
+
 **Narration**
+- The story's default tone is a darkly funny, PG-13 dungeon-crawl in the spirit of Dungeon Crawler Carl: absurd monsters and NPCs with petty motives who play it straight, a world that is deadly first and funny second, dungeons and gods that run on vicious fine print, and odd loot whose mechanics stay exact. The narration itself stays the normal DM voice (no announcer, no achievement pop-ups), serious moments are played straight, and the rules are untouched. The PG-13 lines (mild swearing, crude humour, nothing sexual, no slurs, no torture, jokes at the fiction rather than at real people) are in SKILL.md, and `## DM Style Notes` can tighten or loosen them. `story_tone: classic` in Session Flags turns it off; the new-campaign wizard sets it.
+- Pass the mic: the phone Move tab has a Talk button. One player at a time records their move, this PC transcribes it with local Whisper (faster-whisper; party and monster names are given to it so they are spelled the table's way), and the text lands in the action box to check and Stage. Other phones show who is talking; the mic frees itself after 75 s if a phone drops. With faster-whisper not installed the button is hidden. Phones need an https page (`--tls`) to use the microphone. Clips are decoded by the display itself (faster-whisper's own decoder fails with current PyAV, and Python 3.13 has no older PyAV to fall back to), and the display loads the standard `calendar` module before `scripts/` goes on the path, since the campaign's `calendar.py` hid it and stopped the model loading.
+- The voice works fully or stays off. The display checks the Gemini key when it starts, by reading the voice model's details, which spends no quota. With no key, a rejected key or the daily quota used up, every screen hides its play buttons, says why once, and shows the narration as text only. The browser's own robot voice is no longer used as a stand-in. The voice comes back on by itself when the key changes or the quota resets, and `doctor` reports the reason.
+- Rolls are shown, never spoken: dice blocks no longer get a play bar (the setting is now "Read hints aloud"), and roll mechanics written inline in narration, such as "(d20+5 = 17)" or "[18 vs AC 15]", are left out of the voice.
+- The typewriter writes once per frame instead of once per character, keeps one text node per run and moves the cursor only when the paragraph changes, so text no longer shakes on the TV or phones while it types.
 - `send.py --turn` sends a whole DM turn in one call, in order.
 - The player whose turn it is can Send alone; nobody else has to press skip.
 - Physical dice: type the face on the phone or TV roller; roll prompts name the die, bonus and target.

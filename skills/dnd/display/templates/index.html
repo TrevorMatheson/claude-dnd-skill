@@ -7,7 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="dnd-token" content="{{ lan_token }}">
 <meta name="narrator-voice" content="{{ narrator_voice }}">
-<meta name="tts-available" content="{{ '1' if tts_available else '0' }}">
+<meta name="voice-on" content="{{ '1' if voice_on else '0' }}">
+<meta name="voice-local" content="{{ '1' if voice_local else '0' }}">
+<meta name="voice-reason" content="{{ voice_reason }}">
 
 <!-- Theme anti-FOUC. Runs synchronously before the stylesheet parses so the
      correct data-theme attribute is on <html> before any rule resolves —
@@ -635,6 +637,33 @@
     pointer-events: none;
   }
   #sidebar::-webkit-scrollbar { display: none; }
+
+  /* ── Right-hand party column ──
+     Players pushed with "side": "right" sit here instead of the left sidebar
+     (e.g. two players on each side of a couch). It mirrors #sidebar, and only
+     appears once a right-side player exists; the settings column and the
+     narration's right margin move inward to make room. */
+  #sidebar-right {
+    position: fixed;
+    right: 0;
+    top: 60px;
+    bottom: 28px;
+    width: 210px;
+    z-index: 6;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    background: linear-gradient(to left, rgba(0,0,0,0.6) 70%, transparent);
+    border-left: 1px solid rgba(180,140,60,0.15);
+    padding: 54px 28px 16px 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.7s ease, transform 0.4s ease;
+  }
+  #sidebar-right.has-data { opacity: 1; pointer-events: auto; }
+  #sidebar-right.hidden { transform: translateX(210px); opacity: 0; pointer-events: none; }
+  #sidebar-right::-webkit-scrollbar { display: none; }
+  /* Widths and the narration's margins follow the panels: see "Side panels". */
 
   /* ── Player card ── */
   .sb-player {
@@ -1983,6 +2012,7 @@
   /* ── Input-only view (mobile players): http://...:5001/?view=input ── */
   body.input-only #text-scroll,
   body.input-only #sidebar,
+  body.input-only #sidebar-right,
   body.input-only #sidebar-toggle,
   body.input-only #world-clock,
   body.input-only #ruleset-badge,
@@ -2040,6 +2070,41 @@
 
   /* Tab bar — only shown in input-only mode, hidden on the TV view. */
   #dp-tabs { display: none; }
+  /* Rewind: a faint ↶ on the newest player action; one tap arms, the next undoes. */
+  .player-block, .action-block { position: relative; }
+  .rewind-btn {
+    position: absolute; top: 4px; right: 6px; z-index: 2;
+    background: none; border: none; color: inherit; cursor: pointer;
+    font: inherit; font-size: 14px; line-height: 1; padding: 2px 4px;
+    opacity: 0.16; transition: opacity .2s;
+  }
+  .rewind-btn:hover, .rewind-btn:focus-visible { opacity: 0.6; }
+  .rewind-btn.armed {
+    opacity: 1; font-size: 12px; padding: 3px 9px;
+    border: 1px solid currentColor; border-radius: 999px;
+    background: rgba(0,0,0,.35);
+  }
+  /* "Waiting on …" banner. TV: a pill at the top centre. Phone: under the tabs. */
+  #wait-banner[hidden] { display: none !important; }
+  /* Table request: no "Waiting on" pill on the TV. Phones keep theirs. */
+  body:not(.input-only) #wait-banner { display: none !important; }
+  body:not(.input-only) #wait-banner {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 40;
+    max-width: min(70vw, 760px); padding: 9px 22px; border-radius: 999px;
+    background: var(--e-strong, rgba(14, 10, 4, .82)); color: var(--e-on-strong, #f4e2a8);
+    border: 1px solid var(--e-hair-strong, rgba(201, 168, 76, .55));
+    font: 600 17px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .01em;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .45); text-align: center; pointer-events: none;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  body:not(.input-only) #wait-banner.dm { opacity: .85; font-weight: 500; }
+  /* Phone: one box, Send and Talk. No per-player tabs, staged list or old status strip. */
+  body.input-only #char-tabs,
+  body.input-only #staged-queue,
+  body.input-only #waiting-indicator,
+  body.input-only #phone-status { display: none !important; }
+  #mic-btn { display: none; }
+  body.input-only #mic-btn:not([hidden]) { display: inline-flex; }
   body.input-only #dp-tabs {
     display: flex !important;
     flex: 0 0 auto;
@@ -2178,6 +2243,87 @@
     font-weight: 700;
   }
   body.input-only #cp-body tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+
+  /* ── Phone sheet, D&D Beyond style: vitals on top, then tabs ──
+     Built from the character's .md file (_parsePhoneSheet). Anything with a
+     bonus is a button that fills in the Roll tab. */
+  body.input-only #cp-body.ps {
+    --ps-ink: #f4e2a8; --ps-dim: rgba(216, 198, 148, 0.62); --ps-line: rgba(180, 140, 60, 0.3);
+    --ps-card: rgba(255, 240, 200, 0.04); --ps-accent: #c9a84c; --ps-on-accent: #1b130a;
+    --ps-bg: rgba(12, 9, 5, 0.92);
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  :root[data-theme="light"] body.input-only #cp-body.ps {
+    --ps-ink: #2c1d0c; --ps-dim: rgba(60, 40, 15, 0.62); --ps-line: rgba(120, 85, 30, 0.3);
+    --ps-card: rgba(120, 85, 30, 0.06); --ps-accent: #8a6420; --ps-on-accent: #fff8e6;
+    --ps-bg: rgba(246, 239, 224, 0.94);
+  }
+  .ps-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .ps-name { font: 700 22px/1.15 'Cinzel', serif; color: var(--ps-ink); }
+  .ps-ident { font-size: 13px; color: var(--ps-dim); }
+  .ps-vitals { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .ps-box {
+    background: var(--ps-card); border: 1px solid var(--ps-line); border-radius: 10px;
+    padding: 6px 4px; text-align: center; color: var(--ps-ink); font: inherit;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 58px;
+  }
+  .ps-box .ps-lbl { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--ps-dim); }
+  .ps-box .ps-val { font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .ps-box .ps-sub { font-size: 11px; color: var(--ps-dim); }
+  .ps-hp .ps-val { font-size: 24px; }
+  .ps-hp.low .ps-val { color: #d0574b; }
+  .ps-hpbar { width: 80%; height: 4px; border-radius: 2px; background: var(--ps-line); margin-top: 4px; overflow: hidden; }
+  .ps-hpbar > i { display: block; height: 100%; background: #6fbf73; }
+  .ps-hp.low .ps-hpbar > i { background: #d0574b; }
+  button.ps-box, button.ps-roll { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button.ps-box:active, button.ps-roll:active { transform: scale(.96); }
+  .ps-abils { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 12px; }
+  .ps-abil { display: flex; flex-direction: column; gap: 3px; }
+  .ps-abil .ps-box { min-height: 0; padding: 5px 2px; }
+  .ps-abil .ps-val { font-size: 19px; }
+  .ps-abil .ps-save { font-size: 11px; padding: 3px 0; min-height: 0; border-radius: 7px; }
+  .ps-abil .ps-save.prof { border-color: var(--ps-accent); }
+  .ps-tabs {
+    display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none;
+    border-bottom: 1px solid var(--ps-line); margin: 0 -14px 10px; padding: 0 14px;
+    position: sticky; top: -12px; background: var(--ps-bg); z-index: 1;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  }
+  .ps-tabs::-webkit-scrollbar { display: none; }
+  .ps-tab {
+    flex: none; background: none; border: 0; border-bottom: 2px solid transparent;
+    color: var(--ps-dim); font: 600 13px/1 system-ui, sans-serif; letter-spacing: .04em;
+    padding: 10px 10px 9px; cursor: pointer;
+  }
+  .ps-tab.active { color: var(--ps-ink); border-bottom-color: var(--ps-accent); }
+  .ps-pane { display: none; }
+  .ps-pane.active { display: block; }
+  .ps-row {
+    display: flex; align-items: center; gap: 8px; padding: 8px 2px;
+    border-bottom: 1px solid var(--ps-line); color: var(--ps-ink); font-size: 14px;
+  }
+  .ps-row .ps-main { flex: 1; min-width: 0; }
+  .ps-row .ps-note { display: block; font-size: 11.5px; color: var(--ps-dim); margin-top: 2px; }
+  .ps-row .ps-prof { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--ps-dim); flex: none; }
+  .ps-row .ps-prof.on { background: var(--ps-accent); border-color: var(--ps-accent); }
+  .ps-row .ps-ab { font-size: 11px; color: var(--ps-dim); width: 30px; flex: none; }
+  .ps-roll {
+    flex: none; min-width: 52px; padding: 7px 8px; border-radius: 8px;
+    border: 1px solid var(--ps-accent); background: transparent; color: var(--ps-ink);
+    font: 700 14px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  }
+  .ps-roll.dmg { border-style: dashed; }
+  .ps-slots { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 4px 0 10px; color: var(--ps-ink); font-size: 13px; }
+  .ps-pip { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1px solid var(--ps-accent); margin-left: 3px; vertical-align: -1px; }
+  .ps-pip.full { background: var(--ps-accent); }
+  .ps-meta { font-size: 12.5px; color: var(--ps-dim); margin: 6px 0 10px; }
+  .ps-empty { color: var(--ps-dim); font-style: italic; padding: 12px 0; }
+  body.input-only #cp-body.ps .ps-md { font-size: 14px; }
+  body.input-only #cp-body.ps .ps-md h3 { font: 700 14px/1.3 system-ui, sans-serif; color: var(--ps-accent); margin: 14px 0 4px; }
+  body.input-only #cp-body.ps .ps-md p,
+  body.input-only #cp-body.ps .ps-md li { color: var(--ps-ink); }
+  body.input-only #cp-body.ps .ps-md strong { color: var(--ps-ink); }
+  body.input-only #cp-body.ps .ps-md em { color: var(--ps-dim); }
 
   /* Notification dot on the Roll tab when an unresolved DM request targets us. */
   body.input-only .dp-tab.has-request::after {
@@ -2348,9 +2494,10 @@
     100% { filter: blur(0.4px); }
   }
   /* ── Battle map panel (combat.py map / place / move → stats.map) ── */
+  :root { --bm-w: min(40vw, 700px); }
   #battle-map {
     position: fixed; top: 64px; right: 16px; z-index: 40;
-    width: min(46vw, 760px); height: min(62vh, 620px);
+    width: var(--bm-w); height: min(62vh, 620px);
     display: flex; flex-direction: column;
     background: rgba(14, 10, 6, 0.92); border: 1px solid rgba(201, 168, 76, 0.45);
     border-radius: 12px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55); overflow: hidden;
@@ -2392,6 +2539,16 @@
   .bm-token.mine { outline: 3px solid #ffd76a; outline-offset: 2px; animation: bm-pulse 1.6s ease-in-out infinite; }
   .bm-token.current { box-shadow: 0 0 0 3px rgba(255, 215, 106, .55), 0 2px 6px rgba(0, 0, 0, .6); }
   @keyframes bm-pulse { 50% { outline-color: rgba(255, 215, 106, .25); } }
+  /* The narration makes room for an open map instead of running under it. */
+  body.bm-open:not(.input-only) #text-scroll { padding-right: calc(var(--bm-w) + 32px); }
+  /* Narrow windows: the 340 px settings margin left the text column ~8 px wide
+     below ~600 px. Release it, and put an open map across the top instead. */
+  @media (max-width: 1000px) {
+    body:not(.input-only) #text-scroll { padding-right: 24px; }
+    body.has-right-party:not(.input-only) #text-scroll { padding-right: calc(var(--sp-r-w) + 20px); }
+    body.bm-open:not(.input-only) #text-scroll { padding-right: 24px; padding-top: calc(34vh + 80px); }
+    body:not(.input-only) #battle-map { left: 16px; right: 16px; width: auto; top: 56px; height: 34vh; }
+  }
   /* On a phone the map sits in the page above the input, never over it. */
   body.input-only #battle-map {
     position: relative; top: auto; right: auto; width: auto; height: 34vh;
@@ -2399,6 +2556,66 @@
   }
   body.input-only #battle-map.bm-collapsed { height: auto; }
   body.input-only #battle-map .bm-head { padding-right: 60px; }
+
+  /* ── TV: no typing box ──
+     Players act from their phones and the DM from the terminal, so the TV
+     shows no input box (in either skin). */
+  body:not(.input-only) #input-panel,
+  body:not(.input-only) #ed-launch-input,
+  :root[data-skin="editorial"] body:not(.input-only) #ed-rail #ed-launch-input { display: none !important; }
+
+  /* ── Side panels ──
+     #sidebar (left) and #sidebar-right each hold the modules picked in
+     Settings → Left / Right panel: Party, Turn order, Battle map. A panel
+     that holds the map widens so the map stays readable; a panel scrolls
+     when its modules do not fit. Widths are variables so the narration and
+     the settings column move with them. */
+  body { --sp-l-w: 210px; --sp-r-w: 210px; }
+  body.sp-l-map { --sp-l-w: clamp(280px, 22vw, 440px); }
+  body.sp-r-map { --sp-r-w: clamp(280px, 22vw, 440px); }
+  body:not(.input-only) #sidebar { width: var(--sp-l-w); }
+  body:not(.input-only) #sidebar.hidden { transform: translateX(calc(-1 * var(--sp-l-w))); }
+  body:not(.input-only) #sidebar-right { width: var(--sp-r-w); }
+  body:not(.input-only) #sidebar-right.hidden { transform: translateX(var(--sp-r-w)); }
+  body:not(.input-only) #sidebar,
+  body:not(.input-only) #sidebar-right { scrollbar-width: thin; scrollbar-color: rgba(180,140,60,0.35) transparent; }
+  body:not(.input-only) #sidebar::-webkit-scrollbar,
+  body:not(.input-only) #sidebar-right::-webkit-scrollbar { display: block; width: 5px; }
+  body:not(.input-only) #sidebar::-webkit-scrollbar-thumb,
+  body:not(.input-only) #sidebar-right::-webkit-scrollbar-thumb { background: rgba(180,140,60,0.35); border-radius: 3px; }
+  body:not(.input-only) #text-scroll { padding-left: calc(var(--sp-l-w) + 20px); }
+  body.has-right-party:not(.input-only) #text-scroll { padding-right: calc(max(340px, 18vw) + var(--sp-r-w) + 10px); }
+  body.has-right-party:not(.input-only) #text-scroll.controls-hidden { padding-right: calc(var(--sp-r-w) + 40px); }
+  body.has-right-party:not(.input-only) #audio-controls { right: calc(var(--sp-r-w) + 38px); }
+  body:not(.input-only) #text-scroll.sidebar-hidden { padding-left: 60px; }
+  body.has-right-party:not(.input-only) #text-scroll.sidebar-hidden { padding-right: 120px; }
+  /* Editorial: its button rail sits on the right edge, so the right panel
+     stands just inside it, and the narration keeps the rail's margin too. */
+  :root[data-skin="editorial"] body:not(.input-only) #sidebar-right { right: 92px; top: 0; bottom: 0; padding-top: 40px; }
+  :root[data-skin="editorial"] body:not(.input-only) #text-scroll:not(.sidebar-hidden) { padding-left: calc(var(--sp-l-w) + 42px); }
+  :root[data-skin="editorial"] body.has-right-party:not(.input-only) #text-scroll { padding-right: calc(132px + var(--sp-r-w)); }
+  .sp-slot:empty { display: none; }
+  .sp-slot + .sp-slot { margin-top: 14px; }
+  .sp-slot[data-slot="turns"] #sb-turn-section { margin-top: 0; }
+  #sidebar-right .sp-slot[data-slot="turns"] #sb-turn-section { padding-top: 0; border-top: 0; }
+  /* The map inside a panel: full panel width, height from the grid's shape. */
+  body:not(.input-only) #battle-map.in-panel {
+    position: relative; top: auto; right: auto; left: auto; width: 100%; height: auto;
+    z-index: auto; border-radius: 8px; box-shadow: none;
+  }
+  body:not(.input-only) #battle-map.in-panel .bm-stage { flex: none; }
+  body:not(.input-only) #battle-map.in-panel .bm-head { font-size: 11px; padding: 5px 8px; }
+  /* Settings: one row per panel, a chip per module. */
+  .sp-row { flex-wrap: wrap; cursor: default; }
+  .sp-chips { display: inline-flex; gap: 4px; }
+  .sp-chip {
+    font: 600 8px/1 'Cinzel', serif; letter-spacing: 1px; text-transform: uppercase;
+    padding: 3px 6px; border-radius: 4px; cursor: pointer;
+    background: transparent; color: rgba(200,185,150,0.6); border: 1px solid rgba(180,140,60,0.3);
+  }
+  .sp-chip.on { background: rgba(180,140,60,0.85); color: #1b130a; border-color: transparent; }
+  :root[data-theme="light"] .sp-chip { color: rgba(60,40,15,0.7); border-color: rgba(120,85,30,0.35); }
+  :root[data-theme="light"] .sp-chip.on { background: #8a6420; color: #fff8e6; }
   #tts-audio-gate {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9999;
     display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 999px;
@@ -2407,6 +2624,10 @@
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
   }
   #tts-audio-gate svg { width: 22px; height: 22px; }
+  /* Voice off (no key, key rejected, quota used up): text only, no play buttons. */
+  body.voice-off .tts-bar,
+  body.voice-off #tts-audio-gate { display: none !important; }
+  .audio-row.voice-unavailable .narrate-label { opacity: .55; }
   #dp-phys-row { gap: 8px; }
   #dp-phys {
     flex: 1; min-width: 0; font-size: 18px; padding: 10px 12px; border-radius: 10px;
@@ -2459,6 +2680,8 @@
     max-width: 80vw;
   }
   #dice-pending-badge.visible { display: block; }
+  /* Table request: the TV never shows the "Waiting on: <roll>" badge; it covered the story. */
+  body:not(.input-only) #dice-pending-badge, body:not(.input-only) #dice-pending-badge.visible { display: none !important; }
   #dice-pending-badge .dpb-label {
     display: block;
     font-weight: 400;
@@ -3664,6 +3887,273 @@
     background:var(--e-accent, #FF7A2D); color:var(--e-dice-text, #14110C); border-color:var(--e-accent, #FF7A2D); }
   body.input-only #phone-status.ps-sending{ opacity:.8; }
   body.input-only #phone-status.ps-resolving{ color:var(--e-accent, #FF7A2D); }
+
+  /* ══ Phone look: Claude desktop palette ══════════════════════════════
+     One block that restyles the whole phone view in both skins. Dark is the
+     Claude app's dark mode; data-theme="light" swaps in its light mode.
+     `.input-only.input-only` lifts these rules above the skin rules. */
+  body.input-only {
+    --c-bg: #262624; --c-bg2: #1f1e1d; --c-surface: #30302e; --c-raised: #3a3a37;
+    --c-line: rgba(222,220,209,.13); --c-line2: rgba(222,220,209,.26);
+    --c-text: #faf9f5; --c-text2: #c2c0b6; --c-mute: #9c9a92;
+    --c-accent: #d97757; --c-accent-hi: #e08a6d; --c-on-accent: #ffffff;
+    --c-accent-soft: rgba(217,119,87,.16); --c-good: #7cb17c; --c-warn: #d9a548; --c-bad: #d96a5b;
+    --c-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --c-serif: "Newsreader", ui-serif, Georgia, "Times New Roman", serif;
+    --c-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    /* Hand the same colors to the variables the older phone pieces read. */
+    --ps-ink: var(--c-text); --ps-dim: var(--c-mute); --ps-line: var(--c-line);
+    --ps-card: var(--c-surface); --ps-accent: var(--c-accent); --ps-on-accent: var(--c-on-accent); --ps-bg: var(--c-bg);
+    --e-canvas: var(--c-bg); --e-strong: var(--c-surface); --e-on-strong: var(--c-text);
+    --e-hair-strong: var(--c-line2); --e-accent: var(--c-accent); --e-dice-text: var(--c-on-accent);
+    --e-ink: var(--c-text); --e-mut: var(--c-mute);
+  }
+  :root[data-theme="light"] body.input-only {
+    --c-bg: #faf9f5; --c-bg2: #f0eee6; --c-surface: #ffffff; --c-raised: #f5f4ed;
+    --c-line: rgba(31,30,29,.12); --c-line2: rgba(31,30,29,.24);
+    --c-text: #141413; --c-text2: #3d3d3a; --c-mute: #73726c;
+    --c-accent: #c6613f; --c-accent-hi: #d97757; --c-accent-soft: rgba(198,97,63,.12);
+    --c-good: #3f8a4a; --c-warn: #a97a1c; --c-bad: #b8473a;
+  }
+  :root body.input-only.input-only { background: var(--c-bg) !important; color: var(--c-text); font-family: var(--c-sans); }
+  :root body.input-only.input-only #sky,
+  :root body.input-only.input-only #particles { display: none !important; }
+  :root body.input-only.input-only #input-panel { background: var(--c-bg) !important; box-shadow: none !important; }
+  :root body.input-only.input-only #input-body { background: transparent !important; gap: 0; }
+
+  /* Top tab bar */
+  :root body.input-only.input-only #dp-tabs {
+    background: var(--c-bg2) !important; border-bottom: 1px solid var(--c-line) !important;
+    padding: 6px 60px 6px 8px !important; gap: 4px !important; position: sticky; top: 0; z-index: 5;
+  }
+  :root body.input-only.input-only .dp-tab {
+    font: 600 15px/1 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important;
+    color: var(--c-mute) !important; background: transparent !important; border: 0 !important;
+    border-radius: 10px !important; padding: 12px 6px !important; min-height: 44px !important; opacity: 1 !important;
+  }
+  :root body.input-only.input-only .dp-tab.active { color: var(--c-text) !important; background: var(--c-surface) !important; box-shadow: inset 0 0 0 1px var(--c-line); }
+  :root body.input-only.input-only .dp-tab:active { background: var(--c-raised) !important; }
+  :root body.input-only.input-only .dp-tab.has-request::after { background: var(--c-accent) !important; box-shadow: 0 0 0 3px var(--c-accent-soft) !important; }
+
+  /* Settings gear and its menu */
+  :root body.input-only.input-only #phone-settings { top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 8px); }
+  :root body.input-only.input-only #ph-set-toggle {
+    width: 44px; height: 44px; border-radius: 10px; background: transparent !important;
+    color: var(--c-text2) !important; border: 1px solid var(--c-line) !important; font-size: 18px;
+  }
+  :root body.input-only.input-only #ph-set-menu {
+    background: var(--c-surface) !important; border: 1px solid var(--c-line2) !important; border-radius: 12px !important;
+    box-shadow: 0 16px 40px rgba(0,0,0,.45) !important; min-width: 220px; padding: 4px;
+  }
+  :root body.input-only.input-only .ph-set-opt {
+    font: 500 14px/1.2 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important;
+    color: var(--c-text) !important; border: 0 !important; border-radius: 8px; padding: 13px 12px !important;
+  }
+  :root body.input-only.input-only .ph-set-opt:active { background: var(--c-raised) !important; }
+  :root body.input-only.input-only .ph-set-opt strong,
+  :root body.input-only.input-only .ph-set-select {
+    color: var(--c-mute) !important; font: 500 14px/1.2 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important;
+  }
+  :root body.input-only.input-only .ph-set-select option { background: var(--c-surface); color: var(--c-text); font-family: var(--c-sans); }
+
+  /* Waiting-on banner */
+  :root body.input-only.input-only #wait-banner {
+    margin: 12px 14px 2px; padding: 12px 16px; border-radius: 14px;
+    font: 600 15px/1.35 var(--c-sans); color: var(--c-text); text-align: center;
+    background: var(--c-surface); border: 1px solid var(--c-line);
+  }
+  :root body.input-only.input-only #wait-banner.you { background: var(--c-accent-soft); border-color: var(--c-accent); }
+  :root body.input-only.input-only #wait-banner.dm { color: var(--c-text2); font-weight: 500; }
+
+  /* Turn status card */
+  :root body.input-only.input-only #phone-status {
+    margin: 14px 14px 10px !important; padding: 14px 16px !important; border-radius: 14px !important;
+    font: 500 15px/1.4 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important;
+    background: var(--c-surface) !important; color: var(--c-text) !important; border: 1px solid var(--c-line) !important;
+  }
+  :root body.input-only.input-only #phone-status.ps-sent { background: var(--c-accent-soft) !important; border-color: var(--c-accent) !important; color: var(--c-text) !important; }
+  :root body.input-only.input-only #phone-status.ps-resolving { color: var(--c-accent-hi) !important; }
+
+  /* Move tab: who's acting, the text box, and the send button */
+  :root body.input-only.input-only #char-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px; margin: 0 0 4px; border: 0 !important; background: none !important; }
+  :root body.input-only.input-only .char-tab {
+    font: 500 13px/1 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important;
+    color: var(--c-text2) !important; background: var(--c-surface) !important; border: 1px solid var(--c-line) !important;
+    border-radius: 999px !important; padding: 8px 13px !important; min-height: 34px; opacity: 1 !important;
+  }
+  :root body.input-only.input-only .char-tab.active { color: var(--c-text) !important; background: var(--c-accent-soft) !important; border-color: var(--c-accent) !important; }
+  :root body.input-only.input-only #player-input-text {
+    font: 400 16px/1.5 var(--c-sans) !important; color: var(--c-text) !important;
+    background: var(--c-surface) !important; border: 1px solid var(--c-line2) !important; border-radius: 16px !important;
+    margin: 10px 14px !important; padding: 14px 16px !important; box-shadow: 0 1px 2px rgba(0,0,0,.18) !important; outline: none;
+    width: auto !important; box-sizing: border-box !important; align-self: stretch;
+    caret-color: var(--c-accent);
+  }
+  :root body.input-only.input-only #player-input-text::placeholder { color: var(--c-mute) !important; font-style: normal !important; opacity: 1; }
+  :root body.input-only.input-only #player-input-text:focus { border-color: var(--c-line2) !important; box-shadow: 0 0 0 3px var(--c-accent-soft) !important; }
+  :root body.input-only.input-only #input-footer { padding: 0 14px 18px !important; gap: 10px; background: none !important; border: 0 !important; }
+  :root body.input-only.input-only #stage-btn {
+    font: 600 16px/1 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important;
+    background: var(--c-accent) !important; color: var(--c-on-accent) !important; border: 0 !important;
+    border-radius: 12px !important; min-height: 48px !important; padding: 14px 26px !important; box-shadow: none !important; text-shadow: none !important;
+  }
+  :root body.input-only.input-only #stage-btn:active { background: var(--c-accent-hi) !important; }
+  :root body.input-only.input-only #stage-btn:disabled { opacity: .45; }
+  :root body.input-only.input-only #input-footer { display: flex !important; align-items: stretch; }
+  :root body.input-only.input-only #mic-btn:not([hidden]) {
+    flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    font: 600 16px/1 var(--c-sans) !important; color: var(--c-text) !important; background: var(--c-surface) !important;
+    border: 1px solid var(--c-line2) !important; border-radius: 12px !important; min-height: 48px; padding: 0 16px;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  :root body.input-only.input-only #mic-btn::before {
+    content: ''; width: 14px; height: 14px; flex: none; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z'/></svg>") center/contain no-repeat;
+            mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z'/></svg>") center/contain no-repeat;
+  }
+  :root body.input-only.input-only #mic-btn.recording { background: var(--c-bad) !important; border-color: var(--c-bad) !important; color: #fff !important; animation: mic-pulse 1.2s ease-in-out infinite; }
+  :root body.input-only.input-only #mic-btn.recording::before { -webkit-mask: none; mask: none; border-radius: 3px; width: 11px; height: 11px; }
+  :root body.input-only.input-only #mic-btn.busy,
+  :root body.input-only.input-only #mic-btn.taken { color: var(--c-mute) !important; opacity: 1; cursor: default; }
+  @keyframes mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(217,106,91,.5); } 50% { box-shadow: 0 0 0 6px rgba(217,106,91,0); } }
+  :root body.input-only.input-only #skip-turn-btn {
+    font: 500 14px/1 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important;
+    color: var(--c-text2) !important; background: transparent !important; border: 1px solid var(--c-line2) !important;
+    border-radius: 12px !important; min-height: 48px; padding: 12px 16px !important;
+  }
+  :root body.input-only.input-only #staged-queue { padding: 0 14px; gap: 8px; }
+  :root body.input-only.input-only .staged-entry {
+    background: var(--c-surface) !important; border: 1px solid var(--c-line) !important; border-left: 3px solid var(--c-line2) !important;
+    border-radius: 12px !important; padding: 10px 12px !important;
+  }
+  :root body.input-only.input-only .staged-entry.is-ready { border-left-color: var(--c-good) !important; }
+  :root body.input-only.input-only .staged-char { font: 600 12px/1.2 var(--c-sans) !important; letter-spacing: 0 !important; color: var(--c-mute) !important; text-transform: none !important; }
+  :root body.input-only.input-only .staged-text { font: 400 15px/1.4 var(--c-sans) !important; color: var(--c-text) !important; }
+  :root body.input-only.input-only .ready-btn,
+  :root body.input-only.input-only .skip-btn {
+    font: 500 12px/1 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important;
+    color: var(--c-text2) !important; background: transparent !important; border: 1px solid var(--c-line2) !important;
+    border-radius: 8px !important; padding: 8px 11px !important;
+  }
+  :root body.input-only.input-only .ready-btn.is-ready { color: var(--c-good) !important; border-color: var(--c-good) !important; }
+  :root body.input-only.input-only .unstage-btn { color: var(--c-mute) !important; font-size: 14px !important; }
+  :root body.input-only.input-only #waiting-indicator,
+  :root body.input-only.input-only #waiting-indicator .queue-label { font: 500 13px/1.4 var(--c-sans) !important; letter-spacing: 0 !important; color: var(--c-mute) !important; }
+  :root body.input-only.input-only #waiting-indicator .queue-check { font: 500 13px/1.4 var(--c-sans) !important; letter-spacing: 0 !important; color: var(--c-good) !important; }
+
+  /* Roll tab */
+  :root body.input-only.input-only #dice-pad { background: transparent !important; border: 0 !important; padding: 14px 14px 20px !important; gap: 12px !important; }
+  :root body.input-only.input-only #dp-bound { font: 600 13px/1.3 var(--c-sans) !important; letter-spacing: .02em !important; text-transform: none !important; color: var(--c-mute) !important; opacity: 1; }
+  :root body.input-only.input-only #dp-bound .req { font: 500 15px/1.35 var(--c-sans) !important; color: var(--c-accent-hi) !important; }
+  :root body.input-only.input-only #dice-pad #dp-name,
+  :root body.input-only.input-only #dice-pad #dp-label,
+  :root body.input-only.input-only #dp-phys {
+    font: 400 16px/1.2 var(--c-sans) !important; color: var(--c-text) !important; background: var(--c-surface) !important;
+    border: 1px solid var(--c-line2) !important; border-radius: 12px !important; padding: 11px 13px !important; box-shadow: none !important;
+  }
+  :root body.input-only.input-only #dice-pad #dp-name { font-weight: 600 !important; width: 150px; }
+  :root body.input-only.input-only #dice-pad #dp-label::placeholder,
+  :root body.input-only.input-only #dp-phys::placeholder { color: var(--c-mute) !important; }
+  :root body.input-only.input-only #dp-reel-wrap {
+    height: 96px; background: var(--c-bg2) !important; border: 1px solid var(--c-line) !important;
+    border-radius: 18px !important; box-shadow: none !important;
+  }
+  :root body.input-only.input-only #dp-reel-wrap::before { background: linear-gradient(180deg, var(--c-bg2), transparent) !important; }
+  :root body.input-only.input-only #dp-reel-wrap::after { background: linear-gradient(0deg, var(--c-bg2), transparent) !important; }
+  :root body.input-only.input-only #dp-reel { font: 600 50px/1 var(--c-sans) !important; color: var(--c-text) !important; text-shadow: none !important; font-variant-numeric: tabular-nums; }
+  :root body.input-only.input-only #dp-result-line { font: 400 14px/1.4 var(--c-sans) !important; color: var(--c-text2) !important; }
+  :root body.input-only.input-only #dp-result-line .total { color: var(--c-accent-hi) !important; font-size: 17px !important; font-weight: 700 !important; }
+  :root body.input-only.input-only #dice-pad .dp-row { gap: 8px !important; }
+  :root body.input-only.input-only #dice-pad .dp-die,
+  :root body.input-only.input-only #dice-pad .dp-adv,
+  :root body.input-only.input-only #dice-pad .dp-mod {
+    font: 600 15px/1 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important;
+    color: var(--c-text) !important; background: var(--c-surface) !important; border: 1px solid var(--c-line) !important;
+    border-radius: 12px !important; min-height: 46px; box-shadow: none !important; text-shadow: none !important;
+  }
+  :root body.input-only.input-only #dice-pad .dp-die { min-width: 60px; }
+  :root body.input-only.input-only #dice-pad .dp-die.active,
+  :root body.input-only.input-only #dice-pad .dp-adv.active { background: var(--c-accent-soft) !important; border-color: var(--c-accent) !important; color: var(--c-text) !important; }
+  :root body.input-only.input-only #dice-pad .dp-die:active,
+  :root body.input-only.input-only #dice-pad .dp-adv:active,
+  :root body.input-only.input-only #dice-pad .dp-mod:active { background: var(--c-raised) !important; }
+  :root body.input-only.input-only #dice-pad .dp-mod { min-width: 46px; border-radius: 50% !important; padding: 0 !important; width: 46px; }
+  :root body.input-only.input-only #dice-pad #dp-mod-val { font: 600 18px/1 var(--c-sans) !important; color: var(--c-text) !important; }
+  :root body.input-only.input-only #dice-pad #dp-roll {
+    font: 600 17px/1 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important;
+    color: var(--c-on-accent) !important; background: var(--c-accent) !important; border: 0 !important;
+    border-radius: 14px !important; min-height: 52px; box-shadow: none !important; text-shadow: none !important;
+  }
+  :root body.input-only.input-only #dice-pad #dp-roll:active { background: var(--c-accent-hi) !important; }
+  :root body.input-only.input-only #dp-phys-send {
+    font: 600 15px/1 var(--c-sans) !important; color: var(--c-text) !important; background: var(--c-raised) !important;
+    border: 1px solid var(--c-line2) !important; border-radius: 12px !important; padding: 11px 18px !important;
+  }
+  :root body.input-only.input-only #dp-hint,
+  :root body.input-only.input-only #dp-phys-hint { font: 400 13px/1.4 var(--c-sans) !important; color: var(--c-mute) !important; opacity: 1 !important; }
+  /* Mod row text label ("Mod") reads in the pad's own colour */
+  :root body.input-only.input-only #dice-pad { color: var(--c-text2); font-family: var(--c-sans); }
+
+  /* Sheet tab */
+  :root body.input-only.input-only #character-pane { background: transparent !important; padding: 16px 14px 28px !important; }
+  :root body.input-only.input-only #cp-status { font: 400 13px/1.4 var(--c-sans) !important; color: var(--c-mute) !important; letter-spacing: 0 !important; text-transform: none !important; }
+  :root body.input-only.input-only #cp-body.ps { background: transparent !important; border: 0 !important; box-shadow: none !important; font-family: var(--c-sans) !important; color: var(--c-text); }
+  :root body.input-only.input-only #cp-body.ps .ps-name { font: 600 26px/1.15 var(--c-serif) !important; color: var(--c-text) !important; letter-spacing: 0 !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-ident { font: 400 14px/1.3 var(--c-sans) !important; color: var(--c-mute) !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-box { background: var(--c-surface) !important; border: 1px solid var(--c-line) !important; border-radius: 14px !important; font-family: var(--c-sans) !important; }
+  :root body.input-only.input-only #cp-body.ps button.ps-box:active { background: var(--c-raised) !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-box .ps-lbl { font: 600 10.5px/1.2 var(--c-sans) !important; letter-spacing: .06em !important; color: var(--c-mute) !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-box .ps-val { font-family: var(--c-sans) !important; color: var(--c-text) !important; font-variant-numeric: tabular-nums; }
+  :root body.input-only.input-only #cp-body.ps .ps-hpbar { background: var(--c-raised) !important; height: 5px; border-radius: 3px; }
+  :root body.input-only.input-only #cp-body.ps .ps-save { border-radius: 10px !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-save.prof { border-color: var(--c-accent) !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-tabs { background: var(--c-bg) !important; border-bottom: 1px solid var(--c-line) !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-tab { font: 500 14px/1 var(--c-sans) !important; letter-spacing: 0 !important; color: var(--c-mute) !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-tab.active { color: var(--c-text) !important; border-bottom-color: var(--c-accent) !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-row { border-bottom: 1px solid var(--c-line) !important; color: var(--c-text) !important; font-family: var(--c-sans) !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-roll {
+    font: 600 14px/1 var(--c-sans) !important; color: var(--c-text) !important; background: var(--c-surface) !important;
+    border: 1px solid var(--c-line2) !important; border-radius: 10px !important; font-variant-numeric: tabular-nums;
+  }
+  :root body.input-only.input-only #cp-body.ps .ps-roll:active { background: var(--c-accent-soft) !important; border-color: var(--c-accent) !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-roll.dmg { border-style: dashed !important; color: var(--c-text2) !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-md,
+  :root body.input-only.input-only #cp-body.ps .ps-md p,
+  :root body.input-only.input-only #cp-body.ps .ps-md li { font-family: var(--c-sans) !important; color: var(--c-text2) !important; line-height: 1.5; }
+  :root body.input-only.input-only #cp-body.ps .ps-md strong { color: var(--c-text) !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-md h3 { font: 600 15px/1.3 var(--c-sans) !important; color: var(--c-text) !important; }
+  :root body.input-only.input-only #cp-body.ps .ps-md li::before { color: var(--c-mute) !important; }
+  /* Plain-markdown fallback sheet (a sheet the tabbed view can't parse) */
+  :root body.input-only.input-only #cp-body:not(.ps) { font-family: var(--c-sans); color: var(--c-text2); }
+  :root body.input-only.input-only #cp-body:not(.ps) h1,
+  :root body.input-only.input-only #cp-body:not(.ps) h2,
+  :root body.input-only.input-only #cp-body:not(.ps) h3 { font-family: var(--c-sans) !important; color: var(--c-text) !important; letter-spacing: 0 !important; text-transform: none !important; border-color: var(--c-line) !important; }
+  :root body.input-only.input-only #cp-body:not(.ps) p,
+  :root body.input-only.input-only #cp-body:not(.ps) li,
+  :root body.input-only.input-only #cp-body:not(.ps) td { color: var(--c-text2) !important; font-family: var(--c-sans) !important; }
+  :root body.input-only.input-only #cp-body:not(.ps) strong,
+  :root body.input-only.input-only #cp-body:not(.ps) th { color: var(--c-text) !important; }
+  :root body.input-only.input-only #cp-body:not(.ps) th,
+  :root body.input-only.input-only #cp-body:not(.ps) td { border-color: var(--c-line) !important; }
+
+  /* Battle map on the phone */
+  :root body.input-only.input-only #battle-map { background: var(--c-bg2) !important; border: 1px solid var(--c-line) !important; border-radius: 14px !important; margin: 10px 14px 0; overflow: hidden; box-shadow: none !important; }
+  :root body.input-only.input-only #battle-map .bm-head { font: 600 13px/1 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--c-text2) !important; background: var(--c-surface) !important; border-bottom: 1px solid var(--c-line) !important; }
+
+  /* Character picker, toast, back-to-TV link */
+  :root body.input-only.input-only #cs-kicker { font: 600 12px/1.2 var(--c-sans) !important; letter-spacing: .08em !important; color: var(--c-accent-hi) !important; }
+  :root body.input-only.input-only #cs-title { font: 500 30px/1.15 var(--c-serif) !important; font-style: normal !important; color: var(--c-text) !important; }
+  :root body.input-only.input-only .cs-opt { font: 600 17px/1.2 var(--c-sans) !important; letter-spacing: 0 !important; border-radius: 14px !important; border-color: var(--c-line) !important; }
+  :root body.input-only.input-only .cs-opt:active { background: var(--c-accent-soft) !important; border-color: var(--c-accent) !important; color: var(--c-text) !important; }
+  :root body.input-only.input-only #cs-back,
+  :root body.input-only.input-only #cs-skip { font: 500 14px/1 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important; }
+  :root body.input-only.input-only #toast { font: 500 14px/1.35 var(--c-sans) !important; letter-spacing: 0 !important; border-radius: 12px !important; border-left-width: 1px !important; border-color: var(--c-line2) !important; }
+  :root body.input-only.input-only #full-mode-btn {
+    font: 500 12px/1 var(--c-sans) !important; letter-spacing: 0 !important; text-transform: none !important;
+    color: var(--c-mute) !important; background: var(--c-bg2) !important; border: 1px solid var(--c-line) !important;
+    border-radius: 8px !important; padding: 7px 10px !important; opacity: .85 !important;
+  }
+  :root body.input-only.input-only #input-body { scrollbar-width: thin; scrollbar-color: var(--c-line2) transparent; padding-bottom: 52px !important; }
 </style>
 </head>
 <body>
@@ -3726,8 +4216,8 @@
     <span class="audio-label">Auto Narrate</span>
     <span id="narrate-label" class="narrate-label">Off</span>
   </div>
-  <div class="audio-row" id="readall-row" title="Also read dice lines and DM hints aloud (this browser only)" hidden>
-    <span class="audio-label">Read dice &amp; hints</span>
+  <div class="audio-row" id="readall-row" title="Also read DM hints aloud (this browser only)" hidden>
+    <span class="audio-label">Read hints aloud</span>
     <span id="readall-label" class="narrate-label">Off</span>
   </div>
   <div class="audio-row" id="theme-row" title="Display theme — Dark / Light / Auto (system)">
@@ -3836,6 +4326,7 @@
       <button class="dp-tab"        data-tab="roll" type="button">Roll</button>
       <button class="dp-tab"        data-tab="character" type="button">Sheet</button>
     </div>
+    <div id="wait-banner" hidden role="status" aria-live="polite"></div>
     <div id="phone-status" data-tab-section="move"></div>
     <div id="staged-queue" data-tab-section="move"></div>
     <div id="waiting-indicator" data-tab-section="move"></div>
@@ -3846,7 +4337,8 @@
               data-tab-section="move"></textarea>
     <div id="input-footer" data-tab-section="move">
       <button id="skip-turn-btn" style="display:none" title="Skip this character's turn">Skip Turn</button>
-      <button id="stage-btn">Stage</button>
+      <button id="mic-btn" type="button" hidden aria-label="Talk: record your move">Talk</button>
+      <button id="stage-btn">Send</button>
     </div>
     <!-- Phone-only dice pad (shown by ?view=input) -->
     <div id="dice-pad" data-tab-section="roll">
@@ -3938,6 +4430,8 @@
     <div class="sb-quests-header">Quests</div>
   </div>
 </div>
+<!-- Right-hand party column: player cards whose stats carry "side": "right" -->
+<div id="sidebar-right"></div>
 
 <!-- Text -->
 <div id="text-scroll">
@@ -4702,20 +5196,68 @@ function getOrCreateBlock() {
     textContent.appendChild(currentEl);
     scrollToBottom();
   }
-  return currentEl.querySelector('p:last-child');
+  return currentEl.querySelector('p:last-of-type');
 }
 
-function typeNextChar() {
+// The typewriter runs once per animation frame and writes every character
+// that is due since the last frame. It used to write one character per
+// setTimeout, each time adding a new text node, removing and re-adding the
+// cursor (which restarted its blink and could bounce the last word between
+// lines) and scrolling. At ~28 characters a second that was a layout pass for
+// every character, and the text visibly shook on the TV and on phones.
+let _typeRaf = 0;
+let _typeLast = 0;
+let _typeOwed = 0;
+
+function typeNextChar(now) {
+  _typeRaf = 0;
   if (charQueue.length === 0) {
     isTyping = false;
     return;
   }
+  if (charDelay === 0) { isTyping = false; instantFlush(); scrollToBottom(); return; }
 
-  const item = charQueue.shift();
-  const p    = getOrCreateBlock();
+  now = now || performance.now();
+  // A voice gate: the next sentence waits here until its audio starts, then
+  // types at the speed it is spoken (see "Speech-paced reveal").
+  while (charQueue.length && charQueue[0] && charQueue[0].gate) {
+    if (!_gateOpen(charQueue[0], now)) {
+      _typeLast = now; _typeOwed = 0;
+      _typeRaf = requestAnimationFrame(typeNextChar);
+      return;
+    }
+    charQueue.shift();
+    _typeLast = now; _typeOwed = 0;
+  }
+  const delay = _paceDelay || charDelay;
+  // Characters due since the last frame; a hidden tab that wakes up after a
+  // long pause catches up in one go rather than typing for minutes.
+  _typeOwed += Math.min(now - (_typeLast || now - delay), 2000) / delay;
+  _typeLast = now;
+  let n = Math.floor(_typeOwed);
+  if (n < 1) { _typeRaf = requestAnimationFrame(typeNextChar); return; }
+  _typeOwed -= n;
 
-  if (currentCursor) currentCursor.classList.remove('typing-cursor');
+  const prevCursor = currentCursor;
+  while (n-- > 0 && charQueue.length && !(charQueue[0] && charQueue[0].gate)) {
+    _typeOneItem(charQueue.shift());
+  }
 
+  const nextCursor = currentEl ? currentEl.querySelector('p:last-of-type') : null;
+  if (nextCursor !== prevCursor) {
+    if (prevCursor) prevCursor.classList.remove('typing-cursor');
+    if (nextCursor) nextCursor.classList.add('typing-cursor');
+  }
+  currentCursor = nextCursor;
+
+  scrollToBottom();
+  if (charQueue.length) _typeRaf = requestAnimationFrame(typeNextChar);
+  else { isTyping = false; _paceDelay = 0; }
+}
+
+function _typeOneItem(item) {
+  if (item && typeof item === 'object' && item.finish) { item.finish(); return; }
+  const p = getOrCreateBlock();
   if (item === '\n') {
     // New paragraph — reset inline state
     _currentInlineEl = null;
@@ -4734,22 +5276,20 @@ function typeNextChar() {
     _currentInlineEl = null;
   } else {
     // Plain character — append to inline element if open, else to paragraph
+    // Grow the text node already there instead of adding one per character.
     const target = _currentInlineEl || p;
-    target.appendChild(document.createTextNode(item));
+    const last = target.lastChild;
+    if (last && last.nodeType === 3) last.appendData(item);
+    else target.appendChild(document.createTextNode(item));
   }
-
-  currentCursor = currentEl.querySelector('p:last-child');
-  if (currentCursor) currentCursor.classList.add('typing-cursor');
-
-  scrollToBottom();
-  setTimeout(typeNextChar, charDelay);
 }
 
 function startTyping() {
-  if (isTyping) return;
+  if (isTyping || _typeRaf) return;
   if (charDelay === 0) { instantFlush(); return; }
   isTyping = true;
-  typeNextChar();
+  _typeLast = 0; _typeOwed = 0;   // the first frame writes one character, not the idle time
+  _typeRaf = requestAnimationFrame(typeNextChar);
 }
 
 // ── Block type badge detection ───────────────────────────────────────────────
@@ -4885,9 +5425,13 @@ if (document.readyState === 'loading') {
 }
 
 function flushNewBlock() {
-  // Finalise the current block and start a fresh one next time
-  if (currentCursor && currentCursor.parentNode) {
-    currentCursor.parentNode.removeChild(currentCursor);
+  // Finalise the current block and start a fresh one next time.
+  // currentCursor is the last PARAGRAPH (marked with the typing-cursor
+  // class), not a separate cursor element — removing it deleted the block's
+  // last paragraph whenever narration ended on its own, so a turn's closing
+  // "…what do you do?" vanished from the TV ~3.6 s after it was typed.
+  if (currentCursor) {
+    currentCursor.classList.remove('typing-cursor');
     currentCursor = null;
   }
   // Add a soft divider if there was content
@@ -4909,9 +5453,12 @@ function flushNewBlock() {
 function instantFlush() {
   if (charQueue.length === 0) return;
   clearTimeout(idleTimer);
+  if (_typeRaf) { cancelAnimationFrame(_typeRaf); _typeRaf = 0; }
   const pending = charQueue.splice(0);  // atomically drain
   let flushInline = null;  // local inline tracker for this flush pass
   for (const item of pending) {
+    if (item && typeof item === 'object' && item.gate) continue;   // no voice when skipping ahead
+    if (item && typeof item === 'object' && item.finish) { flushInline = null; item.finish(); continue; }
     if (item === '\n') {
       flushInline = null;
       if (!currentEl) getOrCreateBlock();
@@ -4931,13 +5478,15 @@ function instantFlush() {
     } else {
       const p = getOrCreateBlock();
       const target = flushInline || p;
-      target.appendChild(document.createTextNode(item));
+      const last = target.lastChild;
+      if (last && last.nodeType === 3) last.appendData(item);
+      else target.appendChild(document.createTextNode(item));
     }
   }
   isTyping = false;
   _currentInlineEl = null;
   if (currentCursor) currentCursor.classList.remove('typing-cursor');
-  currentCursor = currentEl ? currentEl.querySelector('p:last-child') : null;
+  currentCursor = currentEl ? currentEl.querySelector('p:last-of-type') : null;
 }
 
 // ── Shared: flush cursor and currentEl before inserting a non-DM block ──
@@ -4972,23 +5521,34 @@ function _flushForBlock() {
 // has to keep asking whether the typewriter is idle and release only when it
 // really is.
 const PENDING_BLOCK_GAP = 320;    // ms of DRAINED typewriter before releasing
-const PENDING_BLOCK_MAX = 8000;   // ms before releasing regardless
+// ms of a reveal making NO progress before releasing regardless. Measured from
+// the last character typed, not from when the block arrived: a long paragraph
+// read aloud takes far longer than any fixed limit, and releasing on a clock
+// dumped the rest of it to the screen (the "types, then jumps down" bug).
+const PENDING_BLOCK_MAX = 15000;
 
 let _pendingBlocks = [];
 let _pendingTimer  = null;
 let _pendingSince  = 0;
+let _pendingMark   = -1;          // charQueue length at the last progress check
 
 function _typewriterActive() {
   return isTyping || charQueue.length > 0;
 }
 
 function _releasePending() {
-  const items = _pendingBlocks;
-  _pendingBlocks = [];
-  _pendingSince = 0;
-  for (const fn of items) {
+  // One at a time: a released block that types (an NPC line, more narration)
+  // must finish before the next one lands, or it would be dumped by it.
+  while (_pendingBlocks.length) {
+    const fn = _pendingBlocks.shift();
     try { fn(); } catch (e) { console.error('deferred block failed', e); }
+    if (_typewriterActive() && _pendingBlocks.length) {
+      _pendingSince = Date.now(); _pendingMark = charQueue.length;
+      _schedulePendingFlush();
+      return;
+    }
   }
+  _pendingSince = 0;
 }
 
 function _schedulePendingFlush() {
@@ -4998,6 +5558,7 @@ function _schedulePendingFlush() {
     // A stalled reveal must not swallow the queue. Without this valve a
     // typewriter that never drains means a dice result the table is waiting
     // on never appears at all, which is worse than the snap it replaced.
+    if (charQueue.length !== _pendingMark) { _pendingMark = charQueue.length; _pendingSince = Date.now(); }
     const waited = _pendingSince ? (Date.now() - _pendingSince) : 0;
     if (_typewriterActive() && waited < PENDING_BLOCK_MAX) {
       _pendingTimer = setTimeout(tick, PENDING_BLOCK_GAP);   // re-arm
@@ -5016,7 +5577,7 @@ function _deferBlock(fn, isReplay) {
     fn();
     return;
   }
-  if (!_pendingSince) _pendingSince = Date.now();
+  if (!_pendingSince) { _pendingSince = Date.now(); _pendingMark = charQueue.length; }
   _pendingBlocks.push(fn);
   _schedulePendingFlush();
 }
@@ -5036,6 +5597,58 @@ function _reanchorCursor() {
 // ── Player action block ──────────────────────────────────────────────
 function renderPlayerBlock(name, text, isReplay) {
   _deferBlock(() => _renderPlayerBlockNow(name, text, isReplay), isReplay);
+}
+
+// ── Rewind: a faint ↶ on the newest player action (TV only) ──────────
+// One tap arms it ("Rewind?"), a second tap within 4 s undoes the turn.
+function _rewindRefresh() {
+  document.querySelectorAll('.rewind-btn').forEach(b => b.remove());
+  if (document.body.classList.contains('input-only')) return;
+  const blocks = textContent.querySelectorAll('.player-block, .action-block');
+  const last = blocks[blocks.length - 1];
+  if (!last) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'rewind-btn';
+  b.textContent = '↶';
+  b.title = 'Rewind this turn';
+  b.setAttribute('aria-label', 'Rewind this turn');
+  let armTimer = null;
+  b.addEventListener('click', ev => {
+    ev.stopPropagation();
+    if (!b.classList.contains('armed')) {
+      b.classList.add('armed');
+      b.textContent = '↶ Rewind?';
+      armTimer = setTimeout(() => { b.classList.remove('armed'); b.textContent = '↶'; }, 4000);
+      return;
+    }
+    clearTimeout(armTimer);
+    b.disabled = true;
+    fetch('/rewind', { method: 'POST', headers: _authHeaders() })
+      .then(r => r.json().then(j => ({ ok: r.ok, j })))
+      .then(({ ok, j }) => { if (!ok) { _showToast(j.error || 'Rewind failed', 5000); b.disabled = false; } })
+      .catch(() => { _showToast('Rewind failed', 5000); b.disabled = false; });
+  });
+  last.appendChild(b);
+}
+
+function _applyRewind(r) {
+  clearDisplay(() => {
+    renderReplayBatch(r.log || []);
+    if (r.stats) {
+      try { updateStats(r.stats); } catch (_) {}
+      try { _bmUpdate(r.stats); } catch (_) {}
+    }
+    _rewindRefresh();
+  });
+  const inputs = r.inputs || [];
+  const mine = (new URLSearchParams(location.search).get('char') || '').trim().toLowerCase();
+  const back = inputs.find(i => mine && String(i.character).toLowerCase() === mine);
+  const box = document.getElementById('player-input-text');
+  if (back && box) { box.value = back.text; try { box.focus(); } catch (_) {} }
+  const who = inputs.map(i => i.character).join(', ');
+  _showToast(back ? 'Turn rewound. Your last action is back in the box: fix it and send again.'
+                  : `Turn rewound${who ? ` (${who})` : ''}. Waiting for the corrected action.`, 7000);
 }
 
 function _renderPlayerBlockNow(name, text, isReplay) {
@@ -5065,6 +5678,7 @@ function _renderPlayerBlockNow(name, text, isReplay) {
   });
 
   textContent.appendChild(block);
+  if (!isReplay) _rewindRefresh();
   _reanchorCursor();
 }
 
@@ -5095,6 +5709,7 @@ function _renderActionBlockNow(name, text, isReplay) {
   block.appendChild(p);
 
   textContent.appendChild(block);
+  if (!isReplay) _rewindRefresh();
   _reanchorCursor();
 }
 
@@ -5120,6 +5735,30 @@ function _renderNPCBlockNow(name, text, isReplay, voice) {
     .replace(/\r/g, '')
     .replace(/\t/g, '  ')
     .trim();
+
+  // Live: the line types out in its place in the turn, spoken as it types.
+  if (!isReplay && charDelay > 0) {
+    if (voice) block.dataset.voice = voice;
+    block.appendChild(document.createElement('p'));
+    textContent.appendChild(block);
+    currentEl = block;
+    const lines = cleaned.split('\n').map(l => l.trim()).filter(Boolean);
+    const items = [];
+    lines.forEach((l, i) => { for (const c of l) items.push(c); if (i < lines.length - 1) items.push('\n'); });
+    if (_voiceOn && _ttsAutoNarrate) {
+      const spoken = _ttsStripRolls(lines.join(' ')).replace(/\s+/g, ' ').trim();
+      if (spoken) {
+        charQueue.push(_makeGate(spoken, _ttsBlockVoice(block), items.length, GATE_WAIT_NPC));
+        _ttsShowAudioGate();
+      }
+    }
+    for (const it of items) charQueue.push(it);
+    charQueue.push({ finish: () => _finishTypedBlock(block) });
+    _gatePrefetchAhead(1);
+    scrollToBottom();
+    startTyping();
+    return;
+  }
 
   cleaned.split('\n').forEach(line => {
     const trimmed = line.trim();
@@ -5207,7 +5846,8 @@ function _renderDiceBlockNow(text, isReplay) {
     else if (hasFumble) triggerFlash('fumble');
   }
 
-  if (_ttsReadAll) _addTtsBar(block, { replay: !!isReplay });
+  // Rolls are shown, never spoken: hearing "d20 plus 5, 17" after the DM has
+  // already narrated the hit adds nothing and holds up the next line.
   textContent.appendChild(block);
   _reanchorCursor();
 }
@@ -5404,9 +6044,13 @@ function clearDisplay(then) {
   // Fade out, wipe, fade back in, then call the callback.
   textContent.style.opacity = '0';
   setTimeout(() => {
-    // Abort any in-progress typewriter
+    // Abort any in-progress typewriter, held blocks and voice
+    if (typeof _revealStop === 'function') _revealStop();
+    _pendingBlocks = []; clearTimeout(_pendingTimer); _pendingTimer = null; _pendingSince = 0;
+    if (typeof _ttsAutoQueue !== 'undefined') { _ttsAutoQueue.length = 0; _ttsStopActive(); }
     charQueue        = [];
     isTyping         = false;
+    if (_typeRaf) { cancelAnimationFrame(_typeRaf); _typeRaf = 0; }
     _currentInlineEl = null;
     if (currentCursor && currentCursor.parentNode) {
       currentCursor.parentNode.removeChild(currentCursor);
@@ -5445,6 +6089,13 @@ function _hideProcessingIndicator() {
 
 function handleIncomingText(text) {
   _hideProcessingIndicator();
+  // Narration that arrives behind a held block (an NPC line still typing, a
+  // dice result waiting its turn) waits behind it, so a turn reads in order.
+  if (_pendingBlocks.length) { _deferBlock(() => _handleIncomingTextNow(text), false); return; }
+  _handleIncomingTextNow(text);
+}
+
+function _handleIncomingTextNow(text) {
   // Debounce block separation: if there was a gap > IDLE_GAP, new block
   const now = Date.now();
   if (now - lastChunkTime > IDLE_GAP && charQueue.length === 0 && !isTyping) {
@@ -5464,9 +6115,11 @@ function handleIncomingText(text) {
     .replace(/\[[\d;?]*[a-zA-Z]/g, '')           // strip leftover CSI remnants
     .replace(/\r/g, '')
     .replace(/\t/g, '  ');
-  for (const item of _mdParse(cleaned)) {
+  const paced = _narrationPaced() && !/^\s*\|.*\|\s*$/m.test(cleaned);
+  for (const item of (paced ? _pacedItems(cleaned) : _mdParse(cleaned))) {
     charQueue.push(item);
   }
+  if (paced) { _gatePrefetchAhead(2); _ttsShowAudioGate(); }
 
   startTyping();
 }
@@ -6168,7 +6821,7 @@ document.getElementById('sheet-content').addEventListener('click', e => {
 });
 
 // Delegated listener — catches clicks on any .sb-player card even after DOM rebuilds
-document.getElementById('sidebar').addEventListener('click', function(e) {
+function _onSidebarClick(e) {
   // A condition pill takes precedence over the card → open its rule lookup
   // instead of the character sheet.
   const pill = e.target.closest('.sb-condition-pill[data-srd-name]');
@@ -6179,7 +6832,9 @@ document.getElementById('sidebar').addEventListener('click', function(e) {
   }
   const card = e.target.closest('.sb-player[data-player-name]');
   if (card) openSheet(card.dataset.playerName);
-});
+}
+document.getElementById('sidebar').addEventListener('click', _onSidebarClick);
+document.getElementById('sidebar-right').addEventListener('click', _onSidebarClick);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeSheet();
 });
@@ -6293,20 +6948,24 @@ function updateStats(stats) {
     _playerData[p.name] = existing;
   });
 
-  // Rebuild all player cards (insert before turn section)
+  // Rebuild all player cards (insert before turn section). A player whose
+  // stats say "side": "right" goes in the right-hand column instead.
+  const rightSidebar = document.getElementById('sidebar-right');
   const names = Object.keys(_playerData);
   names.forEach(name => {
     const p = _playerData[name];
     const prevHp = _prevHp[name];
     const newHp  = p.hp ? p.hp.current : undefined;
+    const target = _spPartySlot(p);
 
-    const existing = sidebar.querySelector(`.sb-player[data-player-name="${CSS.escape(name)}"]`);
+    const existing = document.querySelector(`.sb-player[data-player-name="${CSS.escape(name)}"]`);
     const newCard = _buildPlayerCard(p, solo);
-    if (existing) {
-      sidebar.insertBefore(newCard, existing);
+    if (existing && existing.parentNode === target) {
+      target.insertBefore(newCard, existing);
       existing.remove();
     } else {
-      sidebar.insertBefore(newCard, turnSection);
+      if (existing) existing.remove();
+      target.appendChild(newCard);
     }
 
     // Flash HP numeral if HP changed
@@ -6322,6 +6981,7 @@ function updateStats(stats) {
   });
 
   sidebar.classList.add('has-data');
+  _spRefresh();
 
   // Faction panel
   if ('factions' in stats) {
@@ -6380,6 +7040,7 @@ function updateStats(stats) {
   if ('turn_order' in stats) {
     if (!stats.turn_order) {
       turnSection.style.display = 'none';
+      _currentTurnOrder = null;
     } else {
       const to = stats.turn_order;
       // Merge with existing if partial (only current or only round supplied)
@@ -6400,10 +7061,156 @@ function updateStats(stats) {
         list.appendChild(el);
       });
     }
+    _spRefresh();   // a fight starting or ending can show or hide a panel
   }
 }
 
 let _currentTurnOrder = null;
+
+// ═══════════════════════════════════════════════════════════════════
+// SIDE PANELS — two columns on the TV (left #sidebar, right #sidebar-right),
+// each holding the modules picked in Settings: Party, Turn order, Battle map.
+// Turn order and the map live in one panel at a time; Party can be in both,
+// and then a player pushed with "side": "right" sits on the right.
+// ═══════════════════════════════════════════════════════════════════
+const _SP_MODS = [['party', 'Party'], ['turns', 'Turns'], ['map', 'Map']];
+const _SP_DEFAULT = { left: ['party', 'turns'], right: ['map'] };
+let _spCfg = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem('dnd-panels') || 'null');
+    if (v && Array.isArray(v.left) && Array.isArray(v.right)) return v;
+  } catch (_) {}
+  return { left: _SP_DEFAULT.left.slice(), right: _SP_DEFAULT.right.slice() };
+})();
+const _spOff = document.createElement('div');   // modules switched off wait here
+_spOff.id = 'sp-off'; _spOff.hidden = true;
+document.body.appendChild(_spOff);
+
+function _spPanel(side) { return document.getElementById(side === 'left' ? 'sidebar' : 'sidebar-right'); }
+function _spSlot(side, mod) { return _spPanel(side).querySelector(`:scope > .sp-slot[data-slot="${mod}"]`); }
+(function _spBuildSlots() {
+  ['left', 'right'].forEach(side => {
+    const panel = _spPanel(side);
+    const first = panel.firstChild;
+    _SP_MODS.forEach(([mod]) => {
+      const slot = document.createElement('div');
+      slot.className = 'sp-slot';
+      slot.dataset.slot = mod;
+      panel.insertBefore(slot, first);   // party, turns, map — above factions / quests
+    });
+  });
+})();
+
+function _spHome(mod) {
+  if (_spCfg.left.includes(mod)) return 'left';
+  if (_spCfg.right.includes(mod)) return 'right';
+  return null;
+}
+function _spPartySlot(p) {
+  const l = _spCfg.left.includes('party'), r = _spCfg.right.includes('party');
+  if (l && r) return _spSlot(String((p && p.side) || '').toLowerCase() === 'right' ? 'right' : 'left', 'party');
+  if (l || r) return _spSlot(l ? 'left' : 'right', 'party');
+  return _spOff;
+}
+
+// Move each module into the panel the settings name (or off-screen).
+function _spPlace() {
+  if (document.body.classList.contains('input-only')) return;   // phones have no panels
+  const turns = document.getElementById('sb-turn-section');
+  const th = _spHome('turns');
+  if (turns) (th ? _spSlot(th, 'turns') : _spOff).appendChild(turns);
+  document.querySelectorAll('.sb-player[data-player-name]').forEach(card => {
+    const slot = _spPartySlot(_playerData[card.dataset.playerName]);
+    if (card.parentNode !== slot) slot.appendChild(card);
+  });
+  const map = document.getElementById('battle-map');
+  if (map) {
+    const mh = _spHome('map');
+    const slot = mh ? _spSlot(mh, 'map') : _spOff;
+    if (map.parentNode !== slot) slot.appendChild(map);
+    map.classList.add('in-panel');
+  }
+}
+
+// Which panels have something to show, and how wide they need to be.
+function _spRefresh() {
+  if (document.body.classList.contains('input-only')) return;
+  const shows = side => {
+    const panel = _spPanel(side);
+    if (panel.querySelector(':scope > .sp-slot > .sb-player')) return true;
+    const t = panel.querySelector(':scope > .sp-slot > #sb-turn-section');
+    if (t && t.style.display !== 'none') return true;
+    const m = panel.querySelector(':scope > .sp-slot > #battle-map');
+    return !!(m && !m.hidden);
+  };
+  const mapEl = document.getElementById('battle-map');
+  const mapShown = !!(mapEl && !mapEl.hidden);
+  const mh = _spHome('map');
+  const before = document.body.className;
+  document.body.classList.toggle('sp-l-map', mapShown && mh === 'left');
+  document.body.classList.toggle('sp-r-map', mapShown && mh === 'right');
+  const right = shows('right');
+  _spPanel('right').classList.toggle('has-data', right);
+  document.body.classList.toggle('has-right-party', right);
+  if (shows('left')) _spPanel('left').classList.add('has-data');
+  // The map panel changed width: redraw the grid for the new size.
+  if (before !== document.body.className && mapShown && typeof _bmRender === 'function') {
+    requestAnimationFrame(() => _bmRender());
+  }
+}
+
+// Settings rows: a chip per module for each panel.
+function _spBuildSettings() {
+  const anchor = document.getElementById('textsize-row');
+  if (!anchor || document.getElementById('sp-left-row')) return;
+  [['left', 'Left panel'], ['right', 'Right panel']].forEach(([side, label]) => {
+    const row = document.createElement('div');
+    row.className = 'audio-row sp-row';
+    row.id = `sp-${side}-row`;
+    row.title = `What the ${side} column shows on this screen`;
+    const lbl = document.createElement('span');
+    lbl.className = 'audio-label';
+    lbl.textContent = label;
+    const chips = document.createElement('span');
+    chips.className = 'sp-chips';
+    _SP_MODS.forEach(([mod, name]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sp-chip';
+      b.dataset.side = side;
+      b.dataset.mod = mod;
+      b.textContent = name;
+      b.addEventListener('click', () => _spToggle(side, mod));
+      chips.appendChild(b);
+    });
+    row.append(lbl, chips);
+    anchor.parentNode.insertBefore(row, anchor);
+  });
+  _spSyncChips();
+}
+function _spSyncChips() {
+  document.querySelectorAll('.sp-chip').forEach(b => {
+    b.classList.toggle('on', _spCfg[b.dataset.side].includes(b.dataset.mod));
+  });
+}
+function _spToggle(side, mod) {
+  const other = side === 'left' ? 'right' : 'left';
+  const list = _spCfg[side];
+  if (list.includes(mod)) {
+    _spCfg[side] = list.filter(m => m !== mod);
+  } else {
+    list.push(mod);
+    // Turn order and the map are single elements: they leave the other panel.
+    if (mod !== 'party') _spCfg[other] = _spCfg[other].filter(m => m !== mod);
+  }
+  try { localStorage.setItem('dnd-panels', JSON.stringify(_spCfg)); } catch (_) {}
+  _spSyncChips();
+  _spPlace();
+  _spRefresh();
+  if (typeof _bmRender === 'function' && _bmState && _bmState.map) _bmRender();
+}
+_spBuildSettings();
+_spPlace();
 
 // ═══════════════════════════════════════════════════════════════════
 // AUDIO — SFX only. Python detects triggers from narration text and
@@ -6578,6 +7385,136 @@ document.getElementById('speed-row').addEventListener('click', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════
+// SPEECH-PACED REVEAL
+// Narration is cut into sentences. Each sentence is preceded in the
+// typewriter queue by a voice gate: the typewriter stops at the gate until
+// that sentence's audio starts, then types it at the speed it is spoken, so
+// the words on screen keep pace with the voice. Sentences are fetched a
+// couple ahead, so after the first one (~0.3 s on the GPU) there is no wait.
+//
+// A gate never holds the table up: if the audio fails, the voice is off, the
+// browser hasn't been tapped for audio yet, or the clip is slow (GATE_WAIT_*),
+// the sentence types at normal speed with no voice.
+//
+// NPC lines get one gate for the whole line (one Gemini request, which falls
+// back to a local voice on the server when Gemini can't speak).
+// ═══════════════════════════════════════════════════════════════════
+
+const GATE_WAIT_LOCAL = 4000;    // ms to wait for a local (Kokoro) sentence
+const GATE_WAIT_NPC   = 14000;   // ms to wait for an NPC line (Gemini, then Kokoro)
+let _revealSources  = [];        // AudioBufferSourceNodes playing or scheduled
+let _revealAudioEnd = 0;         // AudioContext time the last voiced sentence ends
+let _paceDelay      = 0;         // ms per character while a voiced sentence types; 0 = normal
+
+// Narration is paced only with the local narrator: one request per sentence
+// would use up Gemini's 10-a-day quota within a single turn.
+function _narrationPaced() {
+  return _voiceOn && _ttsAutoNarrate && charDelay > 0 && _voiceLocal && _isLocalVoice(_ttsVoice);
+}
+
+function _makeGate(text, voice, chars, maxWait) {
+  return { gate: true, text, voice, chars, maxWait, p: null, pcm: null, failed: false, since: 0 };
+}
+
+function _gateFetch(g) {
+  if (g.p) return;
+  g.p = _ttsFetchPcm(g.text, g.voice)
+    .then(buf => { if (!buf.byteLength) throw new Error('empty'); g.pcm = buf; })
+    .catch(() => { g.failed = true; });
+}
+
+// Start fetching the next n gates waiting in the queue.
+function _gatePrefetchAhead(n) {
+  let k = 0;
+  for (const it of charQueue) {
+    if (it && it.gate) { _gateFetch(it); if (++k >= n) break; }
+  }
+}
+
+// May the typewriter pass this gate now? Starts the sentence's audio when it can.
+function _gateOpen(g, now) {
+  if (!g.since) { g.since = now; _gateFetch(g); }
+  if (!_voiceOn) { _paceDelay = 0; return true; }
+  const ctx = _getTtsCtx();
+  if (g.pcm) {
+    if (ctx.state !== 'running') { _paceDelay = 0; return true; }   // audio still locked: text only
+    // The sentence before it is still being spoken: wait for it to finish.
+    if (ctx.currentTime < _revealAudioEnd - 0.05) return false;
+    const int16 = new Int16Array(g.pcm);
+    const buf = ctx.createBuffer(1, int16.length, 24000);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < int16.length; i++) ch[i] = int16[i] / 32768.0;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    const at = Math.max(ctx.currentTime, _revealAudioEnd);
+    src.start(at);
+    _revealAudioEnd = at + buf.duration;
+    _revealSources.push(src);
+    src.onended = () => { _revealSources = _revealSources.filter(x => x !== src); };
+    // Type the sentence over the time it takes to say it.
+    _paceDelay = Math.max(8, (buf.duration * 1000) / Math.max(1, g.chars));
+    if (currentEl) currentEl.dataset.spoken = '1';
+    _gatePrefetchAhead(2);
+    return true;
+  }
+  if (g.failed || now - g.since > g.maxWait) {
+    _paceDelay = 0;
+    _gatePrefetchAhead(2);
+    return true;
+  }
+  return false;
+}
+
+function _revealStop() {
+  _revealSources.forEach(x => { try { x.stop(); } catch (_) {} });
+  _revealSources = [];
+  _revealAudioEnd = 0;
+  _paceDelay = 0;
+}
+
+// Narration text -> typewriter items with a voice gate before each sentence.
+function _pacedItems(cleaned) {
+  const out = [];
+  const voice = _ttsVoice;
+  const lines = cleaned.split('\n');
+  lines.forEach((line, li) => {
+    const items = [];
+    _mdParseInline(line, items);
+    let seg = [];
+    const said = () => seg.filter(x => typeof x === 'string').join('');
+    const flush = () => {
+      if (!seg.length) return;
+      const spoken = _ttsStripRolls(said()).replace(/\s+/g, ' ').trim();
+      if (/[A-Za-z0-9]/.test(spoken)) {
+        out.push(_makeGate(spoken, voice, seg.filter(x => typeof x === 'string').length, GATE_WAIT_LOCAL));
+      }
+      for (const x of seg) out.push(x);
+      seg = [];
+    };
+    for (const it of items) {
+      seg.push(it);
+      // A sentence ends at . ! ? or … (and any closing quote or bracket) before a space.
+      if (it === ' ') {
+        const t = said();
+        if (t.length >= 12 && /[.!?…]["”’'\)\]]*\s$/.test(t)) flush();
+      }
+    }
+    flush();
+    if (li < lines.length - 1) out.push('\n');
+  });
+  return out;
+}
+
+// An NPC line typed through the typewriter is closed off like a narration block.
+function _finishTypedBlock(block) {
+  if (currentCursor) { currentCursor.classList.remove('typing-cursor'); currentCursor = null; }
+  _addTtsBar(block, { replay: false });
+  if (currentEl === block) currentEl = null;
+  scrollToBottom();
+}
+
 // TTS — per-block narrator audio playback (Gemini Flash TTS)
 // Only .dm-block and .npc-block get a TTS bar. Player/dice/tutor blocks
 // are excluded by omission in their renderers.
@@ -6592,9 +7529,23 @@ document.getElementById('speed-row').addEventListener('click', () => {
 
 const _TTS_VOICES_MALE   = ['Charon', 'Enceladus', 'Fenrir', 'Umbriel'];
 const _TTS_VOICES_FEMALE = ['Aoede', 'Gacrux', 'Kore', 'Vindemiatrix', 'Zephyr'];
+// Local Kokoro narrator voices (kokoro_server.py). When Kokoro is installed it
+// reads the narration and Gemini keeps the NPC lines.
+const _KOKORO_GROUPS = [
+  ['British men',    ['bm_lewis', 'bm_george', 'bm_fable', 'bm_daniel']],
+  ['British women',  ['bf_emma', 'bf_isabella', 'bf_alice', 'bf_lily']],
+  ['American men',   ['am_michael', 'am_fenrir', 'am_adam', 'am_echo', 'am_eric', 'am_liam', 'am_onyx', 'am_puck', 'am_santa']],
+  ['American women', ['af_heart', 'af_bella', 'af_nicole', 'af_aoede', 'af_kore', 'af_sarah', 'af_nova', 'af_sky', 'af_alloy', 'af_jessica', 'af_river']],
+];
+const _voiceLocal = (document.querySelector('meta[name="voice-local"]') || {}).content === '1';
+function _isLocalVoice(v) { return /^[ab][fm]_[a-z]+$/.test(v || ''); }
+function _voiceLabel(v) { return _isLocalVoice(v) ? v.split('_')[1].replace(/^./, c => c.toUpperCase()) : v; }
 
-const _ttsAvailableMeta = document.querySelector('meta[name="tts-available"]');
-const _TTS_AVAILABLE = _ttsAvailableMeta && _ttsAvailableMeta.getAttribute('content') === '1';
+// The voice works fully or stays off. The server checks it at start (and
+// again when the key changes or the quota resets) and tells every screen;
+// there is no browser-voice fallback.
+let _voiceOn = (document.querySelector('meta[name="voice-on"]') || {}).content === '1';
+let _voiceReason = (document.querySelector('meta[name="voice-reason"]') || {}).content || '';
 
 const _narratorVoiceMeta = document.querySelector('meta[name="narrator-voice"]');
 let _ttsVoice = (_narratorVoiceMeta && _narratorVoiceMeta.getAttribute('content'))
@@ -6611,157 +7562,9 @@ let _ttsAutoNarrate = localStorage.getItem('dnd_tts_auto') !== '0';
 let _ttsReadAll = (() => { try { return localStorage.getItem('dnd_tts_read_all') === '1'; } catch (_) { return false; } })();
 // Clip fetched ahead of time for the next queued block: blockEl -> Promise<ArrayBuffer>
 const _ttsPrefetch = new WeakMap();
-// After a 503 (no key) the page used to stop asking the server until reload, so
-// a key added mid-session needed a refresh. Now it asks again after a minute,
-// or at once when the server announces tts_available.
-let _ttsRetryAt = 0;
-
 let _ttsCtx = null;
 let _ttsActiveSource = null;
 let _ttsActivePlayBtn = null;
-
-// Free fallback: the browser's own speech synthesis, no API key needed.
-// Used when /tts has no key configured (503) or fails. Without this, a
-// keyless install got a play button that flashed "TTS 503" for three seconds
-// and never spoke -- the server path was the only path.
-let _ttsServerOk = true;
-function _ttsServerUsable() {
-  if (!_ttsServerOk && Date.now() >= _ttsRetryAt) _ttsServerOk = true;
-  return _ttsServerOk;
-}
-let _ttsUtterance = null;
-const _TTS_HAS_BROWSER = 'speechSynthesis' in window;
-if (_TTS_HAS_BROWSER) {
-  // Chrome populates the voice list asynchronously; the first call primes it.
-  speechSynthesis.getVoices();
-  speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
-}
-
-// The language the text itself is written in, where its script says. This
-// page's <html lang> is a static "en" whatever the campaign is played in, so
-// without this a Japanese or Russian block went to an English voice, which
-// reads it as silence or noise. A script shared by several languages takes
-// the browser's first language that uses it, else the script's most common
-// one; Latin text returns null and leaves the choice to the chain below.
-const _TTS_SHARED_SCRIPTS = [
-  [/[\u0400-\u04ff]/, ['ru', 'uk', 'bg', 'sr', 'mk', 'be', 'kk', 'ky', 'mn', 'tg']],
-  [/[\u0600-\u06ff]/, ['ar', 'fa', 'ur', 'ps']],
-];
-function _ttsScriptLang(text) {
-  const t = String(text || '');
-  if (/[\u3040-\u30ff]/.test(t)) return 'ja';
-  if (/[\uac00-\ud7af\u1100-\u11ff]/.test(t)) return 'ko';
-  if (/[\u4e00-\u9fff\u3400-\u4dbf]/.test(t)) return 'zh';
-  if (/[\u0e00-\u0e7f]/.test(t)) return 'th';
-  if (/[\u0370-\u03ff]/.test(t)) return 'el';
-  if (/[\u0590-\u05ff]/.test(t)) return 'he';
-  for (const [re, langs] of _TTS_SHARED_SCRIPTS) {
-    if (!re.test(t)) continue;
-    const nav = (navigator.languages && navigator.languages.length
-      ? navigator.languages : [navigator.language])
-      .map(l => String(l || '').slice(0, 2).toLowerCase());
-    return nav.find(l => langs.includes(l)) || langs[0];
-  }
-  return null;
-}
-
-function _ttsPickBrowserVoice(text) {
-  const voices = speechSynthesis.getVoices() || [];
-  if (!voices.length) return null;
-  // Preference order: the language the text's script implies, then the
-  // page's declared language, then the browser's accept-language chain,
-  // then English, then any voice at all -- a voice in the wrong accent still
-  // beats silence. No single locale is hardcoded.
-  const prefs = [];
-  const want = t => {
-    t = String(t || '').slice(0, 2).toLowerCase();
-    if (t && !prefs.includes(t)) prefs.push(t);
-  };
-  want(_ttsScriptLang(text));
-  want(document.documentElement.lang);
-  (navigator.languages && navigator.languages.length
-    ? navigator.languages : [navigator.language]).forEach(want);
-  want('en');
-  // Neural/online voices first: the local fallbacks are markedly flatter.
-  // Note these are usually NOT local — Chrome's "Google …" and Edge's
-  // "… Online (Natural)" voices synthesize on the vendor's servers. No key
-  // and no cost to the player, but not offline. `v.localService === true`
-  // is the flag to rank on instead if on-device ever has to be the default.
-  const rank = v => /natural|online|neural/i.test(v.name) ? 0
-                  : /google/i.test(v.name) ? 1 : 2;
-  for (const p of prefs) {
-    const pool = voices.filter(v => (v.lang || '').toLowerCase().startsWith(p));
-    if (pool.length) return pool.sort((a, b) => rank(a) - rank(b))[0];
-  }
-  return voices.slice().sort((a, b) => rank(a) - rank(b))[0];
-}
-
-const _TTS_CHUNK_MAX = 220;
-
-function _ttsChunkText(text) {
-  // Short utterances avoid Chrome's ~15s cut-off on a single long speech.
-  // The terminator set carries CJK and Arabic/Armenian stops as well as the
-  // Latin ones: a Japanese paragraph contains no ".!?" at all, so a
-  // Latin-only split returns the whole paragraph as one chunk and walks
-  // straight into the cut-off this function exists to avoid.
-  const parts = text.match(/[^.!?…。！？؟։]+[.!?…。！？؟։]*["»”」』]?\s*/g) || [text];
-  const chunks = [];
-  let cur = '';
-  for (const part of parts) {
-    // A single sentence longer than the cap still has to be broken, or
-    // scripts that do not punctuate every 220 characters are back to one
-    // oversized utterance.
-    let p = part;
-    while (p.length > _TTS_CHUNK_MAX) {
-      if (cur) { chunks.push(cur.trim()); cur = ''; }
-      let cut = p.lastIndexOf(' ', _TTS_CHUNK_MAX);
-      if (cut < _TTS_CHUNK_MAX * 0.5) cut = _TTS_CHUNK_MAX;   // CJK has no spaces
-      chunks.push(p.slice(0, cut).trim());
-      p = p.slice(cut);
-    }
-    if ((cur + p).length > _TTS_CHUNK_MAX && cur) { chunks.push(cur.trim()); cur = ''; }
-    cur += p;
-  }
-  if (cur.trim()) chunks.push(cur.trim());
-  return chunks.filter(Boolean);
-}
-
-function _ttsBrowserSpeak(btn, text) {
-  speechSynthesis.cancel();
-  const voice = _ttsPickBrowserVoice(text);
-  const chunks = _ttsChunkText(text);
-  let last = null;
-  chunks.forEach(chunk => {
-    const u = new SpeechSynthesisUtterance(chunk);
-    // Leave lang unset when no voice matched: the browser default is a better
-    // guess than any locale this file could name.
-    if (voice) { u.voice = voice; u.lang = voice.lang; }
-    u.rate = 0.95;
-    speechSynthesis.speak(u);
-    last = u;
-  });
-  if (!last) return;
-
-  btn.innerHTML = _SVG_STOP;
-  btn.classList.remove('tts-loading');
-  btn.classList.add('tts-playing');
-  btn.setAttribute('aria-label', 'Stop narration');
-  _ttsActivePlayBtn = btn;
-  _ttsUtterance = last;
-
-  const done = () => {
-    if (_ttsUtterance !== last) return;      // a newer block took over
-    _ttsUtterance = null;
-    if (_ttsActivePlayBtn === btn) {
-      btn.innerHTML = _SVG_SPEAKER;
-      btn.classList.remove('tts-playing');
-      btn.setAttribute('aria-label', 'Listen to narration');
-      _ttsActivePlayBtn = null;
-    }
-  };
-  last.onend = done;
-  last.onerror = done;
-}
 
 function _getTtsCtx() {
   if (!_ttsCtx || _ttsCtx.state === 'closed') {
@@ -6779,10 +7582,6 @@ function _ttsStopActive() {
   if (_ttsActiveSource) {
     try { _ttsActiveSource.stop(); } catch (_) {}
     _ttsActiveSource = null;
-  }
-  if (_TTS_HAS_BROWSER && (_ttsUtterance || speechSynthesis.speaking || speechSynthesis.pending)) {
-    _ttsUtterance = null;
-    speechSynthesis.cancel();
   }
   if (_ttsActivePlayBtn) {
     _ttsActivePlayBtn.innerHTML = _SVG_SPEAKER;
@@ -6812,6 +7611,13 @@ function _ttsAutoEnqueue(btn, blockEl) {
 }
 
 async function _ttsAutoNext() {
+  // Don't talk over the narration still being read as it types.
+  if (_ttsAutoQueue.length && typeof _ttsCtx !== 'undefined' && _ttsCtx
+      && _ttsCtx.currentTime < _revealAudioEnd - 0.05) {
+    _ttsAutoBusy = true;
+    setTimeout(_ttsAutoNext, 200);
+    return;
+  }
   const next = _ttsAutoQueue.shift();
   if (!next) { _ttsAutoBusy = false; return; }
   _ttsAutoBusy = true;
@@ -6833,19 +7639,43 @@ function _ttsBlockVoice(blockEl) {
   return (blockEl && blockEl.dataset && blockEl.dataset.voice) || _ttsVoice;
 }
 
+// Gemini is out of quota (the free tier allows 10 voice requests a day). The
+// server turns the voice off for every screen and says so with a `voice`
+// broadcast; this covers a page that only learns it from a 429 reply.
+function _ttsQuotaNotice(secs) {
+  secs = Math.max(60, Number(secs) || 60);
+  const when = secs >= 5400 ? `about ${Math.round(secs / 3600)} h` : `about ${Math.round(secs / 60)} min`;
+  _voiceSet(false, `the Gemini voice quota is used up — back in ${when}`);
+}
+
+// Apply the voice state. Off hides every play button, stops what is playing
+// and drops what was waiting; each change is announced once.
+function _voiceSet(on, reason) {
+  on = !!on; reason = on ? '' : String(reason || '');
+  const changed = on !== _voiceOn || reason !== _voiceReason;
+  _voiceOn = on; _voiceReason = reason;
+  document.body.classList.toggle('voice-off', !on);
+  if (!on) { _ttsAutoQueue.length = 0; _ttsStopActive(); _revealStop(); }
+  _voiceRefreshRows();
+  if (changed && typeof _showToast === 'function') {
+    _showToast(on ? 'Narration voice is on' : `Narration voice is off: ${reason}. Text only.`, 7000);
+  }
+}
+
 function _ttsFetchPcm(text, voice) {
   return fetch('/tts', {
     method: 'POST',
     headers: _authHeaders(),
     body: JSON.stringify({ text, voice }),
   }).then(resp => {
+    if (resp.status === 429) _ttsQuotaNotice(resp.headers.get('Retry-After'));
     if (!resp.ok) throw new Error('TTS ' + resp.status);
     return resp.arrayBuffer();
   });
 }
 
 function _ttsPrefetchBlock(blockEl) {
-  if (!blockEl || _ttsPrefetch.has(blockEl) || !_ttsServerUsable()) return;
+  if (!blockEl || _ttsPrefetch.has(blockEl) || !_voiceOn) return;
   const text = _ttsExtractText(blockEl);
   if (!text) return;
   const p = _ttsFetchPcm(text, _ttsBlockVoice(blockEl));
@@ -6857,8 +7687,22 @@ function _ttsExtractText(blockEl) {
   const clone = blockEl.cloneNode(true);
   // Only the spoken words: not the play bar, the NPC's name label (read as
   // "MiraOne down…"), the hint header or the kind badge.
-  clone.querySelectorAll('.tts-bar, .npc-name, .tutor-header, .block-badge').forEach(n => n.remove());
-  return (clone.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+  clone.querySelectorAll('.tts-bar, .npc-name, .tutor-header, .block-badge, .dice-block, .dice-result').forEach(n => n.remove());
+  // A paragraph that is only a roll line ("🎲 Stealth 1d20+4 = 15") goes entirely.
+  clone.querySelectorAll('p').forEach(p => { if (/^\s*🎲/.test(p.textContent || '')) p.remove(); });
+  return _ttsStripRolls(clone.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+}
+
+// Roll mechanics the DM writes inline ("(d20+5 = 17)", "🎲 1d8+3 → 9",
+// "[Attack: 18 vs AC 15]") are for the screen; the voice reads only the story.
+function _ttsStripRolls(text) {
+  const ASIDE = /[(\[][^)\]\n]*(?:\b\d*d(?:4|6|8|10|12|20|100)\b|\bvs\.?\s*(?:AC|DC)\b|\bnat(?:ural)?\s*(?:1|20)\b)[^)\]\n]*[)\]]/gi;
+  const BARE  = /(?:🎲\s*)?\b\d*d(?:4|6|8|10|12|20|100)\b(?:\s*[+\-−]\s*\d+)*\s*(?:=|→|->|:)\s*\*{0,2}\d+\*{0,2}/gi;
+  return text
+    .replace(ASIDE, '')     // "(d20+5 = 17)", "[Attack: 18 vs AC 15]", "(nat 20!)"
+    .replace(BARE, '')      // "1d8+3 = 9", "🎲 d20 + 5 → 17"
+    .replace(/🎲/g, '')
+    .replace(/\s+([,.;:!?])/g, '$1');
 }
 
 async function _ttsPlayBlock(btn, blockEl) {
@@ -6867,7 +7711,7 @@ async function _ttsPlayBlock(btn, blockEl) {
   const text = _ttsExtractText(blockEl);
   if (!text) return;
 
-  if (!_ttsServerUsable() && _TTS_HAS_BROWSER) { _ttsBrowserSpeak(btn, text); return; }
+  if (!_voiceOn) return;
 
   const ctx = _getTtsCtx();
   const resumeP = ctx.state !== 'running' ? ctx.resume() : Promise.resolve();
@@ -6914,14 +7758,9 @@ async function _ttsPlayBlock(btn, blockEl) {
     };
     source.start(0);
   } catch (err) {
-    if (_ttsActivePlayBtn === btn && _TTS_HAS_BROWSER) {
-      // 503 means no key is configured, so stop asking the server at all.
-      // Anything else (429, 502, a dropped connection) is transient: fall
-      // back for this block and try the server again on the next one.
-      if (err.message === 'TTS 503') { _ttsServerOk = false; _ttsRetryAt = Date.now() + 60000; }
-      _ttsBrowserSpeak(btn, text);
-      return;
-    }
+    // No second voice: after a 429 or 503 the server has turned the voice
+    // off and its broadcast hides the buttons; anything else (a dropped
+    // connection, a 502) shows on this button and the next block tries again.
     if (_ttsActivePlayBtn === btn) {
       const label = (err.message || 'ERR').slice(0, 12);
       btn.textContent = label;
@@ -6967,7 +7806,7 @@ function _ttsBuildVoiceMenu() {
       const opt = document.createElement('button');
       opt.className = 'tts-voice-opt';
       opt.dataset.voice = v;
-      opt.textContent = v;
+      opt.textContent = _voiceLabel(v);
       if (v === _ttsVoice) opt.classList.add('tts-voice-active');
       opt.addEventListener('click', e => {
         e.stopPropagation();
@@ -6977,13 +7816,19 @@ function _ttsBuildVoiceMenu() {
       menu.appendChild(opt);
     });
   }
-  _addGroup('Male',   _TTS_VOICES_MALE);
-  _addGroup('Female', _TTS_VOICES_FEMALE);
+  if (_voiceLocal) {
+    _KOKORO_GROUPS.forEach(([label, voices]) => _addGroup(label, voices));
+  } else {
+    _addGroup('Male',   _TTS_VOICES_MALE);
+    _addGroup('Female', _TTS_VOICES_FEMALE);
+  }
   return menu;
 }
 
 function _addTtsBar(blockEl, opts) {
-  if (!_TTS_AVAILABLE || !blockEl) return;
+  // Every block gets a bar; body.voice-off hides them all, so they appear
+  // as soon as the voice comes back on.
+  if (!blockEl) return;
   const isReplay = !!(opts && opts.replay);
   if (blockEl.querySelector(':scope > .tts-bar')) return;  // already added
 
@@ -7016,10 +7861,13 @@ function _addTtsBar(blockEl, opts) {
   blockEl.appendChild(bar);
 
   // History replayed on page load or reconnect is never read aloud by itself.
-  if (_ttsAutoNarrate && !isReplay) {
-    // Defer one tick so the bar is in the DOM before triggering the click path
-    setTimeout(() => _ttsAutoEnqueue(playBtn, blockEl), 0);
-    _ttsShowAudioGate();
+  if (_ttsAutoNarrate && !isReplay && _voiceOn) {
+    // A block read aloud while it typed (speech-paced reveal) is not read again.
+    if (!blockEl.dataset.spoken) {
+      // Defer one tick so the bar is in the DOM before triggering the click path
+      setTimeout(() => _ttsAutoEnqueue(playBtn, blockEl), 0);
+      _ttsShowAudioGate();
+    }
   }
 }
 
@@ -7029,7 +7877,7 @@ document.addEventListener('click', () => {
 
 // Browsers keep audio locked until someone touches the page. When narration
 // is about to play and the audio context is still locked, show one large
-// "Tap for audio" button; a tap unlocks both Web Audio and speech synthesis.
+// "Tap for audio" button; a tap unlocks Web Audio.
 function _ttsShowAudioGate() {
   if (document.getElementById('tts-audio-gate')) return;
   const ctx = _getTtsCtx();
@@ -7042,27 +7890,48 @@ function _ttsShowAudioGate() {
   b.addEventListener('click', ev => {
     ev.stopPropagation();
     ctx.resume().catch(() => {});
-    if (_TTS_HAS_BROWSER) {
-      try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (_) {}
-    }
     b.remove();
   });
   document.body.appendChild(b);
   ctx.resume().then(() => { if (ctx.state === 'running') b.remove(); }).catch(() => {});
 }
 
-// Read-everything row — dice lines and tutor hints get a play bar too.
-if (_TTS_AVAILABLE) {
+// Settings rows show the voice state: the toggles when it is on, "Voice off"
+// with the reason in the row's title when it is not.
+function _voiceRefreshRows() {
+  const rows = [['narrate-row', 'narrate-label', () => _ttsAutoNarrate],
+                ['readall-row', 'readall-label', () => _ttsReadAll]];
+  rows.forEach(([rowId, labelId, get]) => {
+    const row = document.getElementById(rowId), label = document.getElementById(labelId);
+    if (!row || !label) return;
+    row.hidden = false;
+    row.classList.toggle('voice-unavailable', !_voiceOn);
+    if (!_voiceOn) {
+      label.textContent = 'Voice off';
+      label.classList.remove('on');
+      row.title = 'Narration voice is off: ' + (_voiceReason || 'not available') + '. Text only.';
+    } else {
+      label.textContent = get() ? 'On' : 'Off';
+      label.classList.toggle('on', get());
+      row.title = rowId === 'narrate-row' ? 'Auto-narrate new blocks in this browser only'
+                                          : 'Also read DM hints aloud (this browser only)';
+    }
+  });
+}
+function _voiceOffToast() {
+  _showToast('Narration voice is off: ' + (_voiceReason || 'not available') + '.', 5000);
+}
+
+// Read-hints row — tutor hints get a play bar too. Dice never do.
+{
   const raRow = document.getElementById('readall-row');
   const raLabel = document.getElementById('readall-label');
   if (raRow && raLabel) {
     raRow.hidden = false;
-    const refreshRa = () => {
-      raLabel.textContent = _ttsReadAll ? 'On' : 'Off';
-      raLabel.classList.toggle('on', _ttsReadAll);
-    };
+    const refreshRa = _voiceRefreshRows;
     refreshRa();
     raRow.addEventListener('click', () => {
+      if (!_voiceOn) { _voiceOffToast(); return; }
       _ttsReadAll = !_ttsReadAll;
       try { localStorage.setItem('dnd_tts_read_all', _ttsReadAll ? '1' : '0'); } catch (_) {}
       refreshRa();
@@ -7070,18 +7939,16 @@ if (_TTS_AVAILABLE) {
   }
 }
 
-// Auto-narrate row — only shown if the server reports TTS available.
-if (_TTS_AVAILABLE) {
+// Auto-narrate row.
+{
   const narrateRow = document.getElementById('narrate-row');
   const narrateLabel = document.getElementById('narrate-label');
   if (narrateRow && narrateLabel) {
     narrateRow.hidden = false;
-    const refresh = () => {
-      narrateLabel.textContent = _ttsAutoNarrate ? 'On' : 'Off';
-      narrateLabel.classList.toggle('on', _ttsAutoNarrate);
-    };
+    const refresh = _voiceRefreshRows;
     refresh();
     narrateRow.addEventListener('click', () => {
+      if (!_voiceOn) { _voiceOffToast(); return; }
       _ttsAutoNarrate = !_ttsAutoNarrate;
       localStorage.setItem('dnd_tts_auto', _ttsAutoNarrate ? '1' : '0');
       if (!_ttsAutoNarrate) _ttsAutoQueue.length = 0;   // turning it off drops what's waiting
@@ -7095,6 +7962,9 @@ if (_TTS_AVAILABLE) {
     });
   }
 }
+// The state the server rendered this page with; later changes arrive as `voice`.
+document.body.classList.toggle('voice-off', !_voiceOn);
+_voiceRefreshRows();
 
 // ═══════════════════════════════════════════════════════════════════
 // THEME PICKER (Dark / Light / Auto)
@@ -7291,6 +8161,20 @@ const _stagedQueueEl   = document.getElementById('staged-queue');
 const _waitingEl       = document.getElementById('waiting-indicator');
 
 let _selectedChar     = 'Everybody';
+// The character this phone acts as. A phone opened for one character
+// (?char=, or the name picked on its first screen) always speaks and sends
+// as that character; there are no per-player tabs on the phone. The TV's
+// input panel keeps the tabs.
+function _phoneChar() {
+  const qp = new URLSearchParams(location.search);
+  let n = (qp.get('char') || qp.get('character') || '').trim();
+  if (!n) { try { n = (localStorage.getItem('dnd_player_name') || '').trim(); } catch (_) {} }
+  return n.slice(0, 50);
+}
+function _actingChar() {
+  if (document.body.classList.contains('input-only')) return _phoneChar() || 'Everybody';
+  return _selectedChar;
+}
 let _stagedData       = {};   // {char: {text, ready, timestamp}} — mirror of server state
 let _autorunThreshold = null; // null = use player count; int = explicit threshold
 let _awaitingNames = null;    // names the DM is waiting on (server "awaiting"), null = party
@@ -7313,6 +8197,7 @@ function _buildCharTabs(players) {
     btn.addEventListener('click', e => {
       e.stopPropagation();
       _selectedChar = name;
+      if (typeof _micRender === 'function') _micRender();
       _charTabs.querySelectorAll('.char-tab').forEach(b =>
         b.classList.toggle('active', b.dataset.char === name)
       );
@@ -7344,7 +8229,7 @@ function _refreshPhoneStatus() {
   const el = document.getElementById('phone-status');
   if (!el) return;
   if (el.dataset.state === 'sending' || el.dataset.state === 'resolving') return;  // transient holds
-  const mine = _stagedData && (_stagedData[_selectedChar] || _stagedData['Everybody']);
+  const mine = _stagedData && (_stagedData[_actingChar()] || _stagedData['Everybody']);
   _setPhoneStatus(mine ? 'sent' : 'compose');
 }
 
@@ -7404,6 +8289,7 @@ function _renderStagedQueue(data) {
   });
 
   _refreshPhoneStatus();
+  _waitRender();
 
   // Badge + auto-open
   if (entries.length > 0) {
@@ -7495,7 +8381,68 @@ function _stopAutorunCountdown() {
 }
 
 // ── Queue status panel (persists until wrapper injects) ──────────
+// ── "Waiting on …" banner (phone and TV) ─────────────────────────
+// Who the table is waiting on: the DM's awaiting list, else whoever's turn
+// it is, else the whole party — minus anyone who has already sent. Once
+// everything is in, it reads "The DM is responding…" until the DM's reply
+// has stopped arriving (or the DM names who to wait on next).
+let _waitQueued = [];          // names sitting in the DM's queue
+let _waitDmBusy = false;       // the DM has picked the moves up
+let _waitIdleTimer = null;
+function _waitNames() {
+  if (Array.isArray(_awaitingNames) && _awaitingNames.length) return _awaitingNames.slice();
+  const cur = _currentTurnOrder && _currentTurnOrder.current;
+  const party = Object.keys(_playerData || {});
+  if (cur && party.some(n => n.toLowerCase() === String(cur).toLowerCase())) return [cur];
+  return party;
+}
+function _waitList(names) {
+  if (names.length <= 1) return names.join('');
+  return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+}
+function _waitRender() {
+  const el = document.getElementById('wait-banner');
+  if (!el) return;
+  // It lives under the phone's tabs; the TV hides that panel, so there it
+  // sits on the page itself.
+  if (!document.body.classList.contains('input-only') && el.parentNode !== document.body) document.body.appendChild(el);
+  let text = '', cls = '';
+  if (_waitDmBusy || _waitQueued.length) {
+    text = 'The DM is responding…'; cls = 'dm';
+  } else {
+    const sent = new Set(Object.entries(_stagedData || {})
+      .filter(([, v]) => v && v.ready).map(([c]) => c.toLowerCase()));
+    const everyone = sent.has('everybody');
+    const left = everyone ? [] : _waitNames().filter(n => !sent.has(String(n).toLowerCase()));
+    const me = document.body.classList.contains('input-only') ? _phoneChar().toLowerCase() : '';
+    const mine = me && left.some(n => n.toLowerCase() === me);
+    const others = left.filter(n => n.toLowerCase() !== me);
+    if (mine && !others.length) { text = 'Waiting on your response'; cls = 'you'; }
+    else if (mine) { text = `Waiting on you and ${_waitList(others)}`; cls = 'you'; }
+    else if (others.length === 1) text = `Waiting on ${others[0]}'s response`;
+    else if (others.length) text = `Waiting on ${_waitList(others)}`;
+    else if (sent.size) { text = 'Sent — the DM is up next'; cls = 'dm'; }
+  }
+  el.hidden = !text;
+  el.textContent = text;
+  el.className = cls;
+}
+function _waitDmPickedUp() {
+  _waitDmBusy = true; _waitRender();
+  clearTimeout(_waitIdleTimer);
+  _waitIdleTimer = setTimeout(() => { _waitDmBusy = false; _waitRender(); }, 90000);
+}
+function _waitDmWrote() {
+  // Each piece of the DM's reply pushes the "responding" state back; 12 s of
+  // quiet after the last one means the reply is done and players are up.
+  if (!_waitDmBusy && !_waitQueued.length) return;
+  clearTimeout(_waitIdleTimer);
+  _waitIdleTimer = setTimeout(() => { _waitDmBusy = false; _waitRender(); }, 12000);
+}
+
 function _renderQueueStatus(chars) {
+  _waitQueued = Array.isArray(chars) ? chars.slice() : [];
+  if (_waitQueued.length) _waitDmPickedUp(); else _waitRender();
   if (!chars || chars.length === 0) {
     _waitingEl.style.display = 'none';
     _waitingEl.innerHTML = '';
@@ -7527,18 +8474,22 @@ function _bmEnsurePanel() {
                     '<div class="bm-stage"><div class="bm-board"></div></div>';
   panel.querySelector('.bm-head').addEventListener('click', () => {
     panel.classList.toggle('bm-collapsed');
+    document.body.classList.toggle('bm-open', !panel.classList.contains('bm-collapsed') && !panel.classList.contains('in-panel'));
     try { localStorage.setItem('dnd_bm_collapsed', panel.classList.contains('bm-collapsed') ? '1' : '0'); } catch (_) {}
     if (!panel.classList.contains('bm-collapsed')) _bmRender();
   });
   try { if (localStorage.getItem('dnd_bm_collapsed') === '1') panel.classList.add('bm-collapsed'); } catch (_) {}
   const inputBody = document.body.classList.contains('input-only') && document.getElementById('input-body');
   if (inputBody) inputBody.insertBefore(panel, inputBody.firstChild);
-  else document.body.appendChild(panel);
+  else { document.body.appendChild(panel); _spPlace(); }   // TV: into its side panel
   window.addEventListener('resize', () => { if (_bmState.map) _bmRender(); });
   return panel;
 }
 
 function _bmHp(t) {
+  // Monsters carry only a rough hp_state (battle map spec D8).
+  const steps = { healthy: 1, bloodied: 0.5, near_death: 0.2 };
+  if (!t.hp && t.hp_state in steps) return steps[t.hp_state];
   const p = _bmState.players[t.name.toLowerCase()];
   const hp = t.hp || (p && p.hp);
   if (!hp) return null;
@@ -7575,14 +8526,24 @@ function _bmDrawCells(canvas, m, cs) {
 function _bmRender() {
   const m = _bmState.map;
   const panel = _bmEnsurePanel();
-  if (!m) { panel.hidden = true; return; }
+  // bm-open makes the narration leave room for a floating map; a map in a
+  // side panel already has its own column.
+  document.body.classList.toggle('bm-open', !!m && !panel.classList.contains('bm-collapsed') && !panel.classList.contains('in-panel'));
+  if (!m) { panel.hidden = true; _spRefresh(); return; }
   panel.hidden = false;
+  _spRefresh();
   // The turn order's round (send.py --turn "round", push_stats --turn-round)
   // wins over the round stored with the map.
   panel.querySelector('.bm-round').textContent = 'Round ' + (_bmState.round || m.round || 1);
   if (panel.classList.contains('bm-collapsed')) return;
   const stage = panel.querySelector('.bm-stage');
   const board = panel.querySelector('.bm-board');
+  // In a side panel the stage takes the grid's shape at the panel's width.
+  if (panel.classList.contains('in-panel') && stage.clientWidth) {
+    stage.style.height = Math.round(Math.min(window.innerHeight * 0.55, stage.clientWidth * m.grid.h / m.grid.w)) + 'px';
+  } else {
+    stage.style.height = '';
+  }
   const cs = Math.max(8, Math.floor(Math.min(stage.clientWidth / m.grid.w, stage.clientHeight / m.grid.h)));
   const key = JSON.stringify([m.grid, m.cells, m.image, cs]);
   if (board.dataset.key !== key) {
@@ -7679,7 +8640,8 @@ async function _stageAction() {
   _setPhoneStatus('sending');
 
   // Cache submission in localStorage so text survives page reload
-  localStorage.setItem('dnd_staged_input', JSON.stringify({ char: _selectedChar, text, ts: Date.now() }));
+  const who = _actingChar();
+  localStorage.setItem('dnd_staged_input', JSON.stringify({ char: who, text, ts: Date.now() }));
 
   let attempts = 0;
   let _sent = false;
@@ -7690,7 +8652,7 @@ async function _stageAction() {
       const res = await fetch('/player-input/stage', {
         method: 'POST',
         headers: _authHeaders(),
-        body: JSON.stringify({ character: _selectedChar, text }),
+        body: JSON.stringify({ character: who, text }),
       });
       _lastStatus = res.status;
       if (res.status === 202) {
@@ -7704,7 +8666,7 @@ async function _stageAction() {
         localStorage.removeItem('dnd_staged_input');
         localStorage.removeItem('dnd_awaiting_approval');
         _inputText.value = '';
-        _toggleReady(_selectedChar);   // one-tap: staging immediately sends to the DM
+        _toggleReady(who);   // one tap: Send stages and readies in one go
         _setPhoneStatus('sent');
         _sent = true;
         break;
@@ -7720,10 +8682,10 @@ async function _stageAction() {
   }
   _stageBtn.disabled = false;
   if (_sent) {
-    _stageBtn.textContent = 'Stage';
+    _stageBtn.textContent = 'Send';
   } else {
     // Honest failure: the text + the dnd_staged_input cache are preserved, so a
-    // tap re-sends without retyping. Never silently reset to 'Stage' on failure —
+    // tap re-sends without retyping. Never silently reset to 'Send' on failure —
     // that's what read as "submitted but not acknowledged, gone forever".
     _stageBtn.textContent = _lastStatus
       ? `Send failed (${_lastStatus}) — tap to retry`
@@ -7765,7 +8727,144 @@ async function _skipTurn(char) {
 }
 
 _stageBtn.addEventListener('click', _stageAction);
-_skipTurnBtn.addEventListener('click', () => _skipTurn(_selectedChar));
+_skipTurnBtn.addEventListener('click', () => _skipTurn(_actingChar()));
+
+// ── Pass the mic ──────────────────────────────────────────────────
+// One speaker at a time: Talk claims the mic on the server, records, and
+// uploads the clip; the PC transcribes it (local Whisper) and the words land
+// in this box to check and Stage. Hidden when speech-to-text is off.
+const _micBtn = document.getElementById('mic-btn');
+let _micState = { holder: '', on: false, reason: '' };
+let _micRec = null, _micStream = null, _micChunks = [], _micTick = null, _micT0 = 0, _micBusy = false;
+const _MIC_MAX_MS = 45000;
+const _micCan = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+
+// Who is talking: the character this phone acts as (never "Everybody").
+function _micWho() {
+  const c = _actingChar();
+  return c === 'Everybody' ? '' : c;
+}
+function _micMine() {
+  return !!_micState.holder && _micState.holder.toLowerCase() === _micWho().toLowerCase();
+}
+
+function _micRender() {
+  if (!_micBtn) return;
+  _micBtn.hidden = !document.body.classList.contains('input-only') || !_micState.on;
+  _micBtn.classList.remove('recording', 'busy', 'taken');
+  _micBtn.disabled = false;
+  if (_micRec) {
+    const secs = Math.floor((Date.now() - _micT0) / 1000);
+    _micBtn.textContent = `Stop · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+    _micBtn.classList.add('recording');
+  } else if (_micBusy) {
+    _micBtn.textContent = 'Writing it down…';
+    _micBtn.classList.add('busy');
+    _micBtn.disabled = true;
+  } else if (_micState.holder && !_micMine()) {
+    _micBtn.textContent = `${_micState.holder} is talking`;
+    _micBtn.classList.add('taken');
+    _micBtn.disabled = true;
+  } else {
+    _micBtn.textContent = 'Talk';
+  }
+}
+
+function _micHeaders(json) {
+  const h = _authHeaders();
+  if (!json) delete h['Content-Type'];
+  return h;
+}
+
+function _micReleaseQuiet() {
+  fetch('/mic/release', { method: 'POST', headers: _micHeaders(true),
+    body: JSON.stringify({ character: _micWho() }) }).catch(() => {});
+}
+
+async function _micStartTalk() {
+  if (!_micCan) {
+    _showToast('The mic needs a secure (https) link to this page. Typing still works.', 7000);
+    return;
+  }
+  if (!_micWho()) {
+    _showToast('Pick your character above, then tap Talk.', 5000);
+    return;
+  }
+  let res;
+  try {
+    res = await fetch('/mic/claim', { method: 'POST', headers: _micHeaders(true),
+      body: JSON.stringify({ character: _micWho() }) });
+  } catch (_) { _showToast("Couldn't reach the table to take the mic.", 5000); return; }
+  if (res.status === 409) {
+    const d = await res.json().catch(() => ({}));
+    _showToast(`${d.holder || 'Someone'} has the mic — wait for them to finish.`, 4000);
+    return;
+  }
+  if (res.status === 202) { _showToast('This phone is waiting for the DM to approve it.', 5000); return; }
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}));
+    _showToast('Mic unavailable: ' + (d.error || ('error ' + res.status)), 6000);
+    return;
+  }
+  try {
+    _micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (_) {
+    _micReleaseQuiet();
+    _showToast('This browser blocked the microphone. Allow it in the site settings and try again.', 7000);
+    return;
+  }
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+    .find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  _micChunks = [];
+  _micRec = new MediaRecorder(_micStream, mime ? { mimeType: mime } : undefined);
+  _micRec.ondataavailable = e => { if (e.data && e.data.size) _micChunks.push(e.data); };
+  _micRec.onstop = _micSend;
+  _micRec.start(250);
+  _micT0 = Date.now();
+  _micTick = setInterval(() => {
+    if (Date.now() - _micT0 >= _MIC_MAX_MS) _micStopTalk(); else _micRender();
+  }, 250);
+  _micRender();
+}
+
+function _micStopTalk() {
+  clearInterval(_micTick); _micTick = null;
+  if (_micRec && _micRec.state !== 'inactive') _micRec.stop();
+}
+
+async function _micSend() {
+  const rec = _micRec;
+  _micRec = null;
+  if (_micStream) { _micStream.getTracks().forEach(t => t.stop()); _micStream = null; }
+  const type = (rec && rec.mimeType) || 'audio/webm';
+  const blob = new Blob(_micChunks, { type });
+  _micChunks = [];
+  if (!blob.size) { _micReleaseQuiet(); _micRender(); return; }
+  _micBusy = true; _micRender();
+  try {
+    const fd = new FormData();
+    fd.append('character', _micWho());
+    fd.append('audio', blob, 'clip.' + (type.includes('mp4') ? 'mp4' : 'webm'));
+    const res = await fetch('/stt', { method: 'POST', headers: _micHeaders(false), body: fd });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { _showToast("Didn't catch that: " + (d.error || ('error ' + res.status)), 6000); return; }
+    const said = String(d.text || '').trim();
+    if (!said) { _showToast("Didn't hear any words — try again a little closer.", 5000); return; }
+    const cur = _inputText.value.trim();
+    _inputText.value = cur ? cur + ' ' + said : said;
+    _inputText.dispatchEvent(new Event('input', { bubbles: true }));
+    _inputText.focus();
+  } catch (_) {
+    _showToast("Couldn't send the recording to the table.", 5000);
+  } finally {
+    _micBusy = false; _micRender();
+  }
+}
+
+if (_micBtn) {
+  _micBtn.addEventListener('click', () => { if (_micRec) _micStopTalk(); else if (!_micBusy) _micStartTalk(); });
+}
+window.addEventListener('pagehide', () => { if (_micRec || _micMine()) _micReleaseQuiet(); });
 
 // Ctrl/Cmd+Enter stages from textarea
 _inputText.addEventListener('keydown', e => {
@@ -7901,7 +9000,7 @@ function _onDeviceApproved(deviceId) {
   if (deviceId === _deviceId) {
     localStorage.removeItem('dnd_awaiting_approval');
     _stageBtn.disabled = false;
-    _stageBtn.textContent = 'Stage';
+    _stageBtn.textContent = 'Send';
     if (_inputText.value.trim()) {
       _stageAction();  // auto-retry with cached text
     }
@@ -7995,12 +9094,15 @@ let _sidebarVisible = true;
 
 function _setSidebarVisible(visible) {
   _sidebarVisible = visible;
+  const right = document.getElementById('sidebar-right');
   if (visible) {
     _sidebar.classList.remove('hidden');
+    if (right) right.classList.remove('hidden');
     _textScroll.classList.remove('sidebar-hidden');
     _sidebarBtn.textContent = '◀ Hide';
   } else {
     _sidebar.classList.add('hidden');
+    if (right) right.classList.add('hidden');
     _textScroll.classList.add('sidebar-hidden');
     _sidebarBtn.textContent = '▶ Stats';
   }
@@ -8067,6 +9169,7 @@ function connect() {
 
     if (payload.stats) {
       updateStats(payload.stats);
+      _waitRender();
       try { _bmUpdate(payload.stats); } catch (err) { console.warn('[DnD] battle map', err); }
       if (payload.stats.players && payload.stats.players.length > 0) {
         _sidebarBtn.classList.add('visible');
@@ -8087,6 +9190,7 @@ function connect() {
       _renderQueueStatus(payload.queue_status);
     }
     if (payload.dm_processing) {
+      _waitDmPickedUp();
       _showProcessingIndicator();
       // Phone: confirm the DM actually picked up the move (not just that it queued).
       if (document.body.classList.contains('input-only')) {
@@ -8099,9 +9203,12 @@ function connect() {
         }, 8000);
       }
     }
-    if (payload.tts_available) { _ttsServerOk = true; _ttsRetryAt = 0; }
+    if (payload.voice) _voiceSet(payload.voice.on, payload.voice.reason);
+    if (payload.mic) { _micState = payload.mic; _micRender(); }
+    if (payload.tts_quota) _ttsQuotaNotice(Number(payload.tts_quota.retry_after) || 60);
     if (payload.awaiting !== undefined) {
       _awaitingNames = payload.awaiting;
+      _waitDmBusy = false; clearTimeout(_waitIdleTimer);   // the DM says who is up
       _renderStagedQueue(_stagedData);
     }
     if (payload.autorun_threshold !== undefined) {
@@ -8144,6 +9251,9 @@ function connect() {
       document.querySelectorAll('.sb-player').forEach(el => el.remove());
       const sbEl = document.getElementById('sidebar');
       if (sbEl) sbEl.classList.remove('has-data');
+      const sbRightEl = document.getElementById('sidebar-right');
+      if (sbRightEl) sbRightEl.classList.remove('has-data');
+      document.body.classList.remove('has-right-party');
       const turnSectionEl = document.getElementById('sb-turn-section');
       if (turnSectionEl) turnSectionEl.style.display = 'none';
       _sidebarBtn.classList.remove('visible');
@@ -8152,6 +9262,10 @@ function connect() {
     }
     if (payload.replay_batch) {
       renderReplayBatch(payload.replay_batch);
+      _rewindRefresh();
+    }
+    if (payload.rewind) {
+      _applyRewind(payload.rewind);
     }
     if (payload.replay) {
       renderReplay(payload.replay);  // legacy fallback
@@ -8172,6 +9286,7 @@ function connect() {
     if (payload.xp_award) {
       renderXpBlock(payload.xp_award);
     }
+    if (payload.text && !payload.player && !payload.action) _waitDmWrote();
     if (payload.text && !payload.inspiration_award && !payload.milestone_award && !payload.milestone_spend && !payload.xp_award) {
       if (payload.action) {
         renderActionBlock(payload.action, payload.text);
@@ -8531,13 +9646,271 @@ async function _loadCharacterSheet() {
       return;
     }
     const md = await res.text();
-    bodyEl.innerHTML = _renderMarkdown(md);
+    const sheet = _parsePhoneSheet(md);
+    if (sheet) {
+      _renderPhoneSheet(bodyEl, sheet, ch);
+    } else {
+      // Not laid out like the campaign template: show the file as it is.
+      bodyEl.classList.remove('ps');
+      bodyEl.innerHTML = _renderMarkdown(md);
+    }
     status.textContent = '';
   } catch (e) {
     status.textContent = `Network error — ${e.message || e}`;
     bodyEl.innerHTML = '';
   }
 }
+
+// ── Phone sheet: parse the character .md (templates/character-sheet.md) ──
+// Returns null when the file has none of the template's sections, so the
+// caller can fall back to plain markdown.
+function _psNum(s) {
+  const m = /([+\-−]?)\s*(\d+)/.exec(String(s || ''));
+  if (!m) return null;
+  return (m[1] === '-' || m[1] === '−' ? -1 : 1) * Number(m[2]);
+}
+function _psSigned(n) { return n == null ? '—' : (n >= 0 ? '+' : '−') + Math.abs(n); }
+function _psTable(body) {
+  const rows = [];
+  for (const line of String(body || '').split('\n')) {
+    const t = line.trim();
+    if (!t.startsWith('|')) { if (rows.length) break; continue; }
+    if (/^\|[\s:|-]+\|$/.test(t)) continue;                       // |---|---|
+    rows.push(t.replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
+  }
+  return rows;   // rows[0] is the header
+}
+function _psAfterTable(body) {
+  return String(body || '').split('\n').filter(l => !l.trim().startsWith('|')).join('\n').trim();
+}
+function _parsePhoneSheet(md) {
+  md = String(md || '').replace(/\r\n/g, '\n');
+  const sec = {};
+  let name = (/^#\s+(.+)$/m.exec(md) || [])[1] || '';
+  md.split(/^##\s+/m).slice(1).forEach(chunk => {
+    const nl = chunk.indexOf('\n');
+    const head = (nl < 0 ? chunk : chunk.slice(0, nl)).trim().toLowerCase();
+    sec[head.replace(/\s*\(.*\)\s*$/, '')] = nl < 0 ? '' : chunk.slice(nl + 1);
+  });
+  if (!sec['combat stats'] && !sec['ability scores']) return null;
+  const pick = (body, label) => {
+    const m = new RegExp('\\*\\*' + label + ':\\*\\*\\s*([^|\\n]*)', 'i').exec(body || '');
+    return m ? m[1].trim() : '';
+  };
+  const idn = sec['identity'] || '';
+  const cs = sec['combat stats'] || '';
+  const hpM = /\*\*HP:\*\*\s*(\d+)\s*\/\s*(\d+)/i.exec(cs);
+  const s = {
+    name: name.trim(),
+    race: pick(idn, 'Race').replace(/\s*\(.*?\)\s*/g, ' ').trim(),
+    cls: pick(idn, 'Class'), level: pick(idn, 'Level'),
+    hp: hpM ? { current: +hpM[1], max: +hpM[2] } : null,
+    temp: _psNum(pick(cs, 'Temp HP')) || 0,
+    ac: _psNum(pick(cs, 'AC')),
+    init: _psNum(pick(cs, 'Initiative')),
+    speed: pick(cs, 'Speed').replace(/\.$/, ''),
+    hitDice: pick(cs, 'Hit Dice'),
+    abil: {}, saves: {}, skills: [], attacks: [], slots: [],
+  };
+  const ab = _psTable(sec['ability scores']);
+  if (ab.length > 1) ab[0].forEach((h, i) => {
+    const m = /(\d+)\s*\(([^)]*)\)/.exec(ab[1][i] || '');
+    if (m) s.abil[h.toLowerCase()] = { score: +m[1], mod: _psNum(m[2]) };
+  });
+  const sv = _psTable(sec['saving throws']);
+  if (sv.length > 1) sv[0].forEach((h, i) => {
+    const c = sv[1][i] || '';
+    if (_psNum(c) != null) s.saves[h.toLowerCase()] = { bonus: _psNum(c), prof: c.includes('*') };
+  });
+  _psTable(sec['skills']).slice(1).forEach(r => {
+    if (!r[0] || _psNum(r[2]) == null) return;
+    s.skills.push({ name: r[0], ab: (r[1] || '').toUpperCase(), bonus: _psNum(r[2]), prof: /✓|yes|prof|expert|\bE\b/i.test(r[3] || '') });
+  });
+  s.skillsNote = _psAfterTable(sec['skills']);
+  _psTable(sec['attacks']).slice(1).forEach(r => {
+    if (!r[0]) return;
+    const dm = /(\d+)d(\d+)\s*([+\-−]\s*\d+)?/.exec(r[2] || '');
+    s.attacks.push({
+      name: r[0].replace(/\s*\((?:×|x)\d+\)\s*$/i, ''), bonus: _psNum(r[1]), damageText: r[2] || '', type: r[3] || '', notes: r[4] || '',
+      dmg: dm ? { spec: dm[1] + 'd' + dm[2], mod: dm[3] ? _psNum(dm[3]) : 0 } : null,
+    });
+  });
+  _psTable(sec['spell slots']).slice(1).forEach(r => {
+    const total = _psNum(r[1]);
+    if (r[0] && total) s.slots.push({ level: r[0], total, used: _psNum(r[2]) || 0 });
+  });
+  const spellMeta = _psAfterTable(sec['spell slots']);
+  const atkM = /spell attack\s*([+\-−]\s*\d+)/i.exec(spellMeta + ' ' + (sec['known spells / cantrips'] || ''));
+  s.spellAttack = atkM ? _psNum(atkM[1]) : null;
+  s.spellMeta = spellMeta;
+  s.spellsMd = (sec['known spells / cantrips'] || sec['known spells'] || sec['spells'] || '').trim();
+  s.featuresMd = (sec['features & traits'] || sec['features'] || '').trim();
+  s.inventoryMd = (sec['equipment & inventory'] || sec['inventory'] || sec['equipment'] || '').trim();
+  s.notesMd = (sec['backstory & notes'] || sec['notes'] || '').trim();
+  return s;
+}
+
+const _PS_ABILS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const _PS_ABIL_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+let _psActiveTab = 'actions';
+try { _psActiveTab = localStorage.getItem('dnd_ps_tab') || 'actions'; } catch (_) {}
+
+function _psRollBtn(text, roll, cls) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ps-roll' + (cls ? ' ' + cls : '');
+  b.textContent = text;
+  b.addEventListener('click', () => { if (typeof window._dpPrefill === 'function') window._dpPrefill(roll); });
+  return b;
+}
+
+function _renderPhoneSheet(bodyEl, s, ch) {
+  bodyEl.classList.add('ps');
+  bodyEl.innerHTML = '';
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const name = s.name || ch;
+
+  const head = el('div', 'ps-head');
+  head.append(el('div', 'ps-name', name),
+    el('div', 'ps-ident', [s.race, [s.cls, s.level].filter(Boolean).join(' ')].filter(Boolean).join(' · ')));
+  bodyEl.appendChild(head);
+
+  // Vitals. HP comes from the live party data when the DM has pushed it, so
+  // it moves with the fight; the file's value is the fallback.
+  const live = (typeof _playerData !== 'undefined' && (_playerData[name] || _playerData[ch])) || {};
+  const hp = (live.hp && live.hp.current != null) ? live.hp : s.hp;
+  const temp = (live.hp && live.hp.temp) || s.temp;
+  const vit = el('div', 'ps-vitals');
+  const hpBox = el('div', 'ps-box ps-hp');
+  if (hp && hp.max) {
+    const frac = Math.max(0, Math.min(1, hp.current / hp.max));
+    if (frac <= 0.25) hpBox.classList.add('low');
+    hpBox.append(el('span', 'ps-lbl', 'Hit points'), el('span', 'ps-val', `${hp.current} / ${hp.max}`));
+    if (temp) hpBox.append(el('span', 'ps-sub', `+${temp} temp`));
+    const bar = el('div', 'ps-hpbar'); const fill = el('i'); fill.style.width = Math.round(frac * 100) + '%';
+    bar.appendChild(fill); hpBox.appendChild(bar);
+  } else {
+    hpBox.append(el('span', 'ps-lbl', 'Hit points'), el('span', 'ps-val', '—'));
+  }
+  const acBox = el('div', 'ps-box');
+  acBox.append(el('span', 'ps-lbl', 'AC'), el('span', 'ps-val', s.ac != null ? String(s.ac) : '—'));
+  let initBox;
+  if (s.init != null) {
+    initBox = el('button', 'ps-box');
+    initBox.type = 'button';
+    initBox.addEventListener('click', () => window._dpPrefill && window._dpPrefill({ spec: '1d20', mod: s.init, label: 'Initiative' }));
+  } else initBox = el('div', 'ps-box');
+  initBox.append(el('span', 'ps-lbl', 'Init'), el('span', 'ps-val', _psSigned(s.init)));
+  const spBox = el('div', 'ps-box');
+  spBox.append(el('span', 'ps-lbl', 'Speed'), el('span', 'ps-val', (s.speed.match(/\d+/) || ['—'])[0]), el('span', 'ps-sub', /\d/.test(s.speed) ? 'ft' : ''));
+  vit.append(hpBox, acBox, initBox, spBox);
+  bodyEl.appendChild(vit);
+
+  // Abilities: tap the box for a check, the strip under it for a save.
+  if (Object.keys(s.abil).length) {
+    const row = el('div', 'ps-abils');
+    _PS_ABILS.forEach(k => {
+      const a = s.abil[k]; const sv = s.saves[k];
+      const col = el('div', 'ps-abil');
+      const box = el('button', 'ps-box'); box.type = 'button';
+      box.append(el('span', 'ps-lbl', k.toUpperCase()), el('span', 'ps-val', a ? _psSigned(a.mod) : '—'), el('span', 'ps-sub', a ? String(a.score) : ''));
+      if (a) box.addEventListener('click', () => window._dpPrefill && window._dpPrefill({ spec: '1d20', mod: a.mod, label: _PS_ABIL_NAMES[k] + ' check' }));
+      col.appendChild(box);
+      if (sv) {
+        const save = el('button', 'ps-box ps-save' + (sv.prof ? ' prof' : ''), 'Save ' + _psSigned(sv.bonus)); save.type = 'button';
+        save.addEventListener('click', () => window._dpPrefill && window._dpPrefill({ spec: '1d20', mod: sv.bonus, label: _PS_ABIL_NAMES[k] + ' save' }));
+        col.appendChild(save);
+      }
+      row.appendChild(col);
+    });
+    bodyEl.appendChild(row);
+  }
+
+  // Tabs
+  const tabs = [
+    ['actions', 'Actions'], ['skills', 'Skills'], ['spells', 'Spells'],
+    ['inventory', 'Inventory'], ['features', 'Features'], ['notes', 'Notes'],
+  ];
+  const bar = el('div', 'ps-tabs');
+  const panes = {};
+  tabs.forEach(([id, label]) => {
+    const b = el('button', 'ps-tab', label); b.type = 'button'; b.dataset.ps = id;
+    b.addEventListener('click', () => {
+      _psActiveTab = id;
+      try { localStorage.setItem('dnd_ps_tab', id); } catch (_) {}
+      bar.querySelectorAll('.ps-tab').forEach(x => x.classList.toggle('active', x === b));
+      Object.entries(panes).forEach(([k, p]) => p.classList.toggle('active', k === id));
+    });
+    bar.appendChild(b);
+    panes[id] = el('div', 'ps-pane');
+  });
+  bodyEl.appendChild(bar);
+  const md = (txt, emptyText) => {
+    const d = el('div', 'ps-md');
+    if (txt) d.innerHTML = _renderMarkdown(txt); else d.appendChild(el('div', 'ps-empty', emptyText));
+    return d;
+  };
+
+  // Actions: attack (to hit) and damage buttons per weapon
+  if (s.attacks.length) {
+    s.attacks.forEach(a => {
+      const row = el('div', 'ps-row');
+      const main = el('div', 'ps-main', a.name);
+      const note = [a.damageText && a.type ? a.damageText + ' ' + a.type.toLowerCase() : a.damageText, a.notes].filter(Boolean).join(' · ');
+      if (note) main.appendChild(el('span', 'ps-note', note));
+      row.appendChild(main);
+      if (a.bonus != null) row.appendChild(_psRollBtn(_psSigned(a.bonus), { spec: '1d20', mod: a.bonus, label: a.name + ' attack' }));
+      if (a.dmg) row.appendChild(_psRollBtn(a.dmg.spec.replace(/^1d/, 'd') + (a.dmg.mod ? _psSigned(a.dmg.mod) : ''), { spec: a.dmg.spec, mod: a.dmg.mod, label: a.name + ' damage' }, 'dmg'));
+      panes.actions.appendChild(row);
+    });
+  } else {
+    panes.actions.appendChild(el('div', 'ps-empty', 'No attacks on the sheet.'));
+  }
+  if (s.spellAttack != null) {
+    const row = el('div', 'ps-row');
+    row.append(el('div', 'ps-main', 'Spell attack'), _psRollBtn(_psSigned(s.spellAttack), { spec: '1d20', mod: s.spellAttack, label: 'Spell attack' }));
+    panes.actions.appendChild(row);
+  }
+
+  // Skills
+  if (s.skills.length) {
+    s.skills.forEach(k => {
+      const row = el('div', 'ps-row');
+      row.append(el('span', 'ps-prof' + (k.prof ? ' on' : '')), el('span', 'ps-ab', k.ab), el('div', 'ps-main', k.name),
+        _psRollBtn(_psSigned(k.bonus), { spec: '1d20', mod: k.bonus, label: k.name }));
+      panes.skills.appendChild(row);
+    });
+    if (s.skillsNote) panes.skills.appendChild(md(s.skillsNote));
+  } else panes.skills.appendChild(el('div', 'ps-empty', 'No skills on the sheet.'));
+
+  // Spells: slot pips (live from the party data when pushed), then the list
+  const liveSlots = live.spell_slots && Object.keys(live.spell_slots).length ? live.spell_slots : null;
+  const slots = liveSlots
+    ? Object.entries(liveSlots).filter(([, v]) => (v.max || 0) > 0).sort(([a], [b]) => +a - +b)
+        .map(([lvl, v]) => ({ level: _ordinal(+lvl), total: v.max, used: v.used || 0 }))
+    : s.slots;
+  if (slots.length) {
+    const wrap = el('div', 'ps-slots');
+    slots.forEach(sl => {
+      const g = el('span', '', sl.level + ' ');
+      for (let i = 0; i < sl.total; i++) g.appendChild(el('span', 'ps-pip' + (i < sl.total - sl.used ? ' full' : '')));
+      wrap.appendChild(g);
+    });
+    panes.spells.appendChild(wrap);
+  }
+  if (s.spellMeta) panes.spells.appendChild(el('div', 'ps-meta', s.spellMeta.replace(/[*_]/g, '')));
+  panes.spells.appendChild(md(s.spellsMd, 'No spells.'));
+
+  panes.inventory.appendChild(md(s.inventoryMd, 'Nothing listed.'));
+  panes.features.appendChild(md(s.featuresMd, 'No features listed.'));
+  panes.notes.appendChild(md(s.notesMd, 'No notes.'));
+  if (s.hitDice) panes.notes.insertBefore(el('div', 'ps-meta', 'Hit dice: ' + s.hitDice), panes.notes.firstChild);
+
+  Object.values(panes).forEach(p => bodyEl.appendChild(p));
+  const start = panes[_psActiveTab] ? _psActiveTab : 'actions';
+  bar.querySelector(`.ps-tab[data-ps="${start}"]`).click();
+}
+function _ordinal(n) { return n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'); }
 
 // Minimal markdown → HTML for character sheets. Supports the subset used in
 // the campaign template: # ## ### headers, **bold**, *italic*, - bullet lists,
@@ -8709,14 +10082,15 @@ function _initDicePad() {
     if (hint) hint.style.opacity = isD20 ? '1' : '0.4';
   }
 
+  function _pickDie(btn) {
+    document.querySelectorAll('#dp-die-row .dp-die').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    spec = btn.dataset.spec;
+    if (!reel.classList.contains('spinning')) reel.textContent = spec.replace('1d', 'd');
+    _syncAdvAvailability();
+  }
   document.querySelectorAll('#dp-die-row .dp-die').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('#dp-die-row .dp-die').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      spec = btn.dataset.spec;
-      if (!reel.classList.contains('spinning')) reel.textContent = spec.replace('1d', 'd');
-      _syncAdvAvailability();
-    });
+    btn.addEventListener('click', () => _pickDie(btn));
   });
   _syncAdvAvailability();
   document.querySelectorAll('.dp-adv').forEach(btn => {
@@ -8946,6 +10320,46 @@ function _initDicePad() {
     }
   }
   window._onDiceRequest = _applyDiceRequest;
+
+  // Sheet → Roll tab: a tap on an attack, check or save fills in the die,
+  // bonus and label and opens the Roll tab, where the player rolls (or types
+  // a real die). A roll the DM asked for and is still waiting on comes first.
+  // After that roll the pad stays locked against stray taps; a deliberate tap
+  // on the sheet is a new free roll, so it lifts that lock.
+  window._dpPrefill = function (o) {
+    if (_activeRequestId) {
+      if (typeof _showToast === 'function') _showToast('Roll what the DM asked for first', 3000);
+      _setActiveTab('roll');
+      return;
+    }
+    if (_locked) _setLocked(false);
+    const s = String((o && o.spec) || '1d20').toLowerCase();
+    if (!/^\d{1,2}d\d{1,3}$/.test(s)) return;
+    let btn = document.querySelector(`#dp-die-row .dp-die[data-spec="${s}"]`);
+    if (!btn) {
+      // A die the pad has no button for (2d8, 3d6…): add one for this roll.
+      document.querySelectorAll('#dp-die-row .dp-die-extra').forEach(b => b.remove());
+      btn = document.createElement('button');
+      btn.className = 'dp-die dp-die-extra';
+      btn.dataset.spec = s;
+      btn.textContent = s.replace(/^1d/, 'd');
+      btn.addEventListener('click', () => _pickDie(btn));
+      document.getElementById('dp-die-row').appendChild(btn);
+    }
+    _pickDie(btn);
+    const normal = document.querySelector('.dp-adv[data-adv="normal"]');
+    if (normal && !normal.classList.contains('active')) normal.click();
+    mod = Math.max(-30, Math.min(30, Number(o && o.mod) || 0));
+    modVal.textContent = (mod >= 0 ? '+' : '') + mod;
+    labelEl.value = String((o && o.label) || '').slice(0, 60);
+    if (physIn) physIn.value = '';
+    document.getElementById('dp-result-line').textContent = '';
+    rollBtn.disabled = false;
+    if (physSend) physSend.disabled = false;
+    rollBtn.classList.remove('rolled');
+    rollBtn.classList.add('pulse');
+    _setActiveTab('roll');
+  };
 
   // DM cancelled the active prescribed roll (e.g. via DELETE /dice-request/<id>).
   // Server broadcasts {dice_request_cancelled: <request_id>}. If it matches

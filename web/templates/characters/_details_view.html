@@ -1,0 +1,15 @@
+<aside id="details-view" class="details-view" aria-labelledby="dv-title"{% if dv_hidden %} hidden{% endif %}>
+  <div class="dv-head">
+    <div class="dv-heading">
+      <p class="dv-kicker" id="dv-kicker"></p>
+      <h2 class="dv-title" id="dv-title" tabindex="-1">{{ dv_title|default('Details') }}</h2>
+    </div>
+    <button type="button" class="dv-close btn-secondary">Close</button>
+  </div>
+  <div class="dv-browse" role="group" aria-label="Other options" hidden></div>
+  <div class="dv-body">{% if dv_intro %}<p class="dv-note">{{ dv_intro }}</p>{% endif %}</div>
+  <div class="dv-foot">
+    <button type="button" class="dv-choose btn-primary" hidden>Choose</button>
+    <p class="srd-attr">{{ srd_line }} <a href="https://creativecommons.org/licenses/by/4.0/legalcode" rel="license noopener" target="_blank">License</a></p>
+  </div>
+</aside>

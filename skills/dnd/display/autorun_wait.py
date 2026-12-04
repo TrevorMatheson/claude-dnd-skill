@@ -88,10 +88,34 @@ if content:
             ctx = ssl.create_default_context()
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE
-        req = urllib.request.Request((os.environ.get("DND_DISPLAY_URL", "").strip().rstrip("/") or f"{scheme}://localhost:5001") + "/queue/consumed",
+        req = urllib.request.Request((os.environ.get("DND_DISPLAY_URL", "").strip().rstrip("/") or f"{scheme}://127.0.0.1:5001") + "/queue/consumed",
                                      data=b"", method="POST",
                                      headers={"X-DND-Token": token})
         urllib.request.urlopen(req, timeout=1, context=ctx)
+    except Exception:
+        pass
+
+if content:
+    try:
+        sys.path.insert(0, DISPLAY_DIR)
+        import rewind
+        note = rewind.take_note(RT)
+        if note:
+            content = note + "\n" + content
+    except Exception:
+        pass
+    try:
+        import sheet_notes          # players' hand edits (phone sheet D9)
+        lines = sheet_notes.take_lines(RT)
+        if lines:
+            content = "\n".join(lines) + "\n" + content
+    except Exception:
+        pass
+    try:
+        import host_notes           # private notes from the site (web app S13)
+        lines = host_notes.take_lines(RT)
+        if lines:
+            content = "\n".join(lines) + "\n" + content
     except Exception:
         pass
 

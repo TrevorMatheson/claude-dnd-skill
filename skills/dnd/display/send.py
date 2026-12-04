@@ -76,8 +76,8 @@ if _DISPLAY_DIR not in sys.path:
 from runtime_paths import rt          # writable runtime dir (update-safe)
 _SCHEME_FILE = os.path.join(_DISPLAY_DIR, ".scheme")   # launch marker → code dir
 _SCHEME = open(_SCHEME_FILE, encoding="utf-8").read().strip() if os.path.exists(_SCHEME_FILE) else "http"
-BASE_URL    = (os.environ.get("DND_DISPLAY_URL", "").strip().rstrip("/")
-               or f"{_SCHEME}://localhost:5001")
+from display_url import base_url as _base_url, display_up as _display_up
+BASE_URL    = _base_url()      # 127.0.0.1, not localhost: see display_url.py
 FLASK_URL   = f"{BASE_URL}/chunk"
 STATS_URL   = f"{BASE_URL}/stats"
 HEALTH_URL  = f"{BASE_URL}/health"
@@ -130,6 +130,10 @@ def _post(url: str, data: bytes, token: str) -> bool:
     attempts = RETRIES + 1
     last_err: "Exception | None" = None
     label = _endpoint_label(url)
+    if not _display_up(url):
+        # Nothing listening: say so now instead of after ~2 s per attempt.
+        _SEND_LOG.append({"endpoint": label, "ok": False, "reason": "display offline", "size": len(data)})
+        return False
     for i in range(attempts):
         try:
             resp = urllib.request.urlopen(req, timeout=TIMEOUT, context=_SSL_CTX)
@@ -431,13 +435,22 @@ def _print_dice_results(request_id: str, st: dict, as_json: bool) -> None:
         print(" ".join(bits), flush=True)
 
 
+# Claude Code stops a command after at most 10 minutes; the wait ends a minute
+# before that so it can report what it has instead of being killed silently.
+DEFAULT_WAIT = 540
+
+
 def dice_request(chars, spec="1d20", modifier=0, advantage="normal", label=None, dc=None,
-                 wait=False, wait_timeout=600, as_json=False) -> int:
+                 wait=False, wait_timeout=DEFAULT_WAIT, as_json=False) -> int:
     """POST a dice request to the phones / on-screen roller; optionally wait.
 
     Prints the request id first (callers correlate on it), then, with `wait`,
     one line per roll (or JSON). Returns 0, 1 on a failed POST, 2 on timeout.
     """
+    if not _display_up(DICE_REQ_URL):
+        print("send.py: dice-request failed: display offline — call for the roll out loud",
+              file=sys.stderr)
+        return 1
     body = {"characters": chars, "spec": spec, "modifier": modifier, "advantage": advantage}
     if label:
         body["label"] = label
@@ -493,8 +506,20 @@ def dice_request(chars, spec="1d20", modifier=0, advantage="normal", label=None,
             print(f"send.py: still waiting on: {', '.join(remaining)}", file=sys.stderr)
             last_pending = list(remaining)
         time.sleep(0.5)
+    # Give up, but hand over what did arrive (and tell the display so those
+    # rolls are not delivered a second time through the inbox).
+    try:
+        sreq = urllib.request.Request(status_url + "?delivered=1", headers=poll_headers, method="GET")
+        st = json.loads(urllib.request.urlopen(sreq, timeout=TIMEOUT, context=_SSL_CTX)
+                        .read().decode("utf-8") or "{}")
+        if st.get("results"):
+            _print_dice_results(request_id, st, as_json)
+    except Exception:
+        pass
     print(f"send.py: timeout after {wait_timeout}s — still pending: "
-          f"{', '.join(last_pending)}", file=sys.stderr)
+          f"{', '.join(last_pending)}. Their rolls are not lost: when they roll, the result "
+          f"arrives as a '[Name]: rolled …' line from autorun_wait.py / check_input.py.",
+          file=sys.stderr)
     return 2
 
 
@@ -508,22 +533,47 @@ def dice_request(chars, spec="1d20", modifier=0, advantage="normal", label=None,
 #      {"action": "Havoc", "text": "Havoc swings at the rat."},
 #      {"dice": true, "text": "Havoc: 2d20 adv [7, 16] +5 = 21 vs AC 12 — HIT"},
 #      {"text": "The blade bites ..."},                        # narration
-#      {"npc": "Mira", "text": "Behind you!", "voice": "Kore"},
+#      {"text": "The rat scurries behind the crates.",        # battle map effects ride
+#       "moves": [{"name": "Giant Rat", "x": 8, "y": 1, "hp": "3/7"}],   # the block that
+#       "area": {"shape": "sphere", "size": 20, "at": [8, 3], "label": "Fireball"},
+#       "attack": {"from": "Havoc", "to": "Giant Rat", "kind": "melee", "hit": true}},
+#      {"npc": "Mira", "text": "Behind you!"},   # read in Mira's own voice (npcs.md)
 #      {"tutor": true, "text": "Advantage: roll two d20s, keep the higher."},
 #      {"xp_award": {"names": ["Havoc"], "xp": 25, "reason": "rat"}},
 #      {"inspiration_award": "Anony", "reason": "great line"}],
 #    "stats": {"players": [{"name": "Havoc", "hp": {"current": 9, "max": 12}}]},
 #    "turn": "Anony", "round": 2,          # turn pointer (turn_order.current)
 #    "awaiting": ["Anony"],                # whose Send completes the turn ("party" = all)
-#    "moves": [{"name": "Giant Rat", "x": 4, "y": 6, "hp": "3/7"}],  # battle map (combat.py map):
-#                                          # checked against walls and speed before anything is sent
+#    "moves": [...],                       # turn-level moves: treated as the first block's
+#    "changes": [{"name": "Havoc", "damage": 7},       # resources, as differences:
+#                {"name": "Anony", "slot": 1, "delta": -1}],   # applied to the character
+#                                          # files by the display (see sheet.py); checked
+#                                          # before anything is sent, applied last
 #    "dice_request": {"character": "Anony", "spec": "1d20", "modifier": 3,
 #                     "label": "Dex save", "dc": 13, "wait": true}}
 #
 # A block may also be written {"type": "npc", "name": "Mira", "text": "..."}.
-# Block order is display order. Stats, turn pointer, awaiting and moves go in
-# one /stats post after the blocks, so the sidebar changes as the narration
-# lands; the dice request (if any) is last.
+# Block order is display order. Stats, turn pointer, awaiting and the final
+# battle map go in one /stats post after the blocks, so the sidebar changes as
+# the narration lands; the dice request (if any) is last.
+#
+# Battle map effects (any text block; spec D12-D15): "moves" (each
+# {"name","x","y","dash"?,"force"?,"turn"?,"hp"?}), "area" ({"shape":
+# sphere|cylinder|cube|cone|line, "size": 5-150 ft, "at": [x,y] or "from":
+# token|[x,y] with "to", "width"?, "label"?}) and "attack"/"attacks" ({"from",
+# "to", "kind": melee|ranged|spell, "hit": true|false}). Every move is checked
+# in block order (walls, speed, occupied squares) and every area and attack is
+# validated before anything is sent: one bad effect rejects the whole turn.
+# The TV plays each block's effects when that block starts (its first chunk
+# carries them as "map_fx"); hidden tokens never appear in them.
+#
+# A turn may also name the place the party has reached (scene backgrounds
+# spec D5): "location": {"name": "The Flooded Crypt",
+#                        "look": "a half-submerged stone hall, pillars in black water"}
+# The name is how the picture is found again on a return (keep it the same);
+# the look is what the party sees, never the people in it. It rides the same
+# /stats post as "place". "location": null clears the place. Add
+# "renew": true to have a made picture made again (after a fire, say).
 
 _BLOCK_TYPES = ("narration", "action", "player", "npc", "dice", "tutor")
 
@@ -547,11 +597,16 @@ def _load_turn(src: str) -> dict:
     return turn
 
 
+_EFFECT_KEYS = ("moves", "area", "attack", "attacks")
+_ATTACK_KINDS = ("melee", "ranged", "spell")
+
+
 def _turn_block_payloads(block: dict) -> list:
-    """Chunk payloads for one turn block, in order. Raises ValueError."""
+    """Chunk payloads for one turn block, in order. Raises ValueError.
+    Battle-map effect keys are left out here (_apply_turn_effects)."""
     if not isinstance(block, dict):
         raise ValueError(f"block is not an object: {block!r}")
-    b = dict(block)
+    b = {k: v for k, v in block.items() if k not in _EFFECT_KEYS}
     kind = b.pop("type", None)
     if kind is not None:
         if kind not in _BLOCK_TYPES + ("xp_award", "inspiration_award", "milestone_award"):
@@ -601,17 +656,87 @@ def _turn_stats(turn: dict) -> "dict | None":
         stats["turn_order"] = to
     if "awaiting" in turn:
         stats["awaiting"] = turn["awaiting"]
+    if "location" in turn:
+        stats["place"] = _turn_location(turn)
     return stats or None
 
 
-def _apply_turn_moves(turn: dict) -> "dict | None":
-    """Apply a turn's token moves to the campaign's battle map (validated by
-    battlemap.py: walls, speed, occupied squares) and return the display map
-    payload. Raises ValueError naming the move that failed; nothing is saved
-    then. Each move: {"name", "x", "y", "dash"?, "force"?, "turn"?: true}."""
-    moves = turn.get("moves")
-    if not moves:
+_LOCATION_NAME_MAX = 80
+_LOCATION_LOOK_MAX = 400
+
+
+def _turn_location(turn: dict) -> "dict | None":
+    """The turn's place as {"name", "look"}, or None for "location": null.
+    Raises ValueError for any other shape (scene backgrounds spec D5)."""
+    loc = turn.get("location")
+    if loc is None:
         return None
+    if not isinstance(loc, dict):
+        raise ValueError(f"location must be an object or null, not {type(loc).__name__}")
+    unknown = set(loc) - {"name", "look", "renew"}
+    if unknown:
+        raise ValueError(f"location has unknown keys: {', '.join(sorted(unknown))}")
+    name, look = loc.get("name"), loc.get("look", "")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("location needs a name (text)")
+    if not any(ch.isalnum() for ch in name):
+        # The server finds the picture by a file-safe form of the name; one
+        # with no letters or digits has none and would be silently ignored.
+        raise ValueError("location name needs at least one letter or digit")
+    if len(name) > _LOCATION_NAME_MAX:
+        raise ValueError(f"location name is over {_LOCATION_NAME_MAX} characters")
+    if not isinstance(look, str):
+        raise ValueError("location look must be text")
+    if len(look) > _LOCATION_LOOK_MAX:
+        raise ValueError(f"location look is over {_LOCATION_LOOK_MAX} characters")
+    out = {"name": name.strip(), "look": look.strip()}
+    if "renew" in loc:
+        if not isinstance(loc["renew"], bool):
+            raise ValueError("location renew must be true or false")
+        if loc["renew"]:
+            out["renew"] = True
+    return out
+
+
+def _block_effects(block) -> dict:
+    """The battle-map effect keys of one block (empty when none)."""
+    if not isinstance(block, dict):
+        return {}
+    return {k: block[k] for k in _EFFECT_KEYS if k in block}
+
+
+def _is_award_block(block: dict) -> bool:
+    return bool(block.get("xp_award") or block.get("inspiration_award") or block.get("milestone_award")
+                or block.get("type") in ("xp_award", "inspiration_award", "milestone_award"))
+
+
+def _apply_turn_effects(turn: dict, blocks: list) -> "tuple":
+    """Apply a turn's battle-map effects block by block and return
+    (map payload | None, [map_fx | None per block]).
+
+    Moves are checked in block order by battlemap.py (walls, speed, occupied
+    squares), areas and attacks are validated; any failure raises ValueError
+    naming it, and nothing is saved then. A turn-level "moves" belongs to the
+    first block. Hidden tokens are left out of map_fx: their moves are not
+    shown, an attack from one loses its "from", an attack on one is dropped."""
+    per_block = [_block_effects(b) for b in blocks]
+    for i, (b, fx) in enumerate(zip(blocks, per_block)):
+        if fx and _is_award_block(b):
+            raise ValueError(f"block {i + 1}: battle-map effects ({', '.join(fx)}) go on a text block, "
+                             f"not an award")
+    if turn.get("moves"):
+        if not per_block:
+            per_block = [{}]
+        # A turn-level "moves" belongs to the first block that tells the
+        # story (an award block can't carry effects).
+        i0 = next((i for i, b in enumerate(blocks) if isinstance(b, dict) and not _is_award_block(b)), 0)
+        first = dict(per_block[i0])
+        tm = turn["moves"] if isinstance(turn["moves"], list) else [turn["moves"]]
+        bm_ = first.get("moves") or []
+        first["moves"] = list(tm) + (list(bm_) if isinstance(bm_, list) else [bm_])
+        per_block[i0] = first
+    if not any(per_block):
+        return None, [None] * len(blocks)
     _scripts = os.path.join(_DISPLAY_DIR, os.pardir, "scripts")
     if _scripts not in sys.path:
         sys.path.insert(0, _scripts)
@@ -624,49 +749,254 @@ def _apply_turn_moves(turn: dict) -> "dict | None":
         except OSError:
             camp = ""
     if not camp:
-        raise ValueError("moves need a campaign: add \"campaign\" to the turn or load one first")
+        raise ValueError("battle-map effects need a campaign: add \"campaign\" to the turn or load one first")
     cdir = find_campaign(camp)
+    # A fight with no battle map: attacks and spell areas only decorate the
+    # map, so they are dropped and the turn goes ahead; moves still need one.
+    if not bm.map_path(cdir).exists() and not any(fx.get("moves") for fx in per_block if fx):
+        return None, [None] * len(blocks)
+    out = []
+    where = "the map"
     try:
         m = bm.load(cdir)
-        for mv in moves:
-            if mv.get("turn"):
-                bm.start_turn(m, mv["name"])
-            if "x" in mv and "y" in mv:
-                bm.move(m, mv["name"], int(mv["x"]), int(mv["y"]),
-                        dash=bool(mv.get("dash")), force=bool(mv.get("force")))
-            if "hp" in mv:
-                hp = [int(v) for v in str(mv["hp"]).split("/")]
-                bm.set_hp(m, mv["name"], hp[0], hp[1] if len(hp) > 1 else None)
-    except (bm.MapError, KeyError, TypeError) as exc:
-        raise ValueError(f"move refused: {exc}")
+        for i, fx in enumerate(per_block):
+            where = f"block {i + 1}"
+            if not fx:
+                out.append(None)
+                continue
+            shown = {}
+            moves = fx.get("moves") or []
+            if not isinstance(moves, list):
+                moves = [moves]
+            fx_moves = []
+            for mv in moves:
+                if not isinstance(mv, dict) or not mv.get("name"):
+                    raise ValueError(f"{where}: a move needs a name: {mv!r}")
+                n, t = bm.token(m, str(mv["name"]))
+                if mv.get("turn"):
+                    bm.start_turn(m, n)
+                entry = {"name": n}
+                if "x" in mv or "y" in mv:
+                    r = bm.move(m, n, int(mv["x"]), int(mv["y"]),
+                                dash=bool(mv.get("dash")), force=bool(mv.get("force")))
+                    entry["path"] = [list(p) for p in r["path"]][:60]
+                if "hp" in mv:
+                    hp = [int(v) for v in str(mv["hp"]).split("/")]
+                    bm.set_hp(m, n, hp[0], hp[1] if len(hp) > 1 else None)
+                    if t.get("kind") != "pc":
+                        st = bm.hp_state(*t["hp"])
+                        if st:
+                            entry["hp_state"] = st
+                entry["x"], entry["y"] = t["x"], t["y"]
+                if not t.get("hidden"):
+                    fx_moves.append(entry)
+            if fx_moves:
+                shown["moves"] = fx_moves
+            if "area" in fx:
+                area = fx["area"]
+                squares = bm.area_squares(m, area)
+                a = {"shape": area["shape"], "squares": squares}
+                if area.get("label"):
+                    a["label"] = str(area["label"])[:40]
+                shown["area"] = a
+            attacks = []
+            if "attack" in fx:
+                attacks.append(fx["attack"])
+            if "attacks" in fx:
+                if not isinstance(fx["attacks"], list):
+                    raise ValueError(f"{where}: \"attacks\" is a list of attacks")
+                attacks.extend(fx["attacks"])
+            fx_attacks = []
+            for at in attacks:
+                if not isinstance(at, dict):
+                    raise ValueError(f"{where}: an attack is an object, not {at!r}")
+                if at.get("kind") not in _ATTACK_KINDS:
+                    raise ValueError(f"{where}: attack kind is one of {', '.join(_ATTACK_KINDS)}, "
+                                     f"not {at.get('kind')!r}")
+                if not isinstance(at.get("hit"), bool):
+                    raise ValueError(f"{where}: attack \"hit\" must be true or false, not {at.get('hit')!r}")
+                if not at.get("from") or not at.get("to"):
+                    raise ValueError(f"{where}: an attack needs \"from\" and \"to\" token names")
+                an, a_t = bm.token(m, str(at["from"]))
+                tn, t_t = bm.token(m, str(at["to"]))
+                if t_t.get("hidden"):
+                    continue
+                e = {"to": tn, "kind": at["kind"], "hit": at["hit"]}
+                if not a_t.get("hidden"):
+                    e = {"from": an, **e}
+                fx_attacks.append(e)
+            if fx_attacks:
+                shown["attacks"] = fx_attacks
+            out.append(shown or None)
+    except (bm.MapError, KeyError, TypeError, ValueError) as exc:
+        if isinstance(exc, ValueError) and not isinstance(exc, bm.MapError) and str(exc).startswith("block "):
+            raise
+        raise ValueError(f"battle-map effect refused ({where}): {exc}")
     bm.save(cdir, m)
-    return bm.display_payload(m)
+    try:
+        import combat
+        conds = combat.tracker_conditions(cdir)
+    except Exception:
+        conds = None
+    out += [None] * (len(blocks) - len(out))
+    return bm.display_payload(m, conditions=conds), out[:len(blocks)] if blocks else out
+
+
+# ── Resource changes in a turn (phone sheet spec D6, D10) ─────────────────────
+# "changes": [{"name": "Havoc", "damage": 7}, {"name": "Mira", "slot": 1, "delta": -1}, ...]
+# Each entry is a difference for one character and one resource (see
+# sheet.py). The display applies them to the character files and every
+# screen updates from the file. They are checked (shape, then a dry run on the
+# display) before anything in the turn is sent, and applied last.
+
+def _turn_changes(turn: dict) -> "dict[str, list]":
+    """{name: [entries]} in the order given; raises ValueError on a bad entry."""
+    raw = turn.get("changes")
+    if raw is None:
+        return {}
+    if not isinstance(raw, list):
+        raise ValueError('"changes" must be a list')
+    import sheet as _sheet
+    by_name: "dict[str, list]" = {}
+    for i, e in enumerate(raw, 1):
+        if not isinstance(e, dict) or not str(e.get("name") or "").strip():
+            raise ValueError(f"change {i} needs a character name")
+        try:
+            _sheet.validate(e, _sheet.DM_FIELDS)
+        except _sheet.ChangeError as exc:
+            raise ValueError(f"change {i} ({e.get('name')}): {exc}")
+        by_name.setdefault(str(e["name"]).strip(), []).append(e)
+    return by_name
+
+
+def _post_json(url: str, body: dict, token: str) -> "tuple[int, dict]":
+    """POST JSON and return (status, body). 0 = display offline/unreachable.
+    One retry on a dropped connection; the body's op id makes that safe."""
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["X-DND-Token"] = token
+    data = json.dumps(body).encode("utf-8")
+    if not _display_up(url):
+        return 0, {"reason": "display offline"}
+    for i in range(RETRIES + 1):
+        req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+        try:
+            resp = urllib.request.urlopen(req, timeout=TIMEOUT, context=_SSL_CTX)
+            return getattr(resp, "status", 200), json.loads(resp.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            try:
+                return e.code, json.loads(e.read() or b"{}")
+            except Exception:
+                return e.code, {}
+        except Exception as e:
+            if i == RETRIES:
+                return 0, {"reason": str(getattr(e, "reason", e))}
+            time.sleep(0.5)
+    return 0, {}
+
+
+def _change_url(name: str) -> str:
+    from urllib.parse import quote
+    return f"{BASE_URL}/sheet/{quote(name, safe='')}/change"
+
+
+def _describe(e: dict) -> str:
+    keys = [k for k in e if k != "name"]
+    return f"{e.get('name')} " + " ".join(f"{k} {json.dumps(e[k], ensure_ascii=False)}" for k in keys)
+
+
+def _dry_run_changes(by_name: dict, token: str) -> "str | None":
+    """None when every change would apply (or the display is offline);
+    otherwise the reason, and nothing in the turn is sent."""
+    for name, entries in by_name.items():
+        status, body = _post_json(_change_url(name), {"source": "dm", "dry_run": True,
+                                                      "changes": entries}, token)
+        if status == 0:
+            return None
+        if status != 200 or not body.get("ok"):
+            return f"{name}: {body.get('reason') or f'HTTP {status}'}"
+    return None
+
+
+def _result_line(name: str, r: dict) -> str:
+    f, b, a = r.get("field"), r.get("before"), r.get("after")
+    label = {"hp": "HP", "temp_hp": "temp HP", "hit_dice": "hit dice left",
+             "slot": f"level-{r.get('level')} slots left", "item": str(r.get("item")),
+             "condition": str(r.get("condition")), "death_saves": f"death save {r.get('kind')}",
+             "note": "note"}.get(f, f)
+    return f"{name}: {label} {b}→{a}"
+
+
+def _apply_changes(by_name: dict, token: str) -> int:
+    """Apply the changes for real (last in the turn). Returns an exit code."""
+    import uuid
+    code = 0
+    for name, entries in by_name.items():
+        op = f"turn-{uuid.uuid4().hex}"
+        status, body = _post_json(_change_url(name), {"source": "dm", "op": op,
+                                                      "changes": entries}, token)
+        if status == 0:
+            for e in entries:
+                print(f"send.py: NOT APPLIED (display offline): {_describe(e)} "
+                      f"— apply it to the character file by hand", file=sys.stderr)
+            continue
+        if body.get("pending"):
+            # Our own retry met the first attempt still running: it is being
+            # applied once. Don't resend it.
+            print(f"send.py: changes for {name} are being applied (slow display) — "
+                  f"check the sheet before sending them again", file=sys.stderr)
+            continue
+        if status != 200 or not body.get("ok"):
+            print(f"send.py: changes for {name} refused: {body.get('reason') or f'HTTP {status}'}",
+                  file=sys.stderr)
+            code = 3
+            continue
+        for r in body.get("results") or []:
+            print(f"send.py: {_result_line(name, r)}", file=sys.stderr)
+    return code
 
 
 def send_turn(turn: dict, as_json: bool = False) -> int:
     """Send a whole DM turn in order. Returns a process exit code."""
     unknown = set(turn) - {"blocks", "stats", "turn", "round", "awaiting", "moves", "dice_request",
-                           "campaign"}
+                           "campaign", "location", "changes"}
     if unknown:
         print(f"send.py: --turn has unknown keys: {', '.join(sorted(unknown))}", file=sys.stderr)
         return 2
+    blocks = turn.get("blocks") or []
     try:
-        payloads = [p for blk in (turn.get("blocks") or []) for p in _turn_block_payloads(blk)]
+        per_block = [_turn_block_payloads(blk) for blk in blocks]
+        _turn_location(turn)
     except ValueError as exc:
         print(f"send.py: --turn: {exc}", file=sys.stderr)
         return 2
+    payloads = [p for ps in per_block for p in ps]
     for p in payloads:
         issues = _validate_payload(p, "chunk")
         if issues:
             print(f"send.py: --turn block invalid: {'; '.join(issues)}", file=sys.stderr)
             return 2
     try:
-        map_payload = _apply_turn_moves(turn)
+        changes = _turn_changes(turn)
     except ValueError as exc:
         print(f"send.py: --turn: {exc} — nothing was sent", file=sys.stderr)
         return 2
-
     token = _read_token()
+    refused = _dry_run_changes(changes, token) if changes else None
+    if refused:
+        print(f"send.py: --turn: change refused: {refused} — nothing was sent", file=sys.stderr)
+        return 2
+    try:
+        map_payload, fx = _apply_turn_effects(turn, blocks)
+    except ValueError as exc:
+        print(f"send.py: --turn: {exc} — nothing was sent", file=sys.stderr)
+        return 2
+    # Each block's effects ride its first chunk, so the TV plays them when
+    # that block starts (D12).
+    for ps, f in zip(per_block, fx):
+        if f and ps:
+            ps[0]["map_fx"] = f
+
     for p in payloads:
         _post(FLASK_URL, json.dumps(p).encode("utf-8"), token)
     stats = _turn_stats(turn)
@@ -675,6 +1005,9 @@ def send_turn(turn: dict, as_json: bool = False) -> int:
         stats["map"] = map_payload
     if stats:
         _post(STATS_URL, json.dumps(stats).encode("utf-8"), token)
+    # Resource changes last, so the file's values win over any absolute HP
+    # in "stats" (D10: differences, never totals).
+    change_code = _apply_changes(changes, token) if changes else 0
 
     failed = [x for x in _SEND_LOG if not x["ok"]]
     if failed:
@@ -690,11 +1023,12 @@ def send_turn(turn: dict, as_json: bool = False) -> int:
         chars = dr.get("characters") or dr.get("character") or "any"
         if isinstance(chars, str):
             chars = [c.strip() for c in chars.split(",") if c.strip()] or ["any"]
-        return dice_request(chars, dr.get("spec", "1d20"), int(dr.get("modifier", 0)),
-                            dr.get("advantage", "normal"), dr.get("label"), dr.get("dc"),
-                            wait=bool(dr.get("wait")), wait_timeout=int(dr.get("wait_timeout", 600)),
-                            as_json=as_json)
-    return 0
+        rc = dice_request(chars, dr.get("spec", "1d20"), int(dr.get("modifier", 0)),
+                          dr.get("advantage", "normal"), dr.get("label"), dr.get("dc"),
+                          wait=bool(dr.get("wait")), wait_timeout=int(dr.get("wait_timeout", DEFAULT_WAIT)),
+                          as_json=as_json)
+        return rc or change_code
+    return change_code
 
 
 def main() -> None:
@@ -763,9 +1097,10 @@ def main() -> None:
              '(polls /dice-request/<id>). Exits non-zero on timeout.')
     parser.add_argument("--json", action="store_true",
         help="With --wait: print the results as one JSON object on stdout.")
-    parser.add_argument("--wait-timeout", type=int, default=600, metavar="SECONDS",
-        help='Timeout for --wait (default 600s — a real table is slow). On timeout, prints still-pending '
-             'characters to stderr and exits 2.')
+    parser.add_argument("--wait-timeout", type=int, default=DEFAULT_WAIT, metavar="SECONDS",
+        help='Timeout for --wait (default 540s — under Claude Code\'s 10-minute command limit). On timeout, '
+             'prints the rolls that did arrive, names who is still pending on stderr and exits 2; '
+             'later rolls arrive through autorun_wait.py / check_input.py.')
 
     # ── Stat-change flags (Option B — bundled with narration) ─────────────────
     parser.add_argument("--stat-hp", action="append", metavar="NAME:CUR:MAX",

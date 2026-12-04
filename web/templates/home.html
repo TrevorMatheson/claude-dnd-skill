@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% from "_art.html" import cover, cover_svg, avatar %}
+{% block content %}
+{% if current_user.is_authenticated %}
+
+{% macro camp_meta(c) -%}
+D&amp;D {{ c.ruleset }}{% if c.rating %} · {{ c.rating }}{% endif %}
+{%- endmacro %}
+
+{% macro start_form(c, label='Start a session', cls='btn-primary') -%}
+<form method="post" action="/campaigns/{{ c.id }}/start">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="{{ cls }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{# D9: a wide screen gets the host view... #}
+<section class="home-host" aria-label="Host">
+  {% if recent %}
+  <section class="continue" aria-labelledby="continue-h">
+    {{ cover(recent.setting, recent.name) }}
+    <div class="continue-body">
+      <span class="kicker">Continue</span>
+      <h1 id="continue-h" class="continue-title">{{ recent.name }}</h1>
+      <div class="chip-row">
+        <span class="tag">D&amp;D {{ recent.ruleset }}</span>
+        {% if recent.rating %}<span class="tag">{{ recent.rating }}</span>{% endif %}
+        {% if recent.tone %}<span class="tag">{{ recent.tone }}</span>{% endif %}
+      </div>
+      <p class="continue-note">
+        {% if recent.party %}Party: {{ recent.party | join(', ') }}.{% else %}No characters yet.{% endif %}
+        {% if recent.last %}Last played {{ recent.last }}.{% else %}Not played yet.{% endif %}
+        The room code goes up on the TV when you start.
+      </p>
+      <div class="continue-acts">
+        {{ start_form(recent) }}
+        <a class="btn-secondary" href="/campaigns/{{ recent.id }}">Table settings</a>
+      </div>
+    </div>
+  </section>
+  {% else %}
+  <section class="continue first" aria-labelledby="continue-h">
+    <div class="continue-body">
+      <span class="kicker">Your table is ready</span>
+      <h1 id="continue-h" class="continue-title">Start your first campaign</h1>
+      <p class="continue-note">Pick a tone and a setting, and the DM builds the world at the first session. Then start a session and a room code goes up on the TV.</p>
+      <div class="continue-acts">
+        <a class="btn-primary" href="/campaigns/new">New campaign</a>
+        <a class="btn-secondary" href="/campaigns">Start a session</a>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section aria-labelledby="camps-h">
+    <div class="section-h">
+      <h2 id="camps-h"><a href="/campaigns">Campaigns</a></h2>
+      {% if campaigns %}<a class="see-all" href="/campaigns">See all<span class="visually-hidden"> campaigns</span></a>{% endif %}
+    </div>
+    <div class="rail">
+      {% for c in campaigns[:8] %}
+      <a class="poster" href="/campaigns/{{ c.id }}">
+        {{ cover(c.setting, c.name) }}
+        <span class="poster-text"><span class="poster-name">{{ c.name }}</span><span class="poster-meta">{{ camp_meta(c) }}</span></span>
+      </a>
+      {% endfor %}
+      <a class="poster" href="/campaigns/new">
+        <span class="cover-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+        <span class="poster-text"><span class="poster-name">New campaign</span></span>
+      </a>
+    </div>
+  </section>
+
+  <section aria-labelledby="cast-h">
+    <div class="section-h">
+      <h2 id="cast-h">Your cast</h2>
+      <a class="see-all" href="/characters">See all<span class="visually-hidden"> characters</span></a>
+    </div>
+    <div class="rail cast-rail">
+      {% for ch in characters[:10] %}
+      <a class="cast-pill" href="/characters/{{ ch.id }}">
+        {{ avatar(ch.name, 'lg') }}
+        <span class="cast-name">{{ ch.name.split(' ')[0] }}</span>
+        {% if ch.short %}<span class="cast-line">{{ ch.short }}</span>{% endif %}
+      </a>
+      {% endfor %}
+      <a class="cast-pill" href="/characters/new">
+        <span class="avatar avatar-lg avatar-new" aria-hidden="true">+</span>
+        <span class="cast-name">New<span class="visually-hidden"> character</span></span>
+      </a>
+    </div>
+  </section>
+</section>
+
+{# ...and a phone gets the player view: join first. #}
+<section class="home-phone" aria-label="Player">
+  <form class="phone-join" method="get" action="/join">
+    <a class="phone-join-h" href="/join">Join a game</a>
+    <label class="phone-join-sub" for="phone-code">Type the room code from the TV.</label>
+    <input id="phone-code" name="code" maxlength="4" placeholder="ABCD" autocomplete="off"
+           autocapitalize="characters" spellcheck="false">
+    <button type="submit">Join</button>
+  </form>
+
+  <section aria-labelledby="pcast-h">
+    <div class="section-h">
+      <h2 id="pcast-h">Your cast</h2>
+      <a class="see-all" href="/characters"><span class="visually-hidden">My characters: </span>See all</a>
+    </div>
+    <div class="rail cast-rail">
+      {% for ch in characters[:10] %}
+      <a class="cast-pill" href="/characters/{{ ch.id }}">
+        {{ avatar(ch.name, 'md') }}
+        <span class="cast-name">{{ ch.name.split(' ')[0] }}</span>
+      </a>
+      {% endfor %}
+      <a class="cast-pill" href="/characters/new">
+        <span class="avatar avatar-md avatar-new" aria-hidden="true">+</span>
+        <span class="cast-name">New<span class="visually-hidden"> character</span></span>
+      </a>
+    </div>
+  </section>
+
+  {% if recent %}
+  <section aria-labelledby="pcont-h">
+    <div class="section-h"><h2 id="pcont-h">Continue</h2></div>
+    <a class="phone-continue" href="/campaigns/{{ recent.id }}">
+      {{ cover(recent.setting, recent.name) }}
+      <span class="poster-text"><span class="poster-name">{{ recent.name }}</span><span class="poster-meta">{{ camp_meta(recent) }}{% if recent.last %} · {{ recent.last }}{% endif %}</span></span>
+    </a>
+  </section>
+  {% endif %}
+
+  {% if campaigns %}
+  <section aria-labelledby="pcamps-h">
+    <div class="section-h"><h2 id="pcamps-h">Campaigns</h2><a class="see-all" href="/campaigns">See all<span class="visually-hidden"> campaigns</span></a></div>
+    <div class="rail">
+      {% for c in campaigns[:6] %}
+      <a class="poster" href="/campaigns/{{ c.id }}">{{ cover(c.setting, c.name) }}<span class="poster-text"><span class="poster-name">{{ c.name }}</span></span></a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</section>
+
+<p class="home-demo home-demo-row"><button type="button" disabled>Try a demo <small>(coming soon)</small></button></p>
+
+{% else %}
+
+<section class="welcome">
+  <div class="welcome-hero">
+    <div class="welcome-copy home-signed-out">
+      <span class="kicker">D&amp;D night, run by your own DM</span>
+      <h1 class="welcome-title">Your table is ready.</h1>
+      <p class="welcome-lede">The story plays on the TV. Everyone plays from their phone. Got a room code? Type it in and pull up a chair.</p>
+      <form class="join-card" method="get" action="/join">
+        <label for="join-code">Room code</label>
+        <input id="join-code" name="code" inputmode="text" autocomplete="off"
+               autocapitalize="characters" maxlength="4" placeholder="ABCD" spellcheck="false">
+        <button type="submit">Join</button>
+      </form>
+      <p class="welcome-host">Hosting? <a href="/signup">Sign up</a> or <a href="/signin">sign in</a> to make campaigns and characters.</p>
+    </div>
+    <div class="welcome-art" aria-hidden="true">
+      <span class="cover">{{ cover_svg('tower') }}</span>
+      <span class="cover mid">{{ cover_svg('peaks') }}</span>
+      <span class="cover">{{ cover_svg('banner') }}</span>
+    </div>
+  </div>
+
+  <div class="steps">
+    <div class="step-card"><span class="step-n">1</span><span class="step-t">The host starts a session</span><span class="step-d">A four-letter room code shows on the TV.</span></div>
+    <div class="step-card"><span class="step-n">2</span><span class="step-t">Join from your phone</span><span class="step-d">Type the code, pick or build a character.</span></div>
+    <div class="step-card"><span class="step-n">3</span><span class="step-t">Play</span><span class="step-d">The DM narrates aloud; your sheet and rolls live on your phone.</span></div>
+    <p class="home-demo"><button type="button" disabled>Try a demo <small>(coming soon)</small></button></p>
+  </div>
+</section>
+
+{% endif %}
+{% endblock %}

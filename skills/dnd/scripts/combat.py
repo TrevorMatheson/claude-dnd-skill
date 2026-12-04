@@ -361,6 +361,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("init", help="roll initiative for a JSON array of combatants")
     s.add_argument("combatants", help='JSON array of {"name","dex_mod","hp","ac","type"}')
+    s.add_argument("--no-push", action="store_true",
+                   help="don't send the turn order to the display")
+
+    s = sub.add_parser("end", help="end combat: clear the turn order on the display")
+    s.add_argument("--clear-map", action="store_true",
+                   help="also delete the campaign's battle map and take it off the display (needs -c)")
+    s.add_argument("-c", "--campaign", default=os.environ.get("CAMPAIGN"))
 
     s = sub.add_parser("tracker", help="print the tracker table from a JSON state blob")
     s.add_argument("state")
@@ -407,6 +414,23 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--pc", action="store_true", help="a player character (default: NPC/monster)")
     s.add_argument("--speed", type=int, default=30)
     s.add_argument("--size", type=int, default=1, help="squares per side (Large = 2)")
+    s.add_argument("--hidden", action="store_true",
+                   help="placed hidden: on no screen until `reveal` (invisible, hiding, an ambush)")
+    s.add_argument("--portrait", metavar="PATH", help="token picture in the campaign's maps/ folder")
+    _camp(s)
+
+    s = sub.add_parser("hide", help="hide a token from every screen (invisible, hiding, disguised)")
+    s.add_argument("name")
+    _camp(s)
+
+    s = sub.add_parser("reveal", help="show a hidden token again")
+    s.add_argument("name")
+    _camp(s)
+
+    s = sub.add_parser("fog", help="manual fog: reveal | hide | auto a rectangle (auto --all clears every override)")
+    s.add_argument("mode", choices=["reveal", "hide", "auto"])
+    s.add_argument("coords", nargs="*", type=int, metavar="X1 Y1 [X2 Y2]")
+    s.add_argument("--all", action="store_true", help="with auto: drop every manual override")
     _camp(s)
 
     s = sub.add_parser("move", help="move a token, checking walls and speed")
@@ -416,6 +440,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dash", action="store_true", help="Dash: double speed this turn")
     s.add_argument("--force", action="store_true",
                    help="forced movement (shove, Push) or a DM ruling: no speed or path check")
+    s.add_argument("--check", action="store_true",
+                   help="dry run: say whether the move works and why not; saves and pushes nothing")
+    s.add_argument("--json", action="store_true", help="with --check: print the result as JSON")
     _camp(s)
 
     s = sub.add_parser("turn", help="start a creature's turn: its movement is fresh")
@@ -466,16 +493,39 @@ def _campaign_dir(name):
     return d
 
 
-def push_map(m: dict) -> None:
-    """Send the map to the display (silently nothing when it isn't running)."""
+def push_stats_json(payload: dict) -> None:
+    """Send one stats payload to the display through push_stats.py
+    (silently nothing when the display isn't running)."""
     import subprocess
-    import battlemap
     push = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "display", "push_stats.py")
     try:
-        subprocess.run([sys.executable, push, "--json", json.dumps({"map": battlemap.display_payload(m)})],
+        subprocess.run([sys.executable, push, "--json", json.dumps(payload)],
                        capture_output=True, timeout=20)
     except Exception:
         pass
+
+
+def tracker_conditions(campaign_dir) -> dict:
+    """{name: [conditions]} from the campaign's tracker.json (empty if none)."""
+    try:
+        with open(pathlib.Path(campaign_dir) / "tracker.json", encoding="utf-8") as f:
+            state = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    if isinstance(state, dict):
+        for key, ent in state.items():
+            if isinstance(ent, dict) and isinstance(ent.get("conditions"), list) and ent["conditions"]:
+                out[str(ent.get("name") or key)] = [str(c) for c in ent["conditions"]]
+    return out
+
+
+def push_map(m: dict, campaign_dir=None) -> None:
+    """Send the map to the display (silently nothing when it isn't running).
+    Token conditions come from the campaign's tracker.json."""
+    import battlemap
+    conds = tracker_conditions(campaign_dir) if campaign_dir else None
+    push_stats_json({"map": battlemap.display_payload(m, conditions=conds)})
 
 
 def _map_cmd(a) -> int:
@@ -487,9 +537,11 @@ def _map_cmd(a) -> int:
             if a.layout:
                 from utf8io import read_text
                 cells, markers, legend = bm.parse_layout(read_text(pathlib.Path(a.layout)))
+                bm.check_size(max(len(r) for r in cells), len(cells))
                 m = bm.new_map(max(len(r) for r in cells), len(cells), cells, a.image)
             elif a.size:
                 w, h = (int(v) for v in a.size.lower().split("x"))
+                bm.check_size(w, h)
                 m = bm.new_map(w, h, image=a.image)
             else:
                 print("combat.py map init: give --layout FILE or --size WxH", file=sys.stderr)
@@ -511,9 +563,44 @@ def _map_cmd(a) -> int:
         else:
             m = bm.load(camp)
         if a.cmd == "place":
-            bm.place(m, a.name, a.x, a.y, kind="pc" if a.pc else "npc", speed=a.speed, size=a.size)
+            bm.place(m, a.name, a.x, a.y, kind="pc" if a.pc else "npc", speed=a.speed, size=a.size,
+                     hidden=a.hidden, portrait=a.portrait)
             bm.save(camp, m)
-            print(f"{a.name} placed at ({a.x},{a.y}).")
+            print(f"{a.name} placed at ({a.x},{a.y}){' (hidden)' if a.hidden else ''}.")
+        elif a.cmd in ("hide", "reveal"):
+            n, _ = bm.token(m, a.name)
+            bm.set_hidden(m, n, a.cmd == "hide")
+            bm.save(camp, m)
+            print(f"{n} is hidden from the screens." if a.cmd == "hide" else f"{n} is revealed.")
+        elif a.cmd == "fog":
+            if a.all:
+                if a.mode != "auto" or a.coords:
+                    print("combat.py fog: --all goes with `auto` and no squares", file=sys.stderr)
+                    return 2
+                bm.clear_fog(m)
+                msg = "Manual fog cleared: line of sight decides everywhere."
+            else:
+                if len(a.coords) not in (2, 4):
+                    print("combat.py fog: give X1 Y1 or X1 Y1 X2 Y2 (or `auto --all`)", file=sys.stderr)
+                    return 2
+                n = bm.set_fog(m, a.mode, *a.coords)
+                what = {"reveal": "revealed", "hide": "hidden", "auto": "back to line of sight"}[a.mode]
+                msg = f"Fog: {n} square{'s' if n != 1 else ''} {what}."
+            bm.save(camp, m)
+            print(msg)
+        elif a.cmd == "move" and a.check and a.force:
+            print("combat.py move: --check tests a normal move; forced movement (--force) has no check",
+                  file=sys.stderr)
+            return 2
+        elif a.cmd == "move" and a.check:
+            r = bm.check_move(m, a.name, a.x, a.y, dash=a.dash)
+            if a.json:
+                print(json.dumps(r, ensure_ascii=False))
+            elif r["ok"]:
+                print(f"OK: {r['message']}")
+            else:
+                print(f"NO: {r['message']}", file=sys.stderr)
+            return 0 if r["ok"] else 2
         elif a.cmd == "move":
             r = bm.move(m, a.name, a.x, a.y, dash=a.dash, force=a.force)
             bm.save(camp, m)
@@ -546,7 +633,7 @@ def _map_cmd(a) -> int:
         if a.cmd == "map" and a.action in ("init", "show"):
             print(bm.render_ascii(m))
         if not getattr(a, "no_push", True):
-            push_map(m)
+            push_map(m, camp)
         return 0
     except bm.MapError as exc:
         print(f"combat.py {a.cmd}: {exc}", file=sys.stderr)
@@ -554,11 +641,13 @@ def _map_cmd(a) -> int:
 
 
 def push_map_clear() -> None:
-    import subprocess
-    push = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "display", "push_stats.py")
+    push_stats_json({"map": None})
+
+
+def _push_quietly(payload: dict) -> None:
+    """Combat bookkeeping never fails because the display is down."""
     try:
-        subprocess.run([sys.executable, push, "--json", json.dumps({"map": None})],
-                       capture_output=True, timeout=20)
+        push_stats_json(payload)
     except Exception:
         pass
 
@@ -566,7 +655,7 @@ def push_map_clear() -> None:
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
 
-    if a.cmd in ("map", "place", "move", "turn", "dist", "remove", "hp"):
+    if a.cmd in ("map", "place", "move", "turn", "dist", "remove", "hp", "hide", "reveal", "fog"):
         return _map_cmd(a)
 
     if a.cmd == "init":
@@ -580,6 +669,24 @@ def main(argv=None) -> int:
             print(f"  {c['name']}: d20({c['initiative_roll']}) + {c.get('dex_mod',0)} = {c['initiative']}")
         print()
         print("STATE_JSON:", json.dumps(ordered))
+        # The display switches to combat mode on its own (spec D12).
+        if not a.no_push and ordered:
+            _push_quietly({"turn_order": {"order": [c["name"] for c in ordered],
+                                          "current": ordered[0]["name"], "round": 1}})
+
+    elif a.cmd == "end":
+        # One payload, so the display ends combat and drops the map together.
+        payload = {"turn_order": None}
+        if a.clear_map:
+            # Same as `map clear`: the file goes too, or the next token move
+            # would load the old map and put it back on the TV.
+            import battlemap as bm
+            p = bm.map_path(_campaign_dir(a.campaign))   # exits naming -c when none
+            if p.exists():
+                p.unlink()
+            payload["map"] = None
+        _push_quietly(payload)
+        print("Combat ended. Battle map cleared." if a.clear_map else "Combat ended.")
 
     elif a.cmd == "tracker":
         print_tracker(json.loads(a.state), a.round)

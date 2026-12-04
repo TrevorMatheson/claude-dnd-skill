@@ -1,0 +1,9 @@
+# The site (web/). Plain pip, Windows wheels for all of them (spec D25).
+flask>=3.0
+sqlalchemy>=2.0
+alembic>=1.13
+flask-login>=0.6
+flask-wtf>=1.2
+argon2-cffi>=23.1
+cryptography>=42.0
+anthropic>=2.16

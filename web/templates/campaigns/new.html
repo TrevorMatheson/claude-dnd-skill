@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}New campaign · Talecast{% endblock %}
+{% block content %}
+<div class="camp-layout">
+{% with name=meta.name, setting=s.setting, basics=True %}{% include "campaigns/_aside.html" %}{% endwith %}
+<section class="camp-page">
+  <div class="camp-intro">
+    <h1 class="page-title">New campaign</h1>
+    <p class="page-sub">Pick the basics and shape the game. The DM builds the world from these choices at the first session.</p>
+  </div>
+
+  {% if errors %}
+  <div class="form-errors" role="alert">
+    <p>Fix these and try again:</p>
+    <ul>{% for e in errors %}<li>{{ e.message }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  <form id="camp-form" class="camp-form" method="post" action="/campaigns"
+        data-check-url="/campaigns/settings/check" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <section class="camp-block" id="sec-basics" aria-labelledby="basics-h">
+      <h2 id="basics-h" class="camp-h">The basics</h2>
+      <label class="field{% if 'name' in error_fields %} has-err{% endif %}">
+        <span class="field-l">Name</span>
+        <input name="name" maxlength="120" autocomplete="off" required
+               placeholder="The Lost Mine" value="{{ meta.name }}">
+        {% for e in errors if e.field == 'name' %}<span class="field-err">{{ e.message }}</span>{% endfor %}
+      </label>
+      <div class="trio">
+        <label class="field{% if 'difficulty' in error_fields %} has-err{% endif %}">
+          <span class="field-l">Difficulty</span>
+          <select name="difficulty">
+            {% for d in difficulties %}<option value="{{ d }}"{% if meta.difficulty == d %} selected{% endif %}>{{ difficulty_labels[d] }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="field{% if 'length' in error_fields %} has-err{% endif %}">
+          <span class="field-l">Length</span>
+          <select name="length">
+            {% for l in lengths %}<option value="{{ l }}"{% if meta.length == l %} selected{% endif %}>{{ length_labels[l] }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="field{% if 'ruleset' in error_fields %} has-err{% endif %}">
+          <span class="field-l">Rules</span>
+          <select name="ruleset" id="f-ruleset">
+            {% for r in rulesets %}<option value="{{ r }}"{% if meta.ruleset == r %} selected{% endif %}>D&amp;D {{ r }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+    </section>
+
+    {% include "campaigns/_settings_form.html" %}
+
+    <div class="save-row">
+      <span class="aside">You can change any of this later.</span>
+      <a class="btn-secondary" href="/campaigns">Cancel</a>
+      <button type="submit" class="btn-primary">Create campaign</button>
+    </div>
+  </form>
+</section>
+</div>
+<script src="/static/site/settings.js" defer></script>
+{% endblock %}

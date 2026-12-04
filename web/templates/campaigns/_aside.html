@@ -1,0 +1,21 @@
+{# The campaign form's left column: back link, the cover (it follows the picked
+   setting, by CSS :has), and links to each section. Needs: name, setting. #}
+{% from "_art.html" import cover_svg %}
+{% set here = cover_kind(setting, name or 'New campaign') %}
+{% set by_name = cover_kind(None, name or 'New campaign') %}
+<aside class="camp-aside">
+  <nav class="crumbs"><a href="/campaigns">← Campaigns</a></nav>
+  <div class="camp-covers" aria-hidden="true">
+    {% for kind in ['peaks', 'banner', 'sea', 'dunes', 'tower', 'bloodmoon', 'temple'] %}
+    <span class="cover{% if kind == here %} is-current{% endif %}{% if kind == by_name %} is-namekind{% endif %}" data-kind="{{ kind }}">{{ cover_svg(kind) }}</span>
+    {% endfor %}
+  </div>
+  <nav class="camp-toc" aria-label="Form sections">
+    {% if basics %}<a href="#sec-basics">The basics</a>{% endif %}
+    <a href="#sec-rating">Content rating</a>
+    <a href="#sec-tone">Tone and focus</a>
+    <a href="#shape">Shape your game</a>
+    <a href="#sec-voice">Narrator voice</a>
+    <a href="#sec-response">Waiting for players</a>
+  </nav>
+</aside>

@@ -1,0 +1,7 @@
+# Used by `docker build -f web/Dockerfile .` (BuildKit reads <Dockerfile>.dockerignore).
+.git
+**/__pycache__
+**/*.pyc
+**/*.db
+**/.pytest_cache
+web/tests

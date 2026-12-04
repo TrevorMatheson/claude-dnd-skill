@@ -43,6 +43,8 @@ class TestStdinNeverBlocksAwards(unittest.TestCase):
         if hung:
             p.kill()
         p.stdin.close()
+        # Python 3.10's communicate() flushes stdin even when it is closed.
+        p.stdin = None
         out, err = p.communicate()
         return hung, p.returncode, err
 

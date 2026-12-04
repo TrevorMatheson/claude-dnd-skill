@@ -1,0 +1,3 @@
+# Extra packages for a hosted run on Postgres (Docker, CI). Not a laptop install.
+-r requirements.txt
+psycopg[binary]>=3.1

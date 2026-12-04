@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_art.html" import avatar %}
+{% block title %}{{ member.md_name }} · {{ camp.name }} · Talecast{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="/game-static/phone/phone.css">
+{% endblock %}
+{% block content %}
+<section class="member-page">
+  <nav class="crumbs"><a href="/campaigns/{{ camp.id }}">← {{ camp.name }}</a></nav>
+  <div class="member-intro">
+    {{ avatar(member.md_name, 'lg') }}
+    <div>
+      <h1 class="page-title">{{ member.md_name }}</h1>
+      <p class="aside">This campaign's copy of the sheet. Edits change it here only; the player's own character on their account stays as it is.</p>
+    </div>
+  </div>
+  {% for n in notices or [] %}<p class="notice" role="status">{{ n }}</p>{% endfor %}
+  {% if error %}
+  <div class="form-errors" role="alert"><p>{{ error }}</p>
+    {% if mine is not none %}<p class="aside">Nothing was saved. The editor now holds the sheet as it is on disk; your text is below to copy from.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  <div class="member-grid">
+    <form class="member-form" method="post" action="/campaigns/{{ camp.id }}/members/{{ member.id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="mtime" value="{{ mtime }}">
+      <input type="hidden" name="hash" value="{{ hash }}">
+      <label class="field">
+        <span class="field-l">Sheet text <small>(Markdown, as the DM reads it)</small></span>
+        <textarea id="sheet-text" name="text" rows="28" spellcheck="false">
+{{ text }}</textarea>
+      </label>
+      <div class="save-row">
+        <span class="aside">If the game changes this sheet in play before you save, the save is refused so nothing is lost.</span>
+        <button type="submit" class="btn-primary">Save sheet</button>
+      </div>
+      {% if mine is not none %}
+      <label class="field">
+        <span class="field-l">Your unsaved text</span>
+        <textarea rows="10" readonly spellcheck="false">
+{{ mine }}</textarea>
+      </label>
+      {% endif %}
+    </form>
+
+    <div class="member-preview">
+      <p class="field-l">Preview</p>
+      <div id="sheet-body" class="sheet-body" data-src="/campaigns/{{ camp.id }}/members/{{ member.id }}/sheet.json">
+        <p class="placeholder">Loading the sheet…</p>
+      </div>
+    </div>
+  </div>
+</section>
+<script src="/game-static/phone/sheet.js"></script>
+<script>
+// The preview: the phone's sheet component draws the copy, and redraws it from
+// the editor's text as the host types (POST of the text to sheet.json, which
+// only parses; nothing is saved until Save sheet).
+(function () {
+  'use strict';
+  const el = document.getElementById('sheet-body');
+  const ta = document.getElementById('sheet-text');
+  const S = window.PH && window.PH.sheet;
+  if (!el || !ta || !S) return;
+  const csrf = (document.querySelector('.member-form input[name=csrf_token]') || {}).value || '';
+  const draw = (p) => { el.innerHTML = S.html(S.sheetView({ sheet: p, editable: [] })); };
+  const ok = (r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))));
+  fetch(el.dataset.src, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+    .then(ok).then(draw)
+    .catch(() => { el.innerHTML = '<p class="placeholder">The preview couldn\'t load.</p>'; });
+  let timer = null, seq = 0;
+  ta.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const mine = ++seq;
+      fetch(el.dataset.src, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, Accept: 'application/json' },
+        body: JSON.stringify({ text: ta.value }),
+      }).then(ok).then((p) => { if (mine === seq) draw(p); }).catch(() => {});
+    }, 400);
+  });
+})();
+</script>
+{% endblock %}

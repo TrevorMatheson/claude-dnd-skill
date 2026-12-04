@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Join {{ camp_name }} · Talecast{% endblock %}
+{% block content %}
+<section class="join-page">
+  <span class="kicker">Room {{ code }}</span>
+  <h1 class="page-title">Join {{ camp_name }}</h1>
+  <p class="page-sub">Sign in to play one of your characters, or join as a guest with just a name.</p>
+
+  <div class="join-choices">
+    <div class="join-choice">
+      <h2>Have an account?</h2>
+      <p class="aside">Your characters come with you.</p>
+      <a class="btn-primary" href="/signin?next={{ next_url | urlencode }}">Sign in</a>
+    </div>
+
+    <form class="join-choice" method="post" action="/join/{{ code }}/guest">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>Join as a guest</h2>
+      <label class="field" for="guest-name"><span class="field-l">Your name <small>what the table sees</small></span>
+        <input id="guest-name" name="name" value="{{ name or '' }}" maxlength="40" autocomplete="nickname"
+               autocapitalize="words" required>
+      </label>
+      {% if error %}<p class="field-err" role="alert">{{ error }}</p>{% endif %}
+      <button type="submit" class="btn-accent">Join as a guest</button>
+      <p class="aside">No account needed. You can make one later.</p>
+    </form>
+  </div>
+</section>
+{% endblock %}
