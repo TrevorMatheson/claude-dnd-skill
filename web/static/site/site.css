@@ -845,3 +845,61 @@ html.dv-lock, html.dv-lock body { overflow: hidden; }
 .danger-zone summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; font-weight: 700; color: var(--ink-dim); }
 .danger-zone p { overflow-wrap: anywhere; color: var(--ink-soft); font-size: 14px; }
 .folder-path { font-size: .9em; padding: 2px 6px; border-radius: 4px; background: var(--bg); }
+/* S14: joining a game (phone-first) and the host's session page */
+.join-page { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; padding-top: 8px; }
+.join-page .page-sub { margin: 0 0 8px; }
+.join-msg { margin: 0; }
+.join-code-form { max-width: none; }
+.join-choices { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .join-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.join-choice { display: flex; flex-direction: column; gap: 12px; margin: 0; background: var(--panel); border-radius: var(--r-lg); padding: 22px; }
+.join-choice h2 { margin: 0; font-size: 20px; font-weight: 800; }
+.join-choice .aside { margin: 0; }
+.join-choice .btn-primary, .join-choice .btn-accent { width: 100%; min-height: 52px; }
+.pick-back { margin: 4px 0 6px; }
+.pick-back .pick-form { margin: 0; }
+.pick-back-btn { width: 100%; min-height: 64px; flex-direction: column; gap: 2px; font-size: 18px; }
+.pick-back-btn small { font-size: 13px; font-weight: 600; opacity: .8; }
+.pick-h { margin: 14px 0 0; font-size: 18px; font-weight: 800; }
+.pick-grid { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 560px) { .pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pick-form { margin: 0; display: flex; }
+.pick-card {
+  flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 64px; box-sizing: border-box;
+  padding: 12px 16px; border: 2px solid transparent; border-radius: 16px; cursor: pointer; text-align: left;
+  background: var(--panel); color: var(--ink); font: inherit;
+}
+.pick-card:hover, .pick-card:focus-visible { border-color: var(--accent); background: var(--panel-2); }
+.pick-card b { font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+.pick-card small { font-size: 13px; color: var(--ink-dim); }
+.live-row .btn-accent { min-height: 50px; padding: 0 24px; text-decoration: none; }
+
+.session-page { display: flex; flex-direction: column; gap: 22px; }
+.session-hero { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 900px) { .session-hero { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } }
+.session-code-card {
+  display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+  background: var(--panel); border-radius: var(--r-xl); padding: 28px 22px;
+}
+.session-code { font-size: clamp(64px, 16vw, 112px); font-weight: 800; letter-spacing: .14em; line-height: 1; color: #fff; padding-left: .14em; }
+.session-qr { width: min(240px, 70vw); background: #fff; border-radius: 16px; padding: 10px; box-sizing: border-box; }
+.session-qr svg { display: block; width: 100%; height: auto; }
+.session-share { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; max-width: 100%; }
+.session-link { padding: 10px 14px; border-radius: var(--r); background: var(--bg); font-size: 15px; overflow-wrap: anywhere; }
+.session-copied { margin: 0; min-height: 1.2em; }
+.session-code-card > .aside { margin: 0; }
+.session-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 12px; }
+.session-steps li {
+  counter-increment: step; position: relative; display: flex; flex-direction: column; gap: 6px;
+  background: var(--panel); border-radius: var(--r-lg); padding: 18px 20px 18px 64px; overflow-wrap: anywhere;
+}
+.session-steps li::before {
+  content: counter(step); position: absolute; left: 20px; top: 16px; font-size: 26px; font-weight: 800; color: var(--accent);
+}
+.session-steps b { font-size: 17px; }
+.session-steps span { color: var(--ink-soft); font-size: 15px; line-height: 1.5; }
+.session-steps code, .session-actions code { font-size: .92em; padding: 2px 6px; border-radius: 4px; background: var(--bg); }
+.session-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.session-actions .btn-primary { text-decoration: none; }
+.session-end { margin: 0 0 0 auto; }
+@media (max-width: 600px) { .session-end { margin: 0; width: 100%; } .session-end .btn-danger { width: 100%; } }

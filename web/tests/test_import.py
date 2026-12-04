@@ -229,7 +229,7 @@ def test_one_alembic_head():
     from alembic.script import ScriptDirectory
     from talecast_web import db
     script = ScriptDirectory.from_config(db.alembic_config("sqlite://"))
-    assert script.get_heads() == ["0005_import_run"]
+    assert script.get_heads() == ["0006_rooms"]
 
 
 # ── the importer ─────────────────────────────────────────────────────────────

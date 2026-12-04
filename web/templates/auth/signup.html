@@ -7,6 +7,7 @@
   {% for e in errors or [] %}<p class="form-error" role="alert">{{ e }}</p>{% endfor %}
   <form method="post" action="{{ url_for('auth.signup') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
     <label>Email
       <input type="email" name="email" value="{{ email or '' }}" autocomplete="email" required>
     </label>
@@ -19,7 +20,7 @@
     </label>
     <button type="submit" class="btn-accent">Sign up</button>
   </form>
-  <p class="aside">Already have one? <a href="{{ url_for('auth.signin') }}">Sign in</a>.
+  <p class="aside">Already have one? <a href="{{ url_for('auth.signin', next=next_url) if next_url else url_for('auth.signin') }}">Sign in</a>.
     Under 13? Ask the host for the room code and join as a guest.</p>
 {% endcall %}
 {% endblock %}

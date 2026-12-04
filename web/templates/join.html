@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Join a game · Talecast{% endblock %}
+{% block content %}
+<section class="join-page">
+  <span class="kicker">Join a game</span>
+  <h1 class="page-title">Type the room code</h1>
+  <p class="page-sub">It's the four letters on the TV, or in the link the host shared.</p>
+  {% if message %}<p class="form-errors join-msg" role="alert">{{ message }}</p>{% endif %}
+  <form class="join-card join-code-form" method="get" action="/join">
+    <label for="join-code-input">Room code</label>
+    <input id="join-code-input" name="code" value="{{ code or '' }}" maxlength="4" inputmode="text"
+           autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" required>
+    <button type="submit">Join</button>
+  </form>
+</section>
+{% endblock %}

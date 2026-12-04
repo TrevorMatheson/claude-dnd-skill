@@ -53,6 +53,15 @@ def create_app(config=None) -> Flask:
     from .account import bp as account_bp
     app.register_blueprint(account_bp)
 
+    from . import game
+    from .rooms import bp as rooms_bp
+    # The game server's /session client. Routes read it from here on every
+    # request, so tests can put a fake in its place.
+    app.extensions["talecast_game"] = game.GameClient(
+        app.config["MYDM_GAME_URL"],
+        lambda: app.config.get("MYDM_SHARED_SECRET") or game.shared_secret())
+    app.register_blueprint(rooms_bp)
+
     from .companion import make_backend
     from .companion.routes import bp as companion_bp
     app.extensions["talecast_companion"] = make_backend(app.config["MYDM_COMPANION"])

@@ -9,7 +9,13 @@ Only the owner sees, edits, deletes or starts a campaign (D8). Deleting
 removes the record only; the folder stays on disk. Saving settings stores
 Campaign.settings only: state.md is written at session start (S14) and a
 rating change at once (S18), per D35.
+
+Resume (POST /<id>/start) copies settings to applied_settings, writes them to
+state.md and display.json, makes a room code and starts the game server's
+session (S14). When the game isn't running it says so (502) and writes nothing.
 """
+
+import datetime as dt
 
 import sqlalchemy as sa
 from flask import (Blueprint, abort, current_app, flash, get_flashed_messages, jsonify,
@@ -292,11 +298,112 @@ def delete(cid):
     return redirect("/campaigns", code=303)
 
 
+# ── sessions: Resume, the session page, End (S14; D22, D27, D35) ────────────
+
+GAME_DOWN = ("The game isn't running. Start it with start_talecast.py on this "
+             "computer, then press Resume again.")
+
+
+def _game():
+    return current_app.extensions["talecast_game"]
+
+
+def _rule(settings) -> dict:
+    r = _display(settings)["response"]
+    return {"who": r.get("who"), "n": r.get("n"), "limit": r.get("limit")}
+
+
+def _apply(camp, applied) -> list:
+    """Write the settings the session runs on: state.md's `## Table Settings`
+    and flags, and the narrator in display.json. Returns warnings for the host.
+
+    An imported campaign whose settings were never set on the site keeps its
+    own state.md and narrator."""
+    if not applied:
+        return []
+    state = game.campaigns_dir() / camp.folder / "state.md"
+    files.write_table_settings(state, st.dm_text(applied, camp.ruleset, camp.length))
+    files.set_flag(state, "difficulty", camp.difficulty)
+    files.set_flag(state, "story_tone", "classic")
+    narrator = _display(applied).get("narrator")
+    if narrator:
+        try:
+            game.set_narrator(camp.folder, narrator)
+        except ValueError as e:
+            return [f"The narrator voice wasn't changed: {e}."]
+    return []
+
+
+def _game_down(message=GAME_DOWN, status=502):
+    return render_template("game_down.html", message=message), status
+
+
 @bp.post("/<int:cid>/start")
 def start(cid):
+    """Resume (owner only): apply the settings, make a code, start the game's session."""
+    from .. import rooms
     with _sessions()() as s:
-        _owned(s, cid)
-    flash("Sessions arrive in the next phase.")
+        camp = _owned(s, cid)
+        state = game.campaigns_dir() / camp.folder / "state.md"
+        if not state.is_file():
+            return _game_down(f"This campaign's folder ({camp.folder}) or its state.md is "
+                              "missing from your campaigns folder, so it can't start.", 409)
+        try:
+            _game().status()          # is the game there at all? Nothing is written if not.
+        except game.GameError:
+            return _game_down()
+        applied = dict(camp.settings or {})
+        warnings = _apply(camp, applied)
+        code = camp.room_code or rooms.new_code(s)
+        try:
+            got = _game().start(code, camp.folder, rooms.site_url(), f"user:{camp.owner_id}",
+                                _rule(applied))
+        except game.GameError as e:
+            return _game_down(GAME_DOWN if e.unreachable
+                              else f"The game wouldn't start the session: {e}.")
+        if isinstance(got, dict) and got.get("ok") is False:
+            return _game_down(f"The game wouldn't start the session: {got.get('reason')}.")
+        now = dt.datetime.now(dt.timezone.utc)
+        # One game server runs one session: any other campaign's code has ended.
+        s.execute(sa.update(Campaign).where(Campaign.id != cid, Campaign.room_code.is_not(None))
+                  .values(room_code=None))
+        camp.applied_settings = applied
+        camp.room_code = code
+        camp.code_started_at = now
+        camp.last_session_at = now
+        s.commit()
+    for w in warnings:
+        flash(w)
+    return redirect(f"/campaigns/{cid}/session", code=303)
+
+
+@bp.get("/<int:cid>/session")
+def session_page(cid):
+    from .. import rooms
+    with _sessions()() as s:
+        camp = _owned(s, cid)
+    if not camp.room_code:
+        flash("No session is running. Press Start a session to make a room code.")
+        return redirect(f"/campaigns/{cid}", code=303)
+    return render_template("session.html", camp=camp, code=camp.room_code,
+                           join_url=rooms.join_url(camp.room_code), tv_url=rooms.tv_url(),
+                           host_url=f"http://localhost:{rooms.GAME_PORT}/host",
+                           notices=get_flashed_messages())
+
+
+@bp.post("/<int:cid>/end")
+def end(cid):
+    with _sessions()() as s:
+        camp = _owned(s, cid)
+        if camp.room_code:
+            try:
+                _game().end()
+            except game.GameError:
+                flash("The game wasn't reachable. The code is closed here; the game's "
+                      "own session ends when you end it there or start a new one.")
+        camp.room_code = None
+        s.commit()
+    flash("Session ended. The room code no longer works.")
     return redirect(f"/campaigns/{cid}", code=303)
 
 

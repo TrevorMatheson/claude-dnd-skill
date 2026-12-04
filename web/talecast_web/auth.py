@@ -5,6 +5,7 @@ the signed session cookie `mydm_session`. Every form and JSON POST needs a
 CSRF token (CSRFProtect, set up in create_app).
 """
 import ipaddress
+import re
 import threading
 import time
 from collections import defaultdict, deque
@@ -135,12 +136,26 @@ def _import_for(user_id) -> None:
 # ── Pages ───────────────────────────────────────────────────────────────────
 
 MIN_PASSWORD = 8
+_NEXT = re.compile(r"^/[A-Za-z0-9/_?=&%.-]*$")
+
+
+def safe_next():
+    """Where to go after signing in (a join page, or the page that asked for
+    a sign-in): a path on this site only, never another site."""
+    value = (request.values.get("next") or "").strip()
+    if not _NEXT.match(value) or value.startswith("//"):
+        return None
+    return value
+
+
+def _after_signin():
+    return redirect(safe_next() or url_for("pages.home"), code=303)
 
 
 @bp.route("/signup", methods=["GET", "POST"])
 def signup():
     if request.method == "GET":
-        return render_template("auth/signup.html")
+        return render_template("auth/signup.html", next_url=safe_next())
     email = normalise_email(request.form.get("email"))
     password = request.form.get("password") or ""
     errors = []
@@ -152,10 +167,10 @@ def signup():
         errors.append("You need to be 13 or older to make an account. "
                       "Younger players can join a game as a guest.")
     if errors:
-        return render_template("auth/signup.html", errors=errors, email=email), 400
+        return render_template("auth/signup.html", next_url=safe_next(), errors=errors, email=email), 400
     with _sessions()() as s:
         if find_user(s, email):
-            return render_template("auth/signup.html", email=email, errors=[
+            return render_template("auth/signup.html", next_url=safe_next(), email=email, errors=[
                 "There's already an account with that email. Sign in instead."]), 409
         user = User(email=email, password_hash=hash_password(password), age_confirmed=True)
         s.add(user)
@@ -163,22 +178,22 @@ def signup():
             s.commit()
         except sa.exc.IntegrityError:
             s.rollback()
-            return render_template("auth/signup.html", email=email, errors=[
+            return render_template("auth/signup.html", next_url=safe_next(), email=email, errors=[
                 "There's already an account with that email. Sign in instead."]), 409
         login_user(SiteUser(user))
         uid = user.id
     _import_for(uid)
-    return redirect(url_for("pages.home"), code=303)
+    return _after_signin()
 
 
 @bp.route("/signin", methods=["GET", "POST"])
 def signin():
     if request.method == "GET":
-        return render_template("auth/signin.html")
+        return render_template("auth/signin.html", next_url=safe_next())
     email = normalise_email(request.form.get("email"))
     password = request.form.get("password") or ""
     if _limited(email):
-        return render_template("auth/signin.html", email=email, errors=[
+        return render_template("auth/signin.html", next_url=safe_next(), email=email, errors=[
             "Too many tries. Wait a minute, then try again."]), 429
     with _sessions()() as s:
         user = find_user(s, email)
@@ -188,12 +203,12 @@ def signin():
             s.commit()
     if not ok:
         _record_failure(email)
-        return render_template("auth/signin.html", email=email, errors=[
+        return render_template("auth/signin.html", next_url=safe_next(), email=email, errors=[
             "That email and password don't match."]), 401
     _clear_failures(email)
     login_user(SiteUser(user))
     _import_for(user.id)
-    return redirect(url_for("pages.home"), code=303)
+    return _after_signin()
 
 
 @bp.post("/signout")

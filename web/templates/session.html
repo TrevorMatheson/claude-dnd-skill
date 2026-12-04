@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Session · {{ camp.name }} · Talecast{% endblock %}
+{% block content %}
+<section class="session-page" data-join-url="{{ join_url }}">
+  <p class="crumbs"><a href="/campaigns/{{ camp.id }}">← {{ camp.name }}</a></p>
+  {% for n in notices or [] %}<p class="notice" role="status">{{ n }}</p>{% endfor %}
+
+  <div class="session-hero">
+    <div class="session-code-card">
+      <span class="kicker">Room code</span>
+      <b class="session-code" aria-label="Room code {{ code|list|join(' ') }}">{{ code }}</b>
+      <div class="session-qr" id="session-qr" aria-label="QR code for the join link" role="img" hidden></div>
+      <div class="session-share">
+        <code class="session-link" id="session-link">{{ join_url }}</code>
+        <button type="button" class="btn-secondary btn-sm" id="session-copy" data-copy="{{ join_url }}">Copy</button>
+      </div>
+      <p class="aside session-copied" id="session-copied" role="status" aria-live="polite"></p>
+      <p class="aside">Players type the code at /join on their phones, scan the QR code, or open the link.</p>
+    </div>
+
+    <ol class="session-steps">
+      <li>
+        <b>Put the game on a screen</b>
+        <span>This screen can be a laptop, tablet or TV, or a Chrome tab cast to a TV: open <a href="{{ tv_url }}" target="_blank" rel="noopener"><code>{{ tv_url }}</code></a></span>
+      </li>
+      <li>
+        <b>Start the DM in Claude Code</b>
+        <span>Run <code class="session-cmd">/dm:dnd load {{ camp.folder }}</code> on this computer.</span>
+      </li>
+      <li>
+        <b>Players join</b>
+        <span>Each phone enters the code and picks a character. Their seat is kept if they drop out and come back.</span>
+      </li>
+    </ol>
+  </div>
+
+  <div class="session-actions">
+    <a class="btn-primary" href="{{ host_url }}" target="_blank" rel="noopener">Open host controls</a>
+    <span class="aside">On this computer: <code>{{ host_url }}</code></span>
+    <form method="post" action="/campaigns/{{ camp.id }}/end" class="session-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn-danger">End session</button>
+    </form>
+  </div>
+</section>
+<script src="/game-static/vendor/qrcode.js" defer></script>
+<script src="{{ url_for('static', filename='site/session.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Pick a character · Talecast{% endblock %}
+{% macro seat_button(field, value, label, line='', cls='pick-card') -%}
+<form method="post" action="/join/{{ code }}/seat" class="pick-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="{{ field }}" value="{{ value }}">
+  <button type="submit" class="{{ cls }}"><b>{{ label }}</b>{% if line %}<small>{{ line }}</small>{% endif %}</button>
+</form>
+{%- endmacro %}
+{% block content %}
+<section class="join-page">
+  <span class="kicker">Room {{ code }}</span>
+  <h1 class="page-title">{{ camp_name }}</h1>
+  <p class="page-sub">Playing as {{ who.name }}. Pick who you'll play; your phone becomes their sheet.</p>
+  {% if error %}<p class="form-errors join-msg" role="alert">{{ error }}</p>{% endif %}
+
+  {% if back %}
+  <div class="pick-back">
+    {{ seat_button('md_name', back, 'Back to your seat as ' ~ back, 'Pick up where you left off', 'btn-accent pick-back-btn') }}
+  </div>
+  {% endif %}
+
+  {% if my_chars %}
+  <h2 class="pick-h">Your characters</h2>
+  <div class="pick-grid">
+    {% for c in my_chars %}{{ seat_button('character_id', c.id, c.name, c.line) }}{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if in_campaign %}
+  <h2 class="pick-h">Already in this campaign</h2>
+  <div class="pick-grid">
+    {% for c in in_campaign %}{{ seat_button('md_name', c.name, c.name, 'Yours' if c.yours else 'Nobody is playing them yet') }}{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if premades %}
+  <h2 class="pick-h">Ready to play</h2>
+  <div class="pick-grid">
+    {% for p in premades %}{{ seat_button('premade', p.key, p.name, 'Level 1 ' ~ p.species ~ ' ' ~ p['class']) }}{% endfor %}
+  </div>
+  {% endif %}
+
+  <h2 class="pick-h">Make your own</h2>
+  {% if quick_build %}
+  <p><a class="btn-secondary" href="{{ quick_build }}">Quick build a character</a></p>
+  <p class="aside">You'll come back here when it's saved.</p>
+  {% else %}
+  <p class="aside">Building a character needs an account. <a href="/signup">Sign up</a>, or pick a ready-made one above.</p>
+  {% endif %}
+</section>
+{% endblock %}

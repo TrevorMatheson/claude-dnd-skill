@@ -14,11 +14,18 @@
   </div>
   {% for n in notices or [] %}<p class="notice" role="status">{{ n }}</p>{% endfor %}
 
+  {% if camp.room_code %}
+  <div class="start-form live-row">
+    <a class="btn-accent" href="/campaigns/{{ camp.id }}/session">Session running · {{ camp.room_code }}</a>
+    <span class="aside">Open the session page for the code, the link and the steps.</span>
+  </div>
+  {% else %}
   <form method="post" action="/campaigns/{{ camp.id }}/start" class="start-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="btn-primary"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Start a session</button>
     <span class="aside">The room code goes up on the TV.</span>
   </form>
+  {% endif %}
 
   {% if errors %}
   <div class="form-errors" role="alert">

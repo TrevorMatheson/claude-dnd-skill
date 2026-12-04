@@ -98,3 +98,112 @@ def sheet_parse(text: str) -> dict:
     (skills/dnd/display/sheet.py parse())."""
     import sheet  # skills/dnd/display/sheet.py
     return sheet.parse(text)
+
+
+# ── campaign files the game reads (S14) ─────────────────────────────────────
+
+def set_narrator(folder: str, voice: str) -> None:
+    """display.json voice.narrator for the campaign, the way the TV's picker sets it
+    (skills/dnd/display/cast.py set_voice). ValueError when the voice isn't allowed
+    (unknown, or a player character's)."""
+    import cast  # skills/dnd/display/cast.py
+    cast.set_voice(folder, "narrator", None, voice)
+
+
+_LAN_IP: list = []
+
+
+def lan_ip():
+    """This computer's address on the home network (start_display.lan_ip), found once."""
+    if not _LAN_IP:
+        try:
+            import start_display
+            _LAN_IP.append(start_display.lan_ip())
+        except Exception:  # noqa: BLE001 - only a nicer URL is lost
+            _LAN_IP.append(None)
+    return _LAN_IP[0]
+
+
+# ── tickets and commands, shared with the game server (S13/S14, D23) ────────
+# skills/dnd/display/seat_ticket.py holds the formats; this is the only site
+# module that imports it.
+
+import seat_ticket  # noqa: E402
+
+TICKET_MAX_AGE = seat_ticket.TICKET_MAX_AGE
+
+
+def shared_secret() -> str:
+    """MYDM_SHARED_SECRET, else rt(".mydm_secret") (made once, read by both servers)."""
+    return seat_ticket.shared_secret()
+
+
+def make_ticket(secret: str, payload: dict) -> str:
+    return seat_ticket.make_ticket(secret, payload)
+
+
+class GameError(Exception):
+    """The game server couldn't be reached (unreachable=True) or refused a call."""
+
+    def __init__(self, message: str, unreachable: bool = False):
+        super().__init__(message)
+        self.unreachable = unreachable
+
+
+class GameClient:
+    """The site's calls to the game server's /session routes, each POST a
+    command signed with the shared secret (seat_ticket.make_command)."""
+
+    TIMEOUT = 5.0
+
+    def __init__(self, base_url: str, secret):
+        self.base_url = str(base_url or "").rstrip("/")
+        self._secret = secret          # a str, or a zero-argument callable
+
+    def secret(self) -> str:
+        return self._secret() if callable(self._secret) else self._secret
+
+    def _call(self, method: str, path: str, payload=None) -> dict:
+        import json
+        import urllib.error
+        import urllib.request
+        data, headers = None, {}
+        if payload is not None:
+            data = json.dumps({"command": seat_ticket.make_command(self.secret(), payload)}).encode()
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(self.base_url + path, data=data, headers=headers,
+                                     method=method)
+        try:
+            # No proxy: the game is on this computer or this network.
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(req, timeout=self.TIMEOUT) as resp:
+                body = resp.read()
+        except urllib.error.HTTPError as e:
+            try:
+                reason = json.loads(e.read() or b"{}").get("reason") or e.reason
+            except Exception:  # noqa: BLE001
+                reason = e.reason
+            raise GameError(f"the game refused {path} ({e.code}: {reason})") from None
+        except (urllib.error.URLError, OSError) as e:
+            raise GameError(f"the game isn't reachable at {self.base_url} ({e})",
+                            unreachable=True) from None
+        try:
+            got = json.loads(body or b"{}")
+        except ValueError:
+            raise GameError(f"the game sent something odd for {path}") from None
+        return got if isinstance(got, dict) else {}
+
+    def start(self, code, campaign, site_url, host_identity, rule=None) -> dict:
+        return self._call("POST", "/session/start", {
+            "op": "start", "code": code, "campaign": campaign, "site_url": site_url,
+            "host_identity": host_identity, "rule": rule or {}})
+
+    def end(self) -> dict:
+        return self._call("POST", "/session/end", {"op": "end"})
+
+    def note(self, text) -> dict:
+        return self._call("POST", "/session/note", {"op": "note", "text": text})
+
+    def status(self) -> dict:
+        got = self._call("GET", "/session")
+        return {"active": bool(got.get("active")), "code": got.get("code")}

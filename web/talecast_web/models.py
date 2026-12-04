@@ -104,6 +104,9 @@ class Membership(Base):
     character_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("characters.id", ondelete="SET NULL"), nullable=True)
     md_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    # Who holds the seat: "user:<id>" or "guest:<key>" (S14). None: nobody yet.
+    identity: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    seated_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

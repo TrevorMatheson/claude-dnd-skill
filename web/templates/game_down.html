@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}The game isn't running · Talecast{% endblock %}
+{% block content %}
+<section class="join-page">
+  <span class="kicker">Can't start yet</span>
+  <h1 class="page-title">The game isn't ready</h1>
+  <p class="form-errors join-msg" role="alert">{{ message }}</p>
+  <p><a class="btn-secondary" href="/">Home</a></p>
+</section>
+{% endblock %}

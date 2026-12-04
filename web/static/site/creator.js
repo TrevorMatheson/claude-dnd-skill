@@ -490,7 +490,7 @@ function applyChip(draft, options, chip) {
     saveNote.textContent = 'Saving…';
     post('/characters', { draft: sendable(), personality: form.elements.personality.value,
                           backstory: form.elements.backstory.value }).then(({ ok, j }) => {
-      if (ok && j.url) { saveNote.textContent = 'Saved.'; window.location.href = j.url; return; }
+      if (ok && j.url) { saveNote.textContent = 'Saved.'; window.location.href = boot.return_to || j.url; return; }
       saveNote.textContent = '';
       showErrors(j.errors || [{ field: '', message: 'That didn’t save. Try again.' }]);
     }).catch(() => {

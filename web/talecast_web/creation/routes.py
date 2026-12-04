@@ -150,8 +150,17 @@ def new():
         boot={"ruleset": RULESET, "draft": draft, "options": opts, "labels": _labels(),
               "standard_array": list(rules.STANDARD_ARRAY),
               "point_buy": {"cost": rules.POINT_BUY_COST, "budget": rules.POINT_BUY_BUDGET},
-              "grants": rules.grants(RULESET, draft), "catalog": _catalog()},
+              "grants": rules.grants(RULESET, draft), "catalog": _catalog(),
+              "return_to": _return_to()},
     )
+
+
+def _return_to():
+    """Quick build from a join page goes back there once saved (S14). Only a
+    join page is accepted."""
+    import re
+    value = (request.args.get("return") or "").strip()
+    return value if re.fullmatch(r"/join/[A-Za-z]{4}", value) else None
 
 
 @bp.get("/premades")
