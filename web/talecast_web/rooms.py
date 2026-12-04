@@ -185,8 +185,10 @@ def identity(session):
     guest cookie's guest, else None. The name never carries an email."""
     if current_user.is_authenticated:
         uid = int(current_user.id)
-        email = getattr(current_user, "email", "") or ""
-        name = email.split("@", 1)[0][:MAX_GUEST_NAME] or "Player"
+        # The account's display name, never any part of the email: seat
+        # names are shown on the TV and to other players.
+        name = (getattr(current_user, "display_name", "") or "").strip()
+        name = name.replace("@", "")[:MAX_GUEST_NAME] or "Player"
         return {"id": f"user:{uid}", "user_id": uid, "guest_id": None, "name": name}
     guest = _guest_from_cookie(session)
     if guest is not None:
