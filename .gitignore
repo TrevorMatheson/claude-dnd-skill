@@ -22,6 +22,10 @@
 **/display/.help-lock
 **/display/.approved_devices.json
 **/display/.pending_devices.json
+**/display/session.json
+# Shared secret for the site and the game server (web app S13)
+.mydm_secret
+**/.mydm_secret
 
 # Dev-only render screenshots from the redesign work
 design-mockups/renders/

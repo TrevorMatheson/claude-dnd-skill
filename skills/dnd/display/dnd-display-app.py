@@ -33,7 +33,8 @@ import threading
 import unicodedata
 from collections import deque
 from typing import Optional
-from flask import Flask, Response, request, render_template, jsonify, send_from_directory
+from urllib.parse import quote as _url_quote
+from flask import Flask, Response, request, render_template, jsonify, send_from_directory, redirect
 from flask_cors import CORS
 
 # This file lives at <code-root>/display/ — resolve dirs from its location so
@@ -52,6 +53,9 @@ if _HERE not in sys.path:
 from runtime_paths import rt          # resolves <data-root>/.runtime
 import display_config                 # per-campaign display.json (layout, voice)
 import scene_images                   # place pictures in <campaign>/scenes/ (scene backgrounds)
+import seat_ticket                    # signed tickets / commands shared with the site (web app S13)
+import seats                          # code sessions and seats, rt("session.json") (S13)
+import host_notes                     # private lines for Claude, read by check_input.py (S13)
 LOG_FILE      = rt("text_log.json")
 
 # SRD lookup module — degrades silently if dataset not built
@@ -1080,6 +1084,9 @@ _clients_lock = threading.Lock()
 # Lets a dice-request know whether a target PC has a live phone (→ route there)
 # or not (→ open the on-screen roller). Guarded by _clients_lock.
 _client_chars: "dict[queue.Queue, str]" = {}
+# Which seat each /stream client holds during a code session (web app S13),
+# for the seat list's "connected". Guarded by _clients_lock.
+_client_seats: "dict[queue.Queue, str]" = {}
 
 
 def _phone_present(char: str) -> bool:
@@ -1447,6 +1454,7 @@ def _broadcast(payload: dict) -> None:
         for q in dead:
             _clients.remove(q)
             _client_chars.pop(q, None)
+            _client_seats.pop(q, None)
 
 
 # ─── Routes ──────────────────────────────────────────────────────────────────
@@ -1464,6 +1472,10 @@ def _page_vars() -> dict:
         # dry run and board are both on this install.
         map_check=_map_check_available(),
         map_board=os.path.isfile(os.path.join(_HERE, "static", "map", "board.js")),
+        # Code sessions (web app S13): the host's seat sees the Host tab (S17),
+        # and a removed seat is sent to the join page. Unused with no session.
+        is_host=_is_host_request(),
+        join_url=seats.join_url() or "",
     )
 
 
@@ -1491,7 +1503,15 @@ def tv():
 @app.route("/phone")
 def phone():
     """The new player page (phone sheet spec D1): Play, Sheet and, in combat,
-    Map. Runs beside the old page at / until a game night has been played on it."""
+    Map. Runs beside the old page at / until a game night has been played on it.
+
+    During a code session (web app S13) `?ticket=` seats the phone, and a
+    phone from another device with no seat is sent to the site's join page.
+    With no session this is unchanged."""
+    if seats.current() is not None:
+        got = _phone_in_session()
+        if got is not None:
+            return got
     return render_template("phone.html", **_page_vars())
 
 
@@ -1595,6 +1615,286 @@ def _host_only() -> bool:
     """Settings change only from the computer running the game: the LAN token
     is in every page served, phones included, so the token alone is not enough."""
     return _token_ok() and request.remote_addr in ("127.0.0.1", "::1")
+
+
+# ─── Code sessions, tickets and seats (web app plan S13) ─────────────────────
+# The site starts a session with a signed command; a player's ticket from the
+# site seats their phone (cookie mydm_seat). During a session a seated
+# character can be acted for only by its seat or by the laptop (loopback);
+# unseated characters work as before (plan answer A). With no session every
+# helper here returns at once and nothing changes.
+
+_LOOPBACK = ("127.0.0.1", "::1")
+
+
+def _cookie_secure() -> bool:
+    """Secure only over HTTPS: phones on plain-http home Wi-Fi refuse Secure cookies (D5)."""
+    return os.environ.get("MYDM_COOKIE_SECURE", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _request_seat():
+    """(seat or None, cookie payload or None) for this request's mydm_seat
+    cookie. A good cookie whose seat is gone is (None, payload): removed."""
+    raw = request.cookies.get(seat_ticket.COOKIE_NAME, "")
+    if not raw:
+        return None, None
+    try:
+        ck = seat_ticket.read_seat_cookie(seat_ticket.shared_secret(), raw)
+    except Exception:
+        return None, None
+    if not ck:
+        return None, None
+    return seats.get(ck["seat"]), ck
+
+
+def _is_host_request() -> bool:
+    if seats.current() is None:
+        return False
+    seat, _ck = _request_seat()
+    return bool(seat and seat.get("host"))
+
+
+def _approve_seated_device(device_id: str) -> None:
+    """D40: a seat is the way in, so a seated phone never waits on the TV's
+    Approve/Deny card."""
+    if not device_id:
+        return
+    with _devices_lock:
+        if device_id in _approved_devices:
+            return
+        _approved_devices.add(device_id)
+        _denied_devices.discard(device_id)
+        had_pending = _pending_devices.pop(device_id, None) is not None
+    _persist_approved_devices()
+    if had_pending:
+        _persist_pending_devices()
+
+
+def _body_character(default: str = "") -> str:
+    data = request.get_json(force=True, silent=True) if request.is_json or request.data else None
+    if isinstance(data, dict) and data.get("character") is not None:
+        return str(data.get("character"))[:50].strip()
+    try:
+        return str(request.form.get("character") or default)[:50].strip()
+    except Exception:
+        return default
+
+
+def _seat_gate(character):
+    """None when this request may act for `character`, else a 403 response
+    {"seat": "other"|"removed", "join": "<site>/join/<CODE>"}. Called beside
+    _device_ok on the player routes; inert with no session. `character` may
+    be a function, so the body is read only during a session."""
+    if seats.current() is None:
+        return None
+    if callable(character):
+        character = character()
+    seat, ck = _request_seat()
+    if seat is not None:
+        _approve_seated_device(request.headers.get("X-DND-Device", ""))
+    if request.remote_addr in _LOOPBACK:
+        return None
+    key = str(character or "").strip().lower()
+    holder = seats.for_character(key) if key else None
+    removed = ck is not None and seat is None
+    if holder is None:
+        if removed and str(ck.get("character", "")).strip().lower() == key:
+            return jsonify({"seat": "removed", "join": seats.join_url()}), 403
+        return None
+    if seat is not None and seat["id"] == holder["id"]:
+        return None
+    return jsonify({"seat": "removed" if removed else "other", "join": seats.join_url()}), 403
+
+
+def _room_payload():
+    s = seats.current()
+    return {"code": s["code"], "join_url": seats.join_url()} if s else None
+
+
+def _seats_payload() -> list:
+    """The seat list for screens: no identities, no emails."""
+    with _clients_lock:
+        live = set(_client_seats.values())
+    return [{"id": s["id"], "character": s["character"], "name": s.get("name", ""),
+             "guest": str(s.get("identity", "")).startswith("guest:"),
+             "host": bool(s.get("host")), "connected": s["id"] in live}
+            for s in seats.all()]
+
+
+def _seat_join_party(seat: dict, campaign: str) -> Optional[dict]:
+    """Add a newly seated character to stats.players from its .md when it
+    isn't there, and tell every screen. Returns the parsed sheet (or None)."""
+    name = seat["character"]
+    try:
+        import sheet as _sheet
+        got, _info = _sheet.load(campaign or _active_campaign_name(), name)
+    except Exception:
+        got = None
+    global _expected_count
+    with _stats_lock:
+        players = _current_stats.setdefault("players", [])
+        if any(str(p.get("name", "")).strip().lower() == name.lower() for p in players):
+            return got
+        rec = {"name": name}
+        if got:
+            ident = got.get("identity") or {}
+            combat = got.get("combat") or {}
+            species = ident.get("species") or ident.get("race")
+            if species:
+                rec["race"] = species
+            if ident.get("class"):
+                rec["class"] = ident["class"]
+            try:
+                rec["level"] = int(str(ident.get("level", "")).split()[0])
+            except (ValueError, IndexError):
+                pass
+            hp = combat.get("hp") or {}
+            if hp.get("max") is not None:
+                rec["hp"] = {"current": hp.get("current", hp["max"]), "max": hp["max"],
+                             "temp": combat.get("temp_hp", 0)}
+            if combat.get("ac") is not None:
+                rec["ac"] = combat["ac"]
+        players.append(rec)
+        _expected_count = max(1, len(players))
+        snap = dict(_current_stats)
+    _persist_stats()
+    _broadcast({"stats": snap})
+    return got
+
+
+def _join_note(seat: dict, sh: Optional[dict], campaign: str) -> str:
+    name = seat["character"]
+    ident = (sh or {}).get("identity") or {}
+    level = str(ident.get("level") or "1").split()[0] or "1"
+    species = ident.get("species") or ident.get("race") or ""
+    cls = ident.get("class") or ""
+    what = " ".join(x for x in (species, cls) if x) or "character"
+    fname = name
+    try:
+        import sheet as _sheet
+        path, ok = _sheet.find(campaign, name)
+        if path is not None and ok:
+            fname = path.stem
+    except Exception:
+        pass
+    return f"{name} joined as a level {level} {what}; sheet at characters/{fname}.md"
+
+
+def _phone_in_session():
+    """/phone during a code session: a response, or None to serve the page."""
+    ticket = request.args.get("ticket")
+    if ticket:
+        return _redeem_ticket(ticket)
+    if request.remote_addr in _LOOPBACK:
+        return None
+    seat, _ck = _request_seat()
+    if seat is not None:
+        return None
+    return redirect(seats.join_url(), 302)
+
+
+def _redeem_ticket(ticket: str):
+    before = {s["id"] for s in seats.all()}
+    try:
+        seat = seats.redeem(ticket)
+    except seats.Refused:
+        mine, _ck = _request_seat()      # e.g. Back to an already used ticket URL
+        if mine is not None:
+            return redirect("/phone?char=" + _url_quote(mine["character"], safe=""), 302)
+        return redirect(seats.join_url() or "/phone", 302)
+    session = seats.current() or {}
+    campaign = session.get("campaign", "")
+    sh = _seat_join_party(seat, campaign)
+    if seat["id"] not in before:
+        try:
+            host_notes.add(os.path.dirname(QUEUE_FILE), _join_note(seat, sh, campaign))
+        except Exception:
+            pass
+    _broadcast({"seats": _seats_payload()})
+    resp = redirect("/phone?char=" + _url_quote(seat["character"], safe=""), 302)
+    resp.set_cookie(seat_ticket.COOKIE_NAME,
+                    seat_ticket.make_seat_cookie(seat_ticket.shared_secret(), seat["id"], seat["character"]),
+                    max_age=7 * 24 * 3600, path="/", httponly=True, samesite="Lax",
+                    secure=_cookie_secure())
+    return resp
+
+
+def _session_command(op: str):
+    """The payload of a good signed command for `op`; for the laptop
+    (_host_only) without one, the plain JSON body; otherwise None."""
+    data = request.get_json(force=True, silent=True)
+    data = data if isinstance(data, dict) else {}
+    cmd = data.get("command")
+    if isinstance(cmd, str) and cmd:
+        try:
+            got = seat_ticket.read_command(seat_ticket.shared_secret(), cmd)
+        except Exception:
+            got = None
+        if got is not None and got.get("op") == op:
+            return got
+    if _host_only():
+        return {k: v for k, v in data.items() if k != "command"}
+    return None
+
+
+_CODE_RE = re.compile(r"^[A-Za-z0-9]{3,8}$")
+
+
+@app.route("/session", methods=["GET"])
+def session_status():
+    """Whether a code session is running, so the site can confirm a code."""
+    s = seats.current()
+    return jsonify({"active": s is not None, "code": s["code"] if s else None})
+
+
+@app.route("/session/start", methods=["POST"])
+def session_start():
+    """Signed command {op:"start", code, campaign, site_url, host_identity, rule}."""
+    p = _session_command("start")
+    if p is None:
+        return jsonify({"ok": False, "reason": "forbidden"}), 403
+    code = str(p.get("code") or "").strip()
+    campaign = str(p.get("campaign") or "").strip()
+    site_url = str(p.get("site_url") or "").strip()
+    if not _CODE_RE.match(code):
+        return jsonify({"ok": False, "reason": "bad code"}), 400
+    if not campaign or "/" in campaign or "\\" in campaign or ".." in campaign:
+        return jsonify({"ok": False, "reason": "bad campaign"}), 400
+    if not site_url.startswith(("http://", "https://")):
+        return jsonify({"ok": False, "reason": "site_url must be an http(s) URL"}), 400
+    rule = p.get("rule") if isinstance(p.get("rule"), dict) else {}
+    s = seats.start(code, campaign, site_url, str(p.get("host_identity") or ""), rule)
+    _broadcast({"room": _room_payload()})
+    _broadcast({"seats": _seats_payload()})
+    return jsonify({"ok": True, "code": s["code"], "join_url": seats.join_url()}), 200
+
+
+@app.route("/session/end", methods=["POST"])
+def session_end():
+    """Signed command {op:"end"}: the code closes and every seat goes."""
+    if _session_command("end") is None:
+        return jsonify({"ok": False, "reason": "forbidden"}), 403
+    was = seats.current() is not None
+    seats.end()
+    if was:
+        _broadcast({"room": None})
+        _broadcast({"seats": []})
+        _broadcast({"session_ended": True})
+    return jsonify({"ok": True}), 200
+
+
+@app.route("/session/note", methods=["POST"])
+def session_note():
+    """Signed command {op:"note", text}: a private line for Claude in front of
+    the next input (a rating change, a mid-session joiner). Never broadcast."""
+    p = _session_command("note")
+    if p is None:
+        return jsonify({"ok": False, "reason": "forbidden"}), 403
+    text = " ".join(str(p.get("text") or "").split())[:500]
+    if not text:
+        return jsonify({"ok": False, "reason": "empty note"}), 400
+    host_notes.add(os.path.dirname(QUEUE_FILE), text)
+    return jsonify({"ok": True}), 200
 
 
 @app.route("/display-config", methods=["GET"])
@@ -3278,6 +3578,9 @@ def player_input():
     """
     if not _token_ok():
         return "Forbidden", 403
+    gate = _seat_gate(lambda: _body_character("Party"))
+    if gate is not None:
+        return gate
 
     import time
     data = request.get_json(force=True, silent=True) or {}
@@ -3326,6 +3629,9 @@ def player_dice():
     """
     if not _token_ok():
         return "Forbidden", 403
+    gate = _seat_gate(lambda: _body_character("Player"))
+    if gate is not None:
+        return gate
 
     data = request.get_json(force=True, silent=True) or {}
     # /phone sends an op id with each roll; a Retry after a lost reply gets
@@ -3803,6 +4109,9 @@ def sheet_change(name):
     if source == "dm" and not _host_only():
         return jsonify({"ok": False, "reason": "only the game computer sends DM changes"}), 403
     if source == "player":
+        gate = _seat_gate(name)
+        if gate is not None:
+            return gate
         status = _device_ok(request.headers.get("X-DND-Device", ""), ip)
         if status == "pending":
             return jsonify({"ok": False, "reason": "waiting for the DM to approve this device",
@@ -3906,6 +4215,9 @@ def map_move():
     character, x, y, dash, data = got
     if not _rate_ok(request.remote_addr):
         return jsonify({"ok": False, "message": "too many requests"}), 429
+    gate = _seat_gate(character)
+    if gate is not None:
+        return gate
     status = _device_ok(request.headers.get("X-DND-Device", ""), request.remote_addr)
     if status == "denied":
         return jsonify({"ok": False, "message": "this device isn't allowed"}), 403
@@ -3971,6 +4283,9 @@ def stage_input():
         return "Forbidden", 403
     if not _rate_ok(request.remote_addr):
         return "Too Many Requests", 429
+    gate = _seat_gate(_body_character)
+    if gate is not None:
+        return gate
 
     device_id = request.headers.get("X-DND-Device", "")
     status    = _device_ok(device_id, request.remote_addr)
@@ -4141,6 +4456,9 @@ def _mic_request_checks():
     Returns (character, device_id, None) or (None, None, response)."""
     if not _token_ok():
         return None, None, ("Forbidden", 403)
+    gate = _seat_gate(_body_character)
+    if gate is not None:
+        return None, None, gate
     device_id = request.headers.get("X-DND-Device", "")
     status = _device_ok(device_id, request.remote_addr)
     if status == "denied":
@@ -4350,6 +4668,9 @@ def ready_input():
         return "Forbidden", 403
     if not _rate_ok(request.remote_addr):
         return "Too Many Requests", 429
+    gate = _seat_gate(_body_character)
+    if gate is not None:
+        return gate
 
     device_id = request.headers.get("X-DND-Device", "")
     status    = _device_ok(device_id, request.remote_addr)
@@ -4384,6 +4705,9 @@ def unstage_input():
     """
     if not _token_ok():
         return "Forbidden", 403
+    gate = _seat_gate(_body_character)
+    if gate is not None:
+        return gate
 
     device_id = request.headers.get("X-DND-Device", "")
     if _device_ok(device_id, request.remote_addr) != "approved":
@@ -4409,6 +4733,9 @@ def skip_input():
     """
     if not _token_ok():
         return "Forbidden", 403
+    gate = _seat_gate(_body_character)
+    if gate is not None:
+        return gate
 
     device_id = request.headers.get("X-DND-Device", "")
     if _device_ok(device_id, request.remote_addr) != "approved":
@@ -4585,6 +4912,13 @@ def stream():
         _ch = (request.args.get("character") or request.args.get("char") or "").strip().lower()[:48]
         if _ch:
             _client_chars[q] = _ch
+    # Code sessions (web app S13): who this client is, the room and the seats.
+    _session_on = seats.current() is not None
+    if _session_on:
+        _my_seat, _ck = _request_seat()
+        if _my_seat is not None:
+            with _clients_lock:
+                _client_seats[q] = _my_seat["id"]
 
     # First: which server boot this is, so a reconnecting screen knows whether
     # the replay below continues what it has (same epoch) or starts over.
@@ -4624,6 +4958,15 @@ def stream():
 
     # Whether the mic works and who has it, so a phone shows the right button.
     q.put_nowait({"mic": _mic_payload()})
+
+    if _session_on:
+        q.put_nowait({"me": {"seat": _my_seat["id"] if _my_seat else None,
+                             "host": bool(_my_seat and _my_seat.get("host"))}})
+        q.put_nowait({"room": _room_payload()})
+        if _my_seat is not None:
+            _broadcast({"seats": _seats_payload()})    # this seat is connected now
+        else:
+            q.put_nowait({"seats": _seats_payload()})
 
     # Send current queue status so the 'Queued' indicator survives page reload.
     with _queue_status_lock:
@@ -4685,6 +5028,9 @@ def stream():
                 except ValueError:
                     pass
                 _client_chars.pop(q, None)
+                _gone_seat = _client_seats.pop(q, None)
+            if _gone_seat and seats.current() is not None:
+                _broadcast({"seats": _seats_payload()})
 
     resp = Response(
         generate(),

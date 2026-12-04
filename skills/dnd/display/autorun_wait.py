@@ -111,5 +111,12 @@ if content:
             content = "\n".join(lines) + "\n" + content
     except Exception:
         pass
+    try:
+        import host_notes           # private notes from the site (web app S13)
+        lines = host_notes.take_lines(RT)
+        if lines:
+            content = "\n".join(lines) + "\n" + content
+    except Exception:
+        pass
 
 sys.stdout.write(content)

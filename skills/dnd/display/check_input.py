@@ -104,6 +104,12 @@ try:
                     print(ln)
             except Exception:
                 pass
+            try:
+                import host_notes       # private notes from the site (web app S13)
+                for ln in host_notes.take_lines(os.path.dirname(QUEUE_FILE)):
+                    print(ln)
+            except Exception:
+                pass
             for d in (_roll_directives(), _narration_directive()):
                 if d:
                     print(d)
