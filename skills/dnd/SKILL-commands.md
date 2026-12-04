@@ -87,6 +87,11 @@ Full step-by-step procedures for all `/dm:dnd` slash commands. Load this file at
    - `DM rolls everything openly` → write `roll_mode: auto`. Resolve PC rolls yourself with full math shown.
 
    - (Defaults if the player dismisses: no display, no autorun, `roll_mode: players` — or the existing saved value.)
+   - **Display already running (Talecast site).** The display may already be up from `python start_talecast.py`, with a room code and seated players. Before starting it, run `python ${CLAUDE_SKILL_DIR}/display/start_display.py status`; if it answers, don't run `start_display.py` (that would restart it) — set `_display_running = true` and carry on. The site's Table Settings are already in `state.md`.
+   - **Host notes.** Lines starting `[Host — private, don't narrate this]: …` arrive in `check_input.py` / `autorun_wait.py` output, in front of the next player input. Never read them aloud or send them to the display. They are:
+     - **A joiner** ("<Name> joined as a level 1 …"): their character file is already in `characters/`. Read it, and include them in your next `push_stats.py --replace-players` push (with everyone already in the party), then bring them into the scene.
+     - **A host correction**: a fact the host fixed (where the party is, what was said). Follow it from now on.
+     - **A rating note**: the content rating changed. Follow the newest rating at once.
    - **Session tail replay:** before clearing the display, check if the campaign's `session_tail.json` exists. The campaign-side path is the authoritative one — `~/.claude/dnd/campaigns/<name>/session_tail.json`. **Do NOT read** the legacy/fallback at `${CLAUDE_SKILL_DIR}/display/session_tail.json`; that file may exist from older sessions or other campaigns and will mislead the replay. If the campaign-side file does not exist, skip replay (display starts blank). If it does, read it. After `--clear` and full stats push (step 4 below), replay the tail by sending each entry via the appropriate `send.py` flag. Entry type → flag mapping:
      - `player` key present → `send.py --player <name>` with text via stdin
      - `npc` key present → `send.py --npc <name>` with text via stdin

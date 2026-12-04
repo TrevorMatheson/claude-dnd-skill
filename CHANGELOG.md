@@ -10,6 +10,17 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
+**Talecast web app, Milestone 1 (`docs/specs/2026-11-29-web-app.md`)**
+- MyDM is now **Talecast** in everything players see. A website on the laptop (port 5000) sits beside the game (port 5001); `pip install -r requirements.txt`, then `python start_talecast.py` starts both (`--no-lan`, `status`, `stop`). `doctor.py` checks the Windows firewall rule for both ports.
+- Accounts: sign up, sign in and out, with rate limits and a reset command. Data lives in SQLite under the data root.
+- Characters: a quick-build 2024 creator from SRD 5.2.1 data with full rules text for every choice, a "What you get" summary, a helper that suggests ideas (your own Claude API key in Settings, or the laptop's), 12 premades, My characters and a sheet page.
+- Campaigns: create and shape them (tone, story focus, content rating, narrator voice with preview, response rule, "Suggest ideas"). Settings go into `state.md` as `## Table Settings` when a session starts; a rating change applies at once. Existing campaigns are imported once, untouched.
+- Start a session (Resume) makes a 4-letter room code shown on the laptop and on the TV with a QR code and link. Players join by code, QR or link, as a member or a guest, pick a character and land on `/phone` already seated: no Approve/Deny card, the same seat after a reload, and the game keeps running if the site stops. An ended code says so.
+- The Host tab on the owner's phone (and `/host` on the laptop): replay a line on the TV, rewind, pause narration, a private correction for the DM, Remove a seat (they stay out until the next session) and End.
+- The response rule: outside combat the DM carries on once everyone (or at least N) has sent, or when the time limit runs out after the first send; the countdown shows in the "Waiting on …" banner. Combat is unchanged.
+- Joiners, corrections and rating changes reach the DM as private host notes in front of the next player input. The host can edit a member's campaign copy of their sheet, refused if it changed in play.
+- The table check (three friends at a real table) is pending.
+
 From the first live table test (see `docs/ROADMAP.md`).
 
 **Display foundation (new TV page, on trial at `/tv`)**

@@ -108,6 +108,42 @@ python $DISPLAY/cast.py set -c <campaign> --npc "Name" bf_emma
 python $DISPLAY/cast.py set -c <campaign> --pc  "Name" am_liam
 ```
 
+## Sessions, seats and room codes (Talecast site)
+
+`python start_talecast.py` (repo root) starts this server on :5001 beside the
+Talecast site on :5000. The site drives a code session here; with no session
+the display behaves exactly as before.
+
+- **Session** (`seats.py`): the site's **Start a session** sends a signed
+  `/session/start` with the room code, campaign folder, site URL, host and
+  response rule. `GET /session` says whether one is running; `/session/end`
+  closes the code and drops every seat. It is kept in the runtime folder's
+  `session.json`, so a restart keeps it. Site-to-game commands are signed with
+  the shared secret (`.mydm_secret`, or `MYDM_SHARED_SECRET`) and last 30 s
+  (`seat_ticket.py`).
+- **Seats**: a player who joins on the site gets a 60-second, single-use
+  ticket in `/phone?ticket=…`. Redeeming it seats them as that character with
+  a `mydm_seat` cookie: the same seat after a reload, no Approve/Deny card on
+  the TV, and nobody else can act as that character. A removed player stays
+  out until the next session.
+- **Host notes** (`host_notes.py`): a mid-session joiner, a rating change
+  (`/session/note`) or a host correction becomes a private line,
+  `[Host — private, don't narrate this]: …`, printed by `check_input.py` and
+  `autorun_wait.py` in front of the next player input. Never broadcast.
+- **Host routes**: `/host` (the laptop's host controls, loopback only), and
+  `/host/replay`, `/host/pause`, `/host/correction`,
+  `/host/seats/<id>/remove`, `/host/end`. They answer 403 unless the caller is
+  the host's seat or the laptop. The owner's phone shows them as a **Host**
+  tab; rewind uses the existing `/rewind`.
+- **Response rule**: outside combat, the DM carries on once everyone (or at
+  least N players) has sent. With a time limit (30–300 s), the first ready
+  action starts a countdown shown in the "Waiting on …" banner, and only ready
+  actions go when it runs out. In combat, the current player's Send alone
+  ends the turn and there is no countdown.
+- **Room card on the TV**: while a session runs, `/tv` shows "Join the game"
+  with the code, a QR code and the short join link in the bottom-right
+  corner. It hides when the session ends, and moves no panel.
+
 ## The battle map on `/tv`
 
 In a fight with a map, `/tv` shows it in the combat column (or a Tactical

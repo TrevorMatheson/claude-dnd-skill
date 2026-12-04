@@ -284,3 +284,27 @@ old page; S17 (switching `/`) waits on one real game night on `/tv`. The other f
    (built on `claude/scene-backgrounds-00cc33`): mood layers plus a picture
    of the place. The Gemini image trial passed (D17), so pictures are made
    in the background; the table check (AC11) waits for a game night.
+
+---
+
+## Web app — the Talecast site (`docs/specs/2026-11-29-web-app.md`)
+
+Accounts, characters, campaigns and room codes on the laptop, started with
+the game by `python start_talecast.py` (site :5000, game :5001).
+
+- **Milestone 1 is built** on `feat/web-app` (S1–S18 and S20, 2026-12-03;
+  S19, the hosting-ready extras, is being built alongside): sign-up
+  and sign-in, the quick-build creator with the helper and the details view,
+  12 premades, campaigns with Table Settings and a narrator voice, the
+  one-time import of existing campaigns, Start a session (Resume) with a
+  room code, QR and link, join by code as a member or guest, seats on the
+  game server, the room card on the TV, the response rule and countdown, the
+  Host tab and `/host`, the rating applied at once, and host edits of a
+  member's campaign copy. The Phase 4 and Phase 5 verify passes are done and
+  their findings fixed.
+- **The table check (AC23) is pending:** three friends each make a
+  character, join by code or link, and the host runs the table from the Host
+  tab.
+- **Milestone 2 (S21–S26) is next:** the full Advanced creator, 2014
+  creation, a guest seat to an account, unclaimed characters and "This is
+  mine", an optional tour, and its docs.

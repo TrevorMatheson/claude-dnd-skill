@@ -144,6 +144,52 @@ pip3 install flask flask-cors numpy cryptography
 
 ---
 
+## Talecast: the site and the game
+
+Talecast adds a website on your laptop for accounts, characters, campaigns and
+room codes, beside the game (the TV and the phones). Install everything once
+from the repo folder, then start both:
+
+```bash
+pip install -r requirements.txt
+python start_talecast.py              # the site and the game, reachable from phones on this network
+python start_talecast.py --no-lan     # this computer only
+python start_talecast.py status       # are both up?
+python start_talecast.py stop
+```
+
+- The site runs on port **5000** and the game on port **5001**. They are
+  separate processes, so stopping the site never stops a running game.
+- On Windows, phones need an inbound firewall rule for **both** ports.
+  `python skills/dnd/scripts/doctor.py` checks the rules and prints the
+  command to add a missing one (run it yourself in an administrator terminal).
+- On macOS, port 5000 is taken by the AirPlay Receiver; set `MYDM_PORT` to
+  use another port for the site.
+
+### Your first game
+
+1. Open `http://localhost:5000` and **sign up**.
+2. **Make a character**: build one (the helper can suggest ideas) or pick a
+   premade.
+3. **Create a campaign** and shape it: tone, story focus, content rating,
+   narrator voice and the response rule.
+4. On the campaign page, press **Start a session** (Resume). The session page
+   shows a room code, a QR code and a share link, the TV address, and the
+   line to run in Claude Code.
+5. **Players join** from their phones: type the code at `/join`, scan the QR
+   code, or open the link. They sign in or join as a guest, pick a character
+   (their own or a premade), and land on their phone page already seated.
+   Open the TV address on the TV; it shows the code too.
+6. In Claude Code, run **`/dm:dnd load <folder>`** with the folder name the
+   session page shows. The DM picks up the settings and the party.
+7. **Host from the Host tab.** The campaign owner's phone has a fourth tab,
+   Host: replay a line on the TV, rewind, pause narration, send the DM a
+   private correction, remove a seat, or end the session. The same controls
+   are at `http://localhost:5001/host` on the laptop ("Open host controls" on
+   the session page).
+
+---
+
 ## Versioning & updates
 
 The skill tracks releases via a top-level `VERSION` file and per-release notes in [`CHANGELOG.md`](CHANGELOG.md). The current version is in `VERSION`; significant changes — new commands, new mechanics, behavior changes — get a CHANGELOG entry.
