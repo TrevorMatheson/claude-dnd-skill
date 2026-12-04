@@ -27,6 +27,20 @@
   </form>
   {% endif %}
 
+  {% if members %}
+  <section class="camp-members" aria-labelledby="members-h">
+    <h2 id="members-h" class="camp-members-h">The party</h2>
+    <ul class="member-list">
+      {% for m in members %}
+      <li><a class="member-link" href="/campaigns/{{ camp.id }}/members/{{ m.id }}">
+        <span class="member-name">{{ m.name }}</span>
+        <span class="aside">Edit this campaign's sheet</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {% if errors %}
   <div class="form-errors" role="alert">
     <p>Nothing was saved. Fix these and try again:</p>
@@ -37,13 +51,13 @@
   <form id="camp-form" class="camp-form" method="post" action="/campaigns/{{ camp.id }}"
         data-check-url="/campaigns/{{ camp.id }}/settings/check" data-ruleset="{{ camp.ruleset }}" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <p class="aside">Change anything, any time. Changes reach the DM when the next session starts.</p>
+    <p class="aside">Change anything, any time. The content rating applies at once; everything else reaches the DM when the next session starts.</p>
     {% if pending %}<p class="notice pending">Some changes are saved but not used yet: they apply at the next session start.</p>{% endif %}
 
     {% include "campaigns/_settings_form.html" %}
 
     <div class="save-row">
-      <span class="aside">Changes apply at the next session start.</span>
+      <span class="aside">The rating applies at once, the rest at the next session start.</span>
       <button type="submit" class="btn-primary">Save settings</button>
     </div>
   </form>

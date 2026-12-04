@@ -314,8 +314,7 @@ def dm_text(settings, ruleset, length=None) -> str:
         "## Table Settings",
         "*Set on the Talecast site. Read at every load and obey every turn.*",
         PRECEDENCE_LINE,
-        f"- **Content rating:** {RATING_LABELS.get(rating, 'Teen')} — "
-        f"{RATING_RULES.get(rating, RATING_RULES['teen'])}",
+        rating_line(rating),
         f"- **Ruleset:** {ruleset}",
     ]
     if length:
@@ -330,3 +329,22 @@ def dm_text(settings, ruleset, length=None) -> str:
         f"- **The table's own words:** {other}",
     ]
     return "\n".join(lines) + "\n"
+
+
+def rating_line(rating) -> str:
+    """The `- **Content rating:**` line of `## Table Settings` for a rating."""
+    return (f"- **Content rating:** {RATING_LABELS.get(rating, 'Teen')} — "
+            f"{RATING_RULES.get(rating, RATING_RULES['teen'])}")
+
+
+RATING_NOTES = {   # what the DM is told mid-session when the rating changes (S18)
+    "kids": "Content rating is now Kids: no crude jokes, no gore, dark tone not allowed",
+    "teen": "Content rating is now Teen: PG-13, mild swearing and crude humour sparingly, "
+            "violence that doesn't linger, nothing sexual on screen",
+    "adult": "Content rating is now Adult: crude humour and harsher violence allowed, "
+             "never explicit",
+}
+
+
+def rating_note(rating) -> str:
+    return RATING_NOTES.get(rating, RATING_NOTES["teen"])

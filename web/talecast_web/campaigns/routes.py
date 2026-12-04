@@ -259,9 +259,14 @@ def _edit_page(camp, settings, errors=(), status=200):
     meta = {"name": camp.name, "difficulty": camp.difficulty, "length": camp.length,
             "ruleset": camp.ruleset}
     pending = (camp.applied_settings or None) != (camp.settings or None)
+    with _sessions()() as s:
+        members = [{"id": m.id, "name": m.md_name, "seated": bool(m.identity)}
+                   for m in s.scalars(sa.select(Membership)
+                                      .where(Membership.campaign_id == camp.id)
+                                      .order_by(Membership.id))]
     return render_template("campaigns/edit.html",
                            **_form_ctx(settings, meta=meta, errors=list(errors), camp=camp,
-                                       pending=pending,
+                                       pending=pending, members=members,
                                        folder_path=str(game.campaigns_dir() / camp.folder))), status
 
 
@@ -281,8 +286,30 @@ def save(cid):
         if errors:
             return _edit_page(camp, settings, errors, 400)
         camp.settings = settings
+        applied = dict(camp.applied_settings or {})
+        rating = settings.get("rating")
+        rating_now = rating != applied.get("rating") and bool(applied or camp.room_code)
+        if rating_now:   # D35: the content rating applies at once; the rest waits for Resume
+            state = game.campaigns_dir() / camp.folder / "state.md"
+            if state.is_file():
+                files.write_rating_line(state, st.rating_line(rating))
+            applied["rating"] = rating
+            camp.applied_settings = applied
+        live = bool(camp.room_code)
         s.commit()
-    flash("Saved. The changes reach the DM when the next session starts.")
+    if not rating_now:
+        flash("Saved. The changes reach the DM when the next session starts.")
+    elif not live:
+        flash("Saved. The new content rating is in the campaign's files now; "
+              "other changes reach the DM when the next session starts.")
+    else:
+        try:
+            _game().note(st.rating_note(rating))
+            flash("Saved. The new content rating applies now: the DM will see this before "
+                  "its next turn. Other changes reach the DM when the next session starts.")
+        except game.GameError:
+            flash("Saved, and the new content rating is in the campaign's files, but the game "
+                  "wasn't reachable to tell the DM now. It reads the rating at its next load.")
     return redirect(f"/campaigns/{cid}", code=303)
 
 
@@ -410,6 +437,79 @@ def end(cid):
         s.commit()
     flash("Session ended. The room code no longer works.")
     return redirect(f"/campaigns/{cid}", code=303)
+
+
+# ── the host edits a member's campaign copy (S18; D37, AC20) ────────────────
+#
+# Only the file <folder>/characters/<md>.md is read or written here: never the
+# account's Character row (D12). A save carries the file's mtime and hash from
+# when the page was opened and is refused (409) if either has moved since.
+
+STALE = "This sheet changed in play; reload"
+MAX_SHEET = 200_000
+
+
+def _member_copy(session, cid, mid):
+    """(campaign, membership, copy path) for the owner, else 403/404."""
+    from .. import rooms
+    camp = _owned(session, cid)
+    m = session.get(Membership, mid)
+    if m is None or m.campaign_id != camp.id:
+        abort(404)
+    path = rooms._files(camp).get(rooms.file_stem(m.md_name).lower())
+    if path is None:
+        abort(404, description=f"{m.md_name}'s sheet isn't in this campaign's characters folder.")
+    return camp, m, path
+
+
+def _member_page(camp, m, path, error=None, mine=None, status=200):
+    text = game.utf8io.read_text(path)
+    mtime, hsh = files.sheet_stamp(path)
+    return render_template("campaigns/member.html", camp=camp, member=m, text=text,
+                           mtime=mtime, hash=hsh, error=error, mine=mine,
+                           notices=get_flashed_messages()), status
+
+
+@bp.get("/<int:cid>/members/<int:mid>")
+def member(cid, mid):
+    with _sessions()() as s:
+        camp, m, path = _member_copy(s, cid, mid)
+    return _member_page(camp, m, path)
+
+
+@bp.get("/<int:cid>/members/<int:mid>/sheet.json")
+def member_sheet(cid, mid):
+    with _sessions()() as s:
+        _camp, _m, path = _member_copy(s, cid, mid)
+    return jsonify(game.sheet_parse(game.utf8io.read_text(path)))
+
+
+@bp.post("/<int:cid>/members/<int:mid>/sheet.json")
+def member_preview(cid, mid):
+    """The live preview: the posted text parsed the way the game reads it. Writes nothing."""
+    with _sessions()() as s:
+        _member_copy(s, cid, mid)
+    body = request.get_json(silent=True)
+    text = body.get("text") if isinstance(body, dict) else None
+    if not isinstance(text, str) or len(text) > MAX_SHEET:
+        return jsonify({"error": "Send {text: \"...\"}."}), 400
+    return jsonify(game.sheet_parse(text.replace("\r\n", "\n")))
+
+
+@bp.post("/<int:cid>/members/<int:mid>")
+def member_save(cid, mid):
+    with _sessions()() as s:
+        camp, m, path = _member_copy(s, cid, mid)
+    text = request.form.get("text")
+    if text is None or len(text) > MAX_SHEET:
+        return _member_page(camp, m, path, error="The sheet text is missing or too long.",
+                            mine=text, status=400)
+    if (request.form.get("mtime"), request.form.get("hash")) != files.sheet_stamp(path):
+        return _member_page(camp, m, path, error=STALE, mine=text, status=409)
+    files.write_sheet(path, text)
+    flash(f"Saved {m.md_name}'s sheet in this campaign. Their own character on their "
+          "account is unchanged.")
+    return redirect(f"/campaigns/{cid}/members/{mid}", code=303)
 
 
 # ── live checks as the host types (D33) ─────────────────────────────────────

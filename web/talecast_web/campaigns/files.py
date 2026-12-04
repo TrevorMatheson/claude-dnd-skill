@@ -9,6 +9,7 @@ Every edit keeps the file's own line endings (CRLF stays CRLF, never
 read losslessly (utf8io), edit in "\\n" form, write back with the file's eol.
 """
 import datetime as dt
+import hashlib
 import pathlib
 import re
 import shutil
@@ -120,6 +121,51 @@ def set_flag(state_path, key, value) -> None:
     new = _flag_in(body, key, value)
     if new != body:
         _write(state_path, new, eol)
+
+
+RATING_LINE = re.compile(r"^- \*\*Content rating:\*\*[^\n]*$", re.M)
+
+
+def _rating_line_in(text, line):
+    line = one_line(line)
+    span = _section_span(text, TABLE_HEADING)
+    if span is None:
+        return _table_settings_in(text, f"{TABLE_HEADING}\n{line}\n")
+    start, end = span
+    body = text[start:end]
+    if RATING_LINE.search(body):
+        body = RATING_LINE.sub(lambda _m: line, body, count=1)
+    else:   # right under the heading
+        nl = body.find("\n")
+        body = body + "\n" + line + "\n" if nl < 0 else body[:nl + 1] + line + "\n" + body[nl + 1:]
+    return text[:start] + body + text[end:]
+
+
+def write_rating_line(state_path, line) -> None:
+    """Rewrite only the `- **Content rating:** ...` line of `## Table Settings`
+    (S18, D35: the rating applies at once). Every other byte stays."""
+    body, eol = _read(state_path)
+    new = _rating_line_in(body, line)
+    if new != body:
+        _write(state_path, new, eol)
+
+
+# ── a member's campaign copy (S18, D37) ─────────────────────────────────────
+
+def sheet_stamp(path):
+    """(mtime, hash) of a file as it is now: st_mtime_ns and the sha256 hex of its bytes."""
+    path = pathlib.Path(path)
+    raw = path.read_bytes()
+    return str(path.stat().st_mtime_ns), hashlib.sha256(raw).hexdigest()
+
+
+def write_sheet(path, text) -> None:
+    """Write text to a character file with the file's own line ending,
+    whatever the browser posted (CRLF or LF)."""
+    path = pathlib.Path(path)
+    eol = game.utf8io.detect_newline(path.read_bytes())
+    text = str(text).replace("\r\n", "\n").replace("\r", "\n")
+    _write(path, text, eol)
 
 
 # ── creating a campaign folder ──────────────────────────────────────────────

@@ -330,13 +330,14 @@ def test_edit_stores_settings_only(host, root):
     before = state.read_bytes()
     applied = camp.applied_settings
     token = _token(client, f"/campaigns/{camp.id}")
+    # The rating stays Teen here: since S18 a rating change applies at once (D35),
+    # which test_rating_now.py covers. Every other setting waits for Resume.
     resp = client.post(f"/campaigns/{camp.id}",
-                       data=dict(_form(tone="silly", rating="kids", other="talking frogs",
+                       data=dict(_form(tone="silly", other="talking frogs",
                                        response_limit="off"), csrf_token=token))
     assert resp.status_code in (302, 303), resp.status_code
     after = _one(app, camp.id)
     assert after.settings["tone"] == "silly"
-    assert after.settings["rating"] == "kids"
     assert after.settings["other"] == "talking frogs"
     assert after.settings["response"]["limit"] is None
     assert after.applied_settings == applied, "applied at session start (S14), not on save"
