@@ -1,4 +1,4 @@
-# Unofficial D&D Claude Dungeon Master
+# Talecast — an unofficial D&D DM for Claude Code
 ### *with Cinematic Display Companion — Couch Co-op Edition*
 > **Ruleset:** D&D 5e — **2014 (SRD 5.1)** by default; **2024 (SRD 5.2)** opt-in per campaign. Choose at `/dm:dnd new` time; legacy campaigns are auto-prompted to migrate (with backup) on first load. See the [Ruleset section](#ruleset) for mechanic differences and dataset details.
 
@@ -8,7 +8,7 @@
 
 > Claude runs the game. You play. The TV shows the story. Your phone is your controller.
 
-An unofficial D&D 5e (2014 ruleset / SRD 5.1) Dungeon Master skill for [Claude Code](https://claude.ai/code) — persistent campaigns, full 5e mechanics, and an optional cinematic display companion that streams typewriter narration, dice rolls, and live character stats to any screen — TV via Chromecast, tablet, phone, or second monitor — while players submit their actions from a phone or tablet.
+An unofficial D&D 5e (2014 ruleset / SRD 5.1) DM skill for [Claude Code](https://claude.ai/code) — persistent campaigns, full 5e mechanics, and an optional cinematic display companion that streams typewriter narration, dice rolls, and live character stats to any screen — TV via Chromecast, tablet, phone, or second monitor — while players submit their actions from a phone or tablet.
 
 Built for groups who want a real DM experience without needing one at the table.
 

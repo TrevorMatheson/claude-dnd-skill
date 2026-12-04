@@ -8,7 +8,7 @@ the players sit down:
   Python version, Flask / flask-cors / PyYAML, the SRD datasets (2014 bundled,
   2024 built — with spell and feature counts), the voice key and whether the
   running display can use it, the display on localhost and on the LAN address
-  phones will use, the Windows firewall rule for port 5001, and the `claude`
+  phones will use, the Windows firewall rules for ports 5000 and 5001, and the `claude`
   CLI that DM Help calls.
 
     python doctor.py              # all checks

@@ -380,7 +380,7 @@ Use the Python launcher on every platform — it runs with whatever interpreter 
 ---
 
 ## `/dm:dnd doctor [--deep]`
-The table check before players arrive: `python ${CLAUDE_SKILL_DIR}/scripts/doctor.py [--deep]`. It checks Python, Flask / flask-cors / PyYAML, the 2014 and 2024 datasets (spell and feature counts), the voice key and whether the running display can use it, the display on localhost and on the LAN address phones use, the Windows firewall rule for port 5001, and the `claude` CLI DM Help needs (`--deep` asks it for a one-word reply to prove it is signed in). Relay each `!` / `✗` line with its `→` fix. Never run a fix that changes a system or security setting (the firewall rule) yourself — show the command for the user to run.
+The table check before players arrive: `python ${CLAUDE_SKILL_DIR}/scripts/doctor.py [--deep]`. It checks Python, Flask / flask-cors / PyYAML, the 2014 and 2024 datasets (spell and feature counts), the voice key and whether the running display can use it, the display on localhost and on the LAN address phones use, the Windows firewall rules for ports 5000 and 5001, and the `claude` CLI DM Help needs (`--deep` asks it for a one-word reply to prove it is signed in). Relay each `!` / `✗` line with its `→` fix. Never run a fix that changes a system or security setting (the firewall rule) yourself — show the command for the user to run.
 
 ---
 
