@@ -49,8 +49,17 @@ def _root(rt_dir: Path, campaign: str) -> Path:
 
 def snapshot(rt_dir: Path, campaign: str, camp_dir: Path, inputs: list, app_state: dict) -> str:
     """Save the moment before a turn. `inputs` is [(character, text), ...]."""
-    sid = time.strftime("%Y%m%d-%H%M%S") + f"-{int(time.time() * 1000) % 1000:03d}"
-    base = _root(rt_dir, campaign) / sid
+    # One clock read, so the second and the millisecond agree; a suffix keeps
+    # two snapshots in the same millisecond apart (and still in order).
+    now = time.time()
+    sid = time.strftime("%Y%m%d-%H%M%S", time.localtime(now)) + f"-{int(now * 1000) % 1000:03d}"
+    root = _root(rt_dir, campaign)
+    n = 0
+    while (root / (sid if n == 0 else f"{sid}-{n:02d}")).exists():
+        n += 1
+    if n:
+        sid = f"{sid}-{n:02d}"
+    base = root / sid
     files = base / "files"
     files.mkdir(parents=True, exist_ok=True)
     for p in _campaign_files(Path(camp_dir)):

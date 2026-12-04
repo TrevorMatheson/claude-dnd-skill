@@ -43,6 +43,7 @@ Skipped when node is not installed.
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -372,7 +373,10 @@ class TestFog(_NodeCase):
           out({ms, seen: keys(f.seen).length});
         """, CELLS=cells, TRAIL=trail)
         self.assertGreater(r["seen"], 200, "the trail did not seed the seen squares")
-        self.assertLess(r["ms"], 200, f"fog for 30x20 + 200 trail took {r['ms']:.0f} ms")
+        # Shared CI runners are several times slower than a TV; there the
+        # check only guards against a runaway (the 200 ms budget is local).
+        budget = 1000 if os.environ.get("CI") else 200
+        self.assertLess(r["ms"], budget, f"fog for 30x20 + 200 trail took {r['ms']:.0f} ms")
 
 
 # ── tv.html loads los.js before the TV map adapter (S8 wiring) ─────────────
