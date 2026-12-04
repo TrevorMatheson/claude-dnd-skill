@@ -462,37 +462,119 @@ def _read_actions_aloud(inputs) -> None:
         _broadcast({"read_actions": reads})
 
 
-def _check_auto_trigger() -> None:
-    """Move staged-and-ready actions into the DM-gated queue file (.input_queue).
+# ─── Response rule (web app S16, AC18, D34) ──────────────────────────────────
+# Outside combat, a code session's rule says who has to act before the DM
+# carries on (everyone, or at least N) and a time limit. The first ready action
+# starts the deadline; when it runs out, the ready actions go to the DM. The
+# phones and the TV get the time left and count down on their own clocks.
 
-    .input_queue is NOT injected immediately — wrapper.py picks it up the next
-    time the DM presses Enter (or Claude explicitly triggers via .input_trigger).
-    This gives the DM control over when player actions enter Claude's context.
-    """
-    with _staged_lock:
-        if not _staged:
+def _response_clock() -> float:
+    """The clock every response deadline uses (tests replace it)."""
+    return _time.monotonic()
+
+
+_response_deadline: Optional[float] = None   # _response_clock() time, or None
+_response_limit: int = 0                     # seconds, for the payload
+_response_lock = threading.Lock()
+
+
+def _response_rule() -> Optional[dict]:
+    """{"need": int|None, "limit": int|None} from the session's rule, or None
+    when there's no session or its rule is empty (behaviour unchanged)."""
+    s = seats.current()
+    rule = (s or {}).get("rule") or {}
+    who = rule.get("who") if isinstance(rule, dict) else None
+    if who not in ("everyone", "at_least"):
+        return None
+    need = None
+    if who == "at_least":
+        try:
+            need = max(1, int(rule.get("n")))
+        except (TypeError, ValueError):
+            need = None
+    limit = rule.get("limit")
+    try:
+        limit = int(limit) if limit is not None else None
+    except (TypeError, ValueError):
+        limit = None
+    if limit is not None and limit <= 0:
+        limit = None
+    return {"need": need, "limit": limit}
+
+
+def _response_payload(now: Optional[float] = None) -> Optional[dict]:
+    with _response_lock:
+        if _response_deadline is None:
+            return None
+        now = _response_clock() if now is None else now
+        left = max(0, int(round((_response_deadline - now) * 1000)))
+        return {"remaining_ms": left, "limit_s": _response_limit}
+
+
+def _response_start(limit: int) -> None:
+    """Start the deadline unless one is already running (later Sends don't
+    move it)."""
+    global _response_deadline, _response_limit
+    with _response_lock:
+        if _response_deadline is not None:
             return
-        everybody_ready = "Everybody" in _staged and _staged["Everybody"]["ready"]
-        awaited         = _awaited_names()
-        if awaited and not everybody_ready:
-            ready_ci = {c.lower() for c, v in _staged.items() if v["ready"]}
-            if not all(n.lower() in ready_ci for n in awaited):
-                return
-            taken = [c for c, v in _staged.items() if v["ready"]]
-        else:
-            all_ready = all(v["ready"] for v in _staged.values())
-            threshold = _autorun_threshold if _autorun_threshold is not None else _expected_count
-            enough    = len(_staged) >= threshold or everybody_ready
-            if not (all_ready and enough):
-                return
-            taken = list(_staged.keys())
-        char_names = taken
-        inputs     = [(c, _staged[c]["text"]) for c in taken]
-        lines      = [f'[{c}]: {_staged[c]["text"]}' for c in taken]
-        content    = "\n".join(lines)
-        for c in taken:
-            _staged.pop(c, None)
+        _response_deadline = _response_clock() + limit
+        _response_limit = int(limit)
+    _broadcast({"response": _response_payload()})
 
+
+def _response_clear() -> None:
+    """Cancel a running deadline (rewind, clear, carrying on, combat)."""
+    global _response_deadline
+    with _response_lock:
+        was = _response_deadline is not None
+        _response_deadline = None
+    if was:
+        _broadcast({"response": None})
+
+
+def _response_tick(now: Optional[float] = None) -> None:
+    """One pass: when the running deadline has passed, the ready actions go
+    to the DM and un-ready drafts stay staged."""
+    with _response_lock:
+        deadline = _response_deadline
+    if deadline is None:
+        return
+    with _stats_lock:
+        fighting = _combat_on(_current_stats.get("turn_order"))
+    if fighting or _response_rule() is None:
+        _response_clear()
+        return
+    now = _response_clock() if now is None else now
+    if now < deadline:
+        return
+    with _staged_lock:
+        taken = [c for c, v in _staged.items() if v["ready"]]
+        sent = _take_staged(taken) if taken else None
+    _response_clear()
+    if sent:
+        _deliver_staged(*sent)
+
+
+def _response_loop() -> None:
+    while True:
+        _time.sleep(0.5)
+        try:
+            _response_tick()
+        except Exception as e:  # never let the thread die
+            print(f"[response] tick failed: {e}", flush=True)
+
+
+def _take_staged(taken: list) -> tuple:
+    """Pop `taken` from _staged (lock held) and return what goes to the DM."""
+    inputs  = [(c, _staged[c]["text"]) for c in taken]
+    content = "\n".join(f'[{c}]: {_staged[c]["text"]}' for c in taken)
+    for c in taken:
+        _staged.pop(c, None)
+    return list(taken), inputs, content
+
+
+def _deliver_staged(char_names: list, inputs: list, content: str) -> None:
     if not _queue_append(content):
         char_names = []
     if char_names:
@@ -505,6 +587,62 @@ def _check_auto_trigger() -> None:
                 if c not in _queue_status:
                     _queue_status.append(c)
     _broadcast({"staged_inputs": {}, "queue_status": list(_queue_status)})
+
+
+def _check_auto_trigger() -> None:
+    """Move staged-and-ready actions into the DM-gated queue file (.input_queue).
+
+    .input_queue is NOT injected immediately — wrapper.py picks it up the next
+    time the DM presses Enter (or Claude explicitly triggers via .input_trigger).
+    This gives the DM control over when player actions enter Claude's context.
+
+    Outside combat, a code session's response rule (S16) sets the threshold
+    and starts a deadline at the first ready action.
+    """
+    with _stats_lock:
+        fighting = _combat_on(_current_stats.get("turn_order"))
+    rule = None if fighting else _response_rule()
+    if fighting:
+        _response_clear()
+    start_limit = None
+    with _staged_lock:
+        if not _staged:
+            return
+        everybody_ready = "Everybody" in _staged and _staged["Everybody"]["ready"]
+        awaited         = _awaited_names()
+        ready           = [c for c, v in _staged.items() if v["ready"]]
+        taken = None
+        if awaited and not everybody_ready:
+            ready_ci = {c.lower() for c in ready}
+            if all(n.lower() in ready_ci for n in awaited):
+                taken = ready
+        elif rule is not None:
+            if _autorun_threshold is not None:
+                need = _autorun_threshold
+            else:
+                need = rule["need"] if rule["need"] is not None else _expected_count
+            if everybody_ready or len(ready) >= need:
+                taken = ready
+        else:
+            all_ready = all(v["ready"] for v in _staged.values())
+            threshold = _autorun_threshold if _autorun_threshold is not None else _expected_count
+            enough    = len(_staged) >= threshold or everybody_ready
+            if all_ready and enough:
+                taken = list(_staged.keys())
+        if taken is None:
+            if rule is not None and rule["limit"] and ready:
+                start_limit = rule["limit"]
+            sent = None
+        else:
+            sent = _take_staged(taken)
+
+    if sent is None:
+        if start_limit:
+            _response_start(start_limit)
+        return
+    if rule is not None:
+        _response_clear()
+    _deliver_staged(*sent)
 
 
 # The DM's inbox. Player moves and phone rolls both land here; whatever the DM
@@ -1876,6 +2014,7 @@ def session_end():
         return jsonify({"ok": False, "reason": "forbidden"}), 403
     was = seats.current() is not None
     seats.end()
+    _response_clear()
     if was:
         _broadcast({"room": None})
         _broadcast({"seats": []})
@@ -3522,6 +3661,7 @@ def clear():
     with _stats_lock:
         _current_stats = {}
     _scene_buffer = []
+    _response_clear()
     for path in (LOG_FILE, STATS_FILE):
         try:
             os.remove(path)
@@ -4825,6 +4965,7 @@ def rewind_turn():
         _queue_status.clear()
     with _dice_pending_lock:
         _dice_pending.clear()
+    _response_clear()
     _rewind.write_note(os.path.dirname(QUEUE_FILE), _rewind.dm_note(meta))
     # Hand edits since then were undone with the files: nothing to tell Claude.
     try:
@@ -5011,6 +5152,10 @@ def stream():
         q.put_nowait({"autorun_threshold": _autorun_threshold})
     if _awaiting:
         q.put_nowait({"awaiting": list(_awaiting)})
+    # A running response deadline (S16), with the time left now.
+    _resp = _response_payload()
+    if _resp is not None:
+        q.put_nowait({"response": _resp})
 
     # Send any pending device approval requests so the DM sees them on reconnect.
     with _devices_lock:
@@ -5063,6 +5208,7 @@ if __name__ == "__main__":
     threading.Thread(target=_kokoro_supervise, daemon=True, name="kokoro").start()
     threading.Thread(target=_stt_start, daemon=True, name="stt-load").start()
     threading.Thread(target=_mic_tick, daemon=True, name="mic-tick").start()
+    threading.Thread(target=_response_loop, daemon=True, name="response-tick").start()
 
     # 127.0.0.1, not "localhost": say exactly which address is bound (the
     # scripts connect there; see display_url.py).

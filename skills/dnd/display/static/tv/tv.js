@@ -86,6 +86,8 @@
 
   // Timed effects count down; refresh them while nothing else changes.
   setInterval(redraw, 30000);
+  // The response rule's countdown on the input bar ticks once a second (S16).
+  setInterval(() => wait.counting() && redraw(), 1000);
   // The map's cell size follows its box; redraw it when the window changes.
   let resizeTimer = null;
   window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(redraw, 100); });

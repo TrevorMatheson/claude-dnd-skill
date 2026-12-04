@@ -233,13 +233,16 @@
 
     // Waiting on … (the TV's own model, so phone and TV agree).
     const banner = $('wait-banner');
-    wait = root.TV.panels.makeWaitModel({ onChange: () => {
+    const drawBanner = () => {
       const v = wait.view();
       banner.hidden = !v.text;
       banner.textContent = v.text;
       banner.className = 'wait' + (v.cls ? ' ' + v.cls : '')
         + (v.names.some((n) => app.isMe(n)) ? ' me' : '');
-    } });
+    };
+    wait = root.TV.panels.makeWaitModel({ onChange: drawBanner });
+    // The response rule's countdown ticks once a second while it runs (S16).
+    setInterval(() => wait.counting() && drawBanner(), 1000);
 
     app.on((p) => {
       wait.apply(p);

@@ -111,7 +111,18 @@
     const setTimer = opts.setTimeout || ((f, ms) => setTimeout(f, ms));
     const clearTimer = opts.clearTimeout || ((t) => clearTimeout(t));
     const onChange = opts.onChange || (() => {});
+    const now = opts.now || (() => Date.now());
     let awaiting = null, staged = {}, queued = [], busy = false, timer = null, party = [], current = null;
+    // The response rule's deadline (S16), on this model's own clock: the
+    // server sends the time left, so a skewed phone clock doesn't matter.
+    let deadline = null;
+
+    // "m:ss" of the time left, seconds rounded up, never below 0:00.
+    function timeLeft() {
+      if (deadline == null) return '';
+      const s = Math.max(0, Math.ceil((deadline - now()) / 1000));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
 
     function idleIn(ms) {
       clearTimer(timer);
@@ -125,14 +136,16 @@
     }
 
     function view() {
-      if (busy || queued.length) return { text: 'The DM is responding…', cls: 'dm', names: [] };
+      if (busy || queued.length) return { text: 'The DM is responding…', cls: 'dm', names: [], timer: '' };
       const sent = new Set(Object.entries(staged || {})
         .filter(([, v]) => v && v.ready).map(([c]) => c.toLowerCase()));
       const left = sent.has('everybody') ? [] : names().filter((n) => !sent.has(String(n).toLowerCase()));
-      if (left.length === 1) return { text: `Waiting on ${left[0]}`, cls: '', names: left };
-      if (left.length) return { text: `Waiting on ${joinNames(left)}`, cls: '', names: left };
-      if (sent.size) return { text: 'Sent — the DM is up next', cls: 'dm', names: [] };
-      return { text: '', cls: '', names: [] };
+      const t = timeLeft();
+      const tail = t ? ` · ${t}` : '';
+      if (left.length === 1) return { text: `Waiting on ${left[0]}${tail}`, cls: '', names: left, timer: t };
+      if (left.length) return { text: `Waiting on ${joinNames(left)}${tail}`, cls: '', names: left, timer: t };
+      if (sent.size) return { text: 'Sent — the DM is up next', cls: 'dm', names: [], timer: '' };
+      return { text: '', cls: '', names: [], timer: '' };
     }
 
     function apply(p) {
@@ -152,13 +165,22 @@
         changed = true;
       }
       if (p.dm_processing) { busy = true; idleIn(90000); changed = true; }
+      if ('response' in p) {
+        const r = p.response;
+        deadline = r && typeof r === 'object' && Number.isFinite(Number(r.remaining_ms))
+          ? now() + Math.max(0, Number(r.remaining_ms)) : null;
+        changed = true;
+      }
       // Each piece of the DM's reply pushes "responding" back; 12 s of quiet
       // after the last one means the players are up.
       if (p.text && !p.player && !p.action && (busy || queued.length)) idleIn(12000);
       if (changed) onChange();
     }
 
-    return { apply, view, party: () => party.slice() };
+    // True while a countdown runs: play.js and tv.js redraw once a second.
+    const counting = () => deadline != null;
+
+    return { apply, view, counting, party: () => party.slice() };
   }
 
   // ── Drawing ─────────────────────────────────────────────────────────────
@@ -296,6 +318,7 @@
           `<span class="pip${v.names.some((w) => w.toLowerCase() === n.toLowerCase()) ? ' on' : ''}">${esc(n)}</span>`).join('');
         const text = v.names.length
           ? 'Waiting on ' + joinNames(v.names.map((n) => `<b>${esc(n)}</b>`))
+            + (v.timer ? ` · <span class="wait-timer">${esc(v.timer)}</span>` : '')
           : esc(v.text);
         const bar = `<span class="wait ${v.cls}">${text}</span><span class="pips">${pips}</span>`;
         if (bar !== last.bar) { els.bar.innerHTML = bar; last.bar = bar; }
